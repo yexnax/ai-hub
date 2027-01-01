@@ -376,14 +376,14 @@
       cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '' },
       edit: {
         layout: 'A-1', sub_tpl: 'SUB-01', colorMode: 'basic', color: 'C-01',
-        mood: 'MOOD-01', strength: '기본', font: 'f19', xscale: 'XS-100',
-        titleText: '', subText: ''
+        mood: 'C-009', strength: '기본', font: 'F-19', xscale: 'XS-100',
+        sticker: '', stage: 'c', titleText: '', subText: ''
       },
       ui: {
         tab: 'chat', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
         roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
         apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '',
-        fontQuery: '', fontLang: '전체'
+        fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic'
       }
     };
   }
@@ -728,9 +728,123 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     9. 디자인 데이터 (design-data.js)
+     9. 디자인 데이터 — design-v3/data.js (실제 자산 52개 · 썸네일·시트·효과음) 우선
+        · 없으면 design-data.js 대표 세트로 자동 폴백
      ══════════════════════════════════════════════════════════════ */
+  var V3_BASE = 'design-v3/';
+  var v3cache = { src: null, dd: null };
+
+  function v3url(p) {
+    p = String(p || '');
+    if (!p) return '';
+    if (/^(https?:|data:|design-v3\/)/.test(p)) return p;
+    return V3_BASE + p.replace(/^\/+/, '');
+  }
+
+  function v3build(menu) {
+    var intro = [], elite = [];
+    (menu.layouts || []).forEach(function (x) {
+      var o = {
+        code: x.code, name: x.name || x.code, desc: x.feel || '', cat: x.cat || '',
+        ffmpeg: x.ffmpeg || '', ref: x.ref || '', alias: x.alias || '',
+        stage: x.stage || null, kind: x.kind || 'elite', placeholder: false
+      };
+      if (x.img) o.img = v3url(x.img);
+      if (x.sheet) { o.sheet = v3url(x.sheet); o.sx = x.sx; o.sy = x.sy; o.cols = x.cols || 4; o.rows = x.rows || 8; }
+      if (x.sub) o.sub = x.sub;
+      if (o.kind === 'intro') intro.push(o); else elite.push(o);
+    });
+
+    var subs = (menu.sub_templates || []).map(function (x) {
+      return { code: x.code, name: x.name || x.code, desc: x.feel || '', sample: x.sample || '', ffmpeg: x.ffmpeg || '', safe: x.safe || '' };
+    });
+
+    var basics = [], moods = [];
+    (menu.colors || []).forEach(function (x) {
+      if (x.group === '기본 8' || x.img) {
+        basics.push({ code: x.code, name: x.name || x.code, desc: x.feel || '', img: x.img ? v3url(x.img) : '', css: x.css || '', ffmpeg: x.ffmpeg || '', group: x.group || '' });
+      } else {
+        moods.push({
+          id: x.code, code: x.code, name: x.name || x.code, en: x.en || '', group: x.group || '', level: x.level || '',
+          desc: x.feel || '', css: x.css || '', ffmpeg: x.ffmpeg || '', chips: x.chips || [],
+          sheet: x.sheet ? v3url(x.sheet) : '', sx: x.sx, sy: x.sy, cols: x.cols || 5, rows: x.rows || 5
+        });
+      }
+    });
+
+    var xs = [];
+    (menu.option_groups || []).forEach(function (g) {
+      if (g.key !== 'font_xscale') return;
+      (g.items || []).forEach(function (it) {
+        var val = Number(it.val) || 100;
+        xs.push({ code: it.code, label: it.name || it.code, ratio: val / 100, fscx: val, ffmpeg: it.ffmpeg || '' });
+      });
+    });
+
+    var fonts = (menu.fonts || []).map(function (f) {
+      var ff = f.ffmpeg || '';
+      var mm = /'([^']+)'/.exec(ff);
+      return {
+        id: f.code, code: f.code, name: f.name || f.code, en: f.en || '',
+        lang: (f.lang === 'en') ? '영문' : '한글', cat: f.cat || '', feel: f.feel || '', kind: f.kind || '', group: f.group || '',
+        sheet: f.sheet ? v3url(f.sheet) : '', sy: f.sy, rows: f.rows || 30, sample: f.sample || '',
+        tags: f.tags || [], ffmpeg: ff, fontfile: mm ? mm[1] : ''
+      };
+    });
+
+    var stickers = (menu.stickers || []).map(function (s) {
+      return { code: s.code, cat: s.cat || '', name: s.name || s.code, bg: s.bg || 'light',
+        sheet: s.sheet ? v3url(s.sheet) : '', sx: s.sx, sy: s.sy, cols: 4, rows: 4 };
+    });
+    var stickerCats = (menu.sticker_cats || []).map(function (c) { return { code: c.code, name: c.name || c.code, en: c.en || '' }; });
+
+    var stages = [
+      { id: 'c', name: '무대 C · re:nature', img: v3url('assets/stage/c.jpg') },
+      { id: 'k', name: '무대 K · 홈케어', img: v3url('assets/stage/k.jpg') }
+    ];
+
+    var sfx = (menu.sfx || []).map(function (s) {
+      return { code: s.code, name: s.name || s.code, desc: s.desc || '', src: s.file ? v3url(s.file) : '', dur: Number(s.dur) || 0, ffmpeg: s.ffmpeg || '' };
+    });
+    var tts = (menu.tts || []).map(function (t) {
+      return { code: t.code, name: t.name || t.code, voice: t.voice || '', speed: t.speed || '', style: t.style || '', desc: t.desc || '', line: t.line || '',
+        src: t.audio ? v3url(t.audio) : '', ffmpeg: t.ffmpeg || '' };
+    });
+
+    var oc = (menu.option_groups || []);
+    return {
+      meta: {
+        version: 'v3', title: '「디자인 견본판 v3」 실제 자산 연결', connected: true,
+        updated: menu.updated || '', source: 'design-v3/data.js · 실제 썸네일·시트·효과음', assetCount: 52,
+        counts: {
+          layout: intro.length + elite.length, intro: intro.length, elite: elite.length,
+          sub_tpl: subs.length, color: basics.length + moods.length, font: fonts.length,
+          optionGroups: oc.length, stickers: stickers.length, sfx: sfx.length, tts: tts.length, stage: stages.length
+        }
+      },
+      pick: {
+        layout: { intro: intro, presets: elite },
+        sub_tpl: subs,
+        color: { basics: basics, moods: moods, strengths: [{ code: '약', label: '약' }, { code: '기본', label: '기본' }, { code: '강', label: '강' }] },
+        font_xscale: xs,
+        fonts: fonts,
+        stickers: stickers,
+        stickerCats: stickerCats,
+        stages: stages,
+        sfx: sfx,
+        tts: tts
+      }
+    };
+  }
+
   function designData() {
+    var menu = window.DESIGN_MENU || null;
+    if (menu) {
+      if (v3cache.src !== menu || !v3cache.dd) {
+        try { v3cache.dd = v3build(menu); v3cache.src = menu; } catch (e) { v3cache.dd = null; }
+      }
+      if (v3cache.dd) return v3cache.dd;
+    }
     var dd = window.DESIGN_DATA || {};
     if (window.DESIGN_DATA_RAW && dd && dd.pick) {
       try {
@@ -761,41 +875,85 @@
   }
   function pickMood(id) {
     var arr = (designData().pick.color || {}).moods || [];
-    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
-    return arr[0] || { id: id, name: id };
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id || arr[i].code === id) return arr[i];
+    return arr[0] || { id: id, code: id, name: id, group: '', level: '' };
   }
   function pickFont(id) {
     var arr = designData().pick.fonts || [];
-    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id || (arr[i].code && arr[i].code === id)) return arr[i];
     return arr[0] || { id: id, name: 'F-19 나눔스퀘어 라운드', code: 'F-19', tags: [] };
   }
   function pickXscale(code) {
     var arr = designData().pick.font_xscale || [];
     for (var i = 0; i < arr.length; i++) if (arr[i].code === code) return arr[i];
-    return arr.find ? arr.find(function (x) { return x.code === 'XS-100'; }) || arr[0] : arr[0] || { code: code, fscx: 100, ratio: 1 };
+    return (arr[0] || { code: code, fscx: 100, ratio: 1 });
+  }
+  function pickStage(id) {
+    var arr = designData().pick.stages || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return arr[0] || null;
+  }
+  function pickSticker(code) {
+    var arr = designData().pick.stickers || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].code === code) return arr[i];
+    return null;
+  }
+
+  // 저장돼 있던 선택값이 새 자산에 없으면 유효한 값으로 맞춘다 (localStorage 키는 그대로)
+  function syncEditDefaults() {
+    var pk = designData().pick || {};
+    var ed = state.edit;
+    var allL = ((pk.layout || {}).intro || []).concat((pk.layout || {}).presets || []);
+    if (allL.length && !allL.some(function (x) { return x.code === ed.layout; })) ed.layout = allL[0].code;
+    var subs = pk.sub_tpl || [];
+    if (subs.length && !subs.some(function (x) { return x.code === ed.sub_tpl; })) ed.sub_tpl = subs[0].code;
+    var col = pk.color || {};
+    if ((col.basics || []).length && !(col.basics || []).some(function (x) { return x.code === ed.color; })) ed.color = col.basics[0].code;
+    if ((col.moods || []).length && !(col.moods || []).some(function (x) { return x.id === ed.mood || x.code === ed.mood; })) {
+      ed.mood = col.moods[0].id; ed.strength = col.moods[0].level || ed.strength;
+    }
+    var fonts = pk.fonts || [];
+    if (fonts.length && !fonts.some(function (x) { return x.id === ed.font || x.code === ed.font; })) {
+      var f19 = null;
+      for (var i = 0; i < fonts.length; i++) if (fonts[i].code === 'F-19') f19 = fonts[i];
+      ed.font = f19 ? f19.id : fonts[0].id;
+    }
+    var xs = pk.font_xscale || [];
+    if (xs.length && !xs.some(function (x) { return x.code === ed.xscale; })) ed.xscale = 'XS-100';
+    if (!ed.stage) ed.stage = 'c';
+    if (typeof ed.sticker !== 'string') ed.sticker = '';
+  }
+
+  function ffLines(out, label, ff) {
+    if (!ff) return;
+    if (typeof ff === 'string') { out.push(label + ' = ' + ff); return; }
+    Object.keys(ff).forEach(function (k) {
+      if (ff[k] != null && ff[k] !== '') out.push(label + '.' + k + ' = ' + ff[k]);
+    });
   }
 
   function buildOrderSheet() {
     var ed = state.edit;
     var dd = designData();
+    var counts = (dd.meta && dd.meta.counts) || {};
     var layout = pickLayout(ed.layout);
     var sub = pickSub(ed.sub_tpl);
     var xs = pickXscale(ed.xscale);
     var font = pickFont(ed.font);
-    var colorCode, colorEasy, colorFfmpeg;
-
+    var colorObj, colorCode, colorEasy;
     if (ed.colorMode === 'mood') {
       var mood = pickMood(ed.mood);
-      colorCode = mood.name + ' · ' + ed.strength;
-      colorEasy = mood.name + ' × ' + ed.strength;
-      colorFfmpeg = mood.name + ' / 강도 ' + ed.strength + ' (' + (mood.id || '') + '-' + ed.strength + ')';
+      colorObj = mood;
+      colorCode = mood.code || ed.mood;
+      colorEasy = (mood.group || mood.name || '') + ' · ' + (mood.level || ed.strength || '');
     } else {
       var basic = pickColorBasic(ed.color);
+      colorObj = basic;
       colorCode = basic.code;
       colorEasy = basic.code + ' (' + basic.name + ')';
-      colorFfmpeg = basic.code;
     }
-    var fontLabel = (font.code ? font.code + ' ' : '') + font.name + (font.code ? '' : ' (코드 data.js 확인)');
+    var sticker = ed.sticker ? pickSticker(ed.sticker) : null;
+    var fontLabel = (font.code ? font.code + ' ' : '') + font.name;
     var gulim = (font.tags || []).indexOf('굴림 느낌') >= 0 ? ' · 굴림 느낌' : '';
     var titleText = (ed.titleText || '').trim();
     var subText = (ed.subText || '').trim();
@@ -804,53 +962,38 @@
       '[예나님용 쉬운 요약]',
       '🎬 편집 주문서 · ' + fmtTime(Date.now()),
       '',
-      '· 제목 템플릿 : ' + layout.code + ' — ' + (layout.name || '') + ' (첫 0~3초 고정 타이틀)',
-      '· 자막 템플릿 : ' + sub.code + ' — 본문 말자막 전용 · 안전선 y=300~1550 (하단 금지)',
+      '· 제목 템플릿 : ' + layout.code + ' — ' + (layout.name || '') + (layout.cat ? ' · ' + layout.cat : '') + ' (첫 0~3초 고정 타이틀)',
+      '· 자막 템플릿 : ' + sub.code + ' — ' + (sub.name || '') + ' · 본문 말자막 전용 · 안전선 y=300~1550 (하단 금지)',
       '· 색감·무드 : ' + colorEasy,
       '· 폰트 : ' + fontLabel + gulim,
       '· 장평(가로 폭) : ' + xs.code + ' (' + Math.round((xs.ratio || 1) * 100) + '%' + (xs.code === 'XS-100' ? ' · 기본' : '') + ')'
     ];
+    if (sticker) easyLines.push('· 스티커 : ' + sticker.code + ' — ' + sticker.name);
     if (titleText) easyLines.push('· 제목 문구 : ' + titleText);
     if (subText) easyLines.push('· 자막 문구 : ' + subText);
-    easyLines.push('· 총 옵션 그룹 : ' + ((dd.meta && dd.meta.counts && dd.meta.counts.optionGroups) || 39) + '개 중 위 선택값 적용');
+    easyLines.push('· 총 옵션 그룹 : ' + (counts.optionGroups || 39) + '개 중 위 선택값 적용');
 
-    // FFmpeg 스펙 — data.js에 ffmpeg 수치가 있으면 그대로, 없으면 확정 규칙만 명시
     var specLines = [];
     specLines.push('[편집장 FFmpeg 실행 스펙]');
-    specLines.push('pick.layout = ' + layout.code);
-    specLines.push('pick.sub_tpl = ' + sub.code);
-    specLines.push('pick.color = ' + colorFfmpeg);
-    specLines.push('pick.font = ' + (font.code || 'F-?? (data.js 연결 시 확정) ') + '   # ' + font.name + gulim);
-    specLines.push('pick.fontfile = ' + (font.fontfile || ('<' + font.name + ' 폰트 파일 경로 — design-data.js fontfile 값 그대로>')));
+    specLines.push('pick.layout = ' + layout.code + '   # ' + (layout.name || ''));
+    ffLines(specLines, 'layout.ffmpeg', layout.ffmpeg);
+    specLines.push('pick.sub_tpl = ' + sub.code + '   # ' + (sub.name || '') + (sub.safe ? ' · safe ' + sub.safe : ''));
+    ffLines(specLines, 'sub.ffmpeg', sub.ffmpeg);
+    specLines.push('pick.color = ' + colorCode + '   # ' + colorEasy);
+    if (colorObj && colorObj.css && colorObj.css !== 'none') specLines.push('color.css = ' + colorObj.css);
+    ffLines(specLines, 'color.ffmpeg', colorObj && colorObj.ffmpeg);
+    specLines.push('pick.font = ' + (font.code || 'F-??') + '   # ' + font.name + gulim);
+    specLines.push('pick.fontfile = ' + (font.fontfile || ('<' + font.name + ' 폰트 파일 경로 — design-v3/data.js fontfile 값 그대로>')));
     specLines.push('pick.font_xscale = ' + xs.code + '   # \\fscx' + xs.fscx);
+    if (xs.ffmpeg) specLines.push('font_xscale.ffmpeg = ' + xs.ffmpeg);
+    if (sticker) {
+      specLines.push('pick.sticker = ' + sticker.code + '   # ' + sticker.name);
+      specLines.push('sticker.sheet = ' + (sticker.sheet || '') + ' (cell sx=' + sticker.sx + '% sy=' + sticker.sy + '% · ' + (sticker.cols || 4) + '×' + (sticker.rows || 4) + ' 그리드)');
+    }
     specLines.push('pick.safe_line = y=300~1550 (하단 금지)');
     if (titleText) specLines.push('pick.title_text = ' + titleText);
     if (subText) specLines.push('pick.sub_text = ' + subText);
-    specLines.push('');
-
-    var ffs = [];
-    function collect(obj) {
-      if (!obj || !obj.ffmpeg) return;
-      Object.keys(obj.ffmpeg).forEach(function (k) {
-        if (obj.ffmpeg[k] != null && obj.ffmpeg[k] !== '') ffs.push(k + ' = ' + obj.ffmpeg[k]);
-      });
-    }
-    collect(layout); collect(sub);
-    if (ed.colorMode === 'mood') collect(pickMood(ed.mood)); else collect(pickColorBasic(ed.color));
-    collect(font);
-    if (dd.meta && dd.meta.ffmpeg) collect(dd.meta);
-
-    if (ffs.length) {
-      ffs.forEach(function (l) { specLines.push(l); });
-    } else {
-      specLines.push('# drawtext / eq·colorbalance / setpts·atempo / afftdn / loudnorm / crop·scale');
-      specLines.push('drawtext      = <' + layout.code + ' · ' + sub.code + ' · ' + font.name + ' 항목의 data.js drawtext 수치 그대로>');
-      specLines.push('eq/colorbalance = <' + colorFfmpeg + ' 항목의 data.js 수치 그대로>');
-      specLines.push('setpts/atempo = <data.js 수치 그대로>');
-      specLines.push('afftdn        = <data.js 수치 그대로>');
-      specLines.push('loudnorm      = <data.js 수치 그대로>');
-      specLines.push('crop/scale    = <data.js 수치 그대로>');
-    }
+    if (dd.meta && dd.meta.ffmpeg) ffLines(specLines, 'meta.ffmpeg', dd.meta.ffmpeg);
     specLines.push('');
     specLines.push('적용 규칙: 어느 피클·뮤즈가 받아도 위 코드와 FFmpeg 수치를 임의 해석 없이 그대로 적용해 같은 결과물로 맞춥니다.');
 
@@ -1509,127 +1652,340 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     15. 탭 5 — 🎬 편집 견본판 (디자인 견본판 v3)
+     15. 탭 5 — 🎬 편집 견본판 (인스타 릴스 편집기 카드/그리드 · 실제 자산 썸네일)
      ══════════════════════════════════════════════════════════════ */
+  var editRuntime = { audio: null, audioKey: null };
+
+  function stopEditAudio() {
+    if (editRuntime.audio) { try { editRuntime.audio.pause(); } catch (e) { /* noop */ } }
+    editRuntime.audio = null; editRuntime.audioKey = null;
+    var els = document.querySelectorAll('.audio-btn.playing');
+    for (var i = 0; i < els.length; i++) els[i].classList.remove('playing');
+  }
+  function playEditAudio(key, src) {
+    if (!src) { toast('오디오 파일이 없어요.'); return; }
+    if (editRuntime.audioKey === key) { stopEditAudio(); return; }
+    stopEditAudio();
+    try {
+      var a = new Audio(src);
+      editRuntime.audio = a; editRuntime.audioKey = key;
+      var els = document.querySelectorAll('[data-audio="' + key + '"]');
+      for (var i = 0; i < els.length; i++) els[i].classList.add('playing');
+      a.onended = function () { if (editRuntime.audio === a) stopEditAudio(); };
+      var pr = a.play();
+      if (pr && pr.catch) {
+        pr.catch(function () {
+          if (editRuntime.audio === a) stopEditAudio();
+          toast('재생이 막혔어요 — 다시 한 번 눌러 주세요.');
+        });
+      }
+    } catch (e) { toast('이 브라우저에서는 소리를 재생할 수 없어요.'); }
+  }
+
+  // 썸네일: 실제 이미지(img) 또는 스프라이트 시트(sheet·sx·sy·cols·rows)를 CSS로 잘라 표시
+  function editThumb(item, kind) {
+    if (!item) return '';
+    if (kind !== 'font' && kind !== 'sticker' && item.img) {
+      return '<span class="th th-' + kind + '"><img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async"></span>';
+    }
+    if (item.sheet) {
+      var cols = Number(item.cols) || 1, rows = Number(item.rows) || 1;
+      var sx = Number(item.sx) || 0, sy = Number(item.sy) || 0;
+      var col = cols > 1 ? Math.round(sx / 100 * (cols - 1)) : 0;
+      var row = rows > 1 ? Math.round(sy / 100 * (rows - 1)) : 0;
+      var st = 'background-image:url(' + item.sheet + ');background-size:' + (cols * 100) + '% ' + (rows * 100) + '%;'
+        + 'background-position:' + (cols > 1 ? (col * 100 / (cols - 1)) : 0) + '% ' + (rows > 1 ? (row * 100 / (rows - 1)) : 0) + '%;';
+      if (kind === 'sticker') st += 'background-color:' + (item.bg === 'dark' ? '#141414' : '#F3F3F3') + ';';
+      return '<span class="th th-' + kind + ' sp" style="' + st + '"></span>';
+    }
+    return '<span class="th th-' + kind + ' th-empty">' + esc(item.code || '') + '</span>';
+  }
+
   function editHTML() {
+    syncEditDefaults();
     var dd = designData();
     var ed = state.edit;
-    var pk = dd.pick;
+    var pk = dd.pick || {};
     var meta = dd.meta || {};
+    var counts = meta.counts || {};
+    var connected = !!meta.connected;
     var layout = pickLayout(ed.layout);
     var sub = pickSub(ed.sub_tpl);
     var xs = pickXscale(ed.xscale);
     var font = pickFont(ed.font);
-    var connected = !!meta.connected;
+    var colorObj = ed.colorMode === 'mood' ? pickMood(ed.mood) : pickColorBasic(ed.color);
+    var colorLabel = ed.colorMode === 'mood'
+      ? ((colorObj.group || colorObj.name || '') + ' · ' + (colorObj.level || ed.strength || ''))
+      : (colorObj.code + ' (' + colorObj.name + ')');
+    var sticker = ed.sticker ? pickSticker(ed.sticker) : null;
+    var stage = pickStage(ed.stage) || pickStage('c');
+    var stages = pk.stages || [];
+    var stagesReal = stages.length > 0;
 
-    var introOpts = (pk.layout.intro || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.layout === x.code ? ' active' : '') + (x.placeholder ? ' placeholder-opt' : '') + '" data-act="pick-layout" data-code="' + esc(x.code) + '">' + esc(x.code) + '<small>' + esc(x.name === ('도입 템플릿 ' + x.code) ? '도입' : x.name) + '</small></button>';
-    }).join('');
-    var presetOpts = (pk.layout.presets || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.layout === x.code ? ' active' : '') + '" data-act="pick-layout" data-code="' + esc(x.code) + '">' + esc(x.code) + '</button>';
-    }).join('');
-    var subOpts = (pk.sub_tpl || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.sub_tpl === x.code ? ' active' : '') + '" data-act="pick-sub" data-code="' + esc(x.code) + '">' + esc(x.code) + '</button>';
-    }).join('');
-    var basicOpts = (pk.color.basics || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.colorMode === 'basic' && ed.color === x.code ? ' active' : '') + '" data-act="pick-basic" data-code="' + esc(x.code) + '">' + esc(x.code) + '</button>';
-    }).join('');
-    var moodOpts = (pk.color.moods || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.colorMode === 'mood' && ed.mood === x.id ? ' active' : '') + '" data-act="pick-mood" data-id="' + esc(x.id) + '">' + esc(x.name.replace('무드 ', '')) + '</button>';
-    }).join('');
-    var strengthOpts = (pk.color.strengths || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.strength === x.code ? ' active' : '') + '" data-act="pick-strength" data-code="' + esc(x.code) + '">' + esc(x.label) + '</button>';
-    }).join('');
-    var xOpts = (pk.font_xscale || []).map(function (x) {
-      return '<button type="button" class="opt' + (ed.xscale === x.code ? ' active' : '') + '" data-act="pick-xscale" data-code="' + esc(x.code) + '">' + esc(x.code) + '<small>\\fscx' + x.fscx + '</small></button>';
+    var titleText = (ed.titleText || '').trim() || (layout.sample || '아침 머리 5분 컷');
+    var subText = (ed.subText || '').trim() || (sub.sample || '오늘 진짜 잘 샀어요!');
+    var stg = layout.stage || { y: 16, align: 'center', ink: 'light' };
+    var al = stg.align === 'left' ? 'left' : (stg.align === 'right' ? 'right' : 'center');
+    var filterCss = (colorObj && colorObj.css && colorObj.css !== 'none') ? colorObj.css : 'none';
+
+    /* ── 내 선택 요약 칩 ── */
+    var selSummary = ''
+      + '<span class="tag t-green">제목 ' + esc(layout.code) + '</span>'
+      + '<span class="tag t-blue">자막 ' + esc(sub.code) + '</span>'
+      + '<span class="tag t-amber">' + esc(colorLabel) + '</span>'
+      + '<span class="tag t-purple">' + esc((font.code ? font.code + ' ' : '') + font.name) + '</span>'
+      + '<span class="tag t-teal">' + esc(xs.code) + '</span>'
+      + (sticker ? '<span class="tag t-gray">스티커 ' + esc(sticker.code) + '</span>' : '');
+
+    /* ── 상단 스테이지 미리보기 (실제 무대 c.jpg · k.jpg + 선택 색감 필터) ── */
+    var stageHtml = '';
+    if (stagesReal) {
+      var stageBtns = stages.map(function (s) {
+        var on = stage && s.id === stage.id;
+        return '<button type="button" class="stage-pick' + (on ? ' active' : '') + '" data-act="pick-stage" data-id="' + esc(s.id) + '">'
+          + '<span class="stage-pick-img" style="background-image:url(' + s.img + ')"></span>'
+          + '<span class="stage-pick-lb">' + esc(s.name) + '</span></button>';
+      }).join('');
+      stageHtml = ''
+        + '<section class="reel-card">'
+        + '  <div class="reel-stage">'
+        + '    <img class="reel-bg" src="' + esc(stage.img) + '" alt="무대 미리보기" style="filter:' + esc(filterCss) + '">'
+        + '    <div class="reel-txt' + (stg.ink === 'dark' ? ' ink-dark' : '') + '" style="top:' + Math.max(6, Math.min(72, Number(stg.y) || 16)) + '%;text-align:' + al + '">'
+        + '      <div class="reel-title" style="transform:scaleX(' + (xs.ratio || 1) + ')">' + esc(titleText) + '</div>'
+        + '      <div class="reel-sub">' + esc(subText) + '</div>'
+        + '    </div>'
+        + '    <span class="reel-badge">' + esc(layout.code) + ' · ' + esc(colorObj.code || '') + ' · ' + esc(font.code || '') + '</span>'
+        + '    <span class="reel-safe" aria-hidden="true"></span>'
+        + '  </div>'
+        + '  <div class="reel-side">'
+        + '    <div class="reel-side-title">무대 배경 <span class="hint">실제 촬영 프레임</span></div>'
+        + '    <div class="stage-picks">' + stageBtns + '</div>'
+        + '    <p class="tiny muted">필터는 선택한 색감의 CSS를, 제목은 템플릿 위치·글자색·장평을 그대로 미리보기예요. 폰트 모양은 실제 폰트 파일이 아니라 이름 표시용이에요.</p>'
+        + '  </div>'
+        + '</section>';
+    }
+
+    /* ── ① 제목 템플릿 (도입 10 = 실제 jpg · 정예 L 45 = 시트 스프라이트) ── */
+    var intro = (pk.layout && pk.layout.intro) || [];
+    var elite = (pk.layout && pk.layout.presets) || [];
+    var layoutTab = state.ui.layoutTab === 'elite' ? 'elite' : 'intro';
+    var layoutCards = '';
+    if (layoutTab === 'intro') {
+      layoutCards = intro.length ? '<div class="d-grid d-grid-l">' + intro.map(function (it) {
+        var sel = ed.layout === it.code;
+        return '<button type="button" class="d-card' + (sel ? ' active' : '') + '" data-act="pick-layout" data-code="' + esc(it.code) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
+          + editThumb(it, 'layout')
+          + '<span class="d-card-code">' + esc(it.code) + (sel ? ' ✓' : '') + '</span>'
+          + '<span class="d-card-name">' + esc(it.name) + '</span></button>';
+      }).join('') + '</div>' : '<div class="empty">도입 템플릿이 없어요.</div>';
+    } else {
+      var catOrder = [], catMap = {};
+      elite.forEach(function (it) { var c = it.cat || '정예'; if (!catMap[c]) { catMap[c] = []; catOrder.push(c); } catMap[c].push(it); });
+      layoutCards = catOrder.length ? catOrder.map(function (c) {
+        return '<div class="d-sub">' + esc(c) + ' <span class="hint">' + catMap[c].length + '</span></div><div class="d-grid d-grid-l">'
+          + catMap[c].map(function (it) {
+            var sel = ed.layout === it.code;
+            return '<button type="button" class="d-card' + (sel ? ' active' : '') + '" data-act="pick-layout" data-code="' + esc(it.code) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
+              + editThumb(it, 'layout')
+              + '<span class="d-card-code">' + esc(it.code) + (sel ? ' ✓' : '') + '</span>'
+              + '<span class="d-card-name">' + esc(it.name) + '</span></button>';
+          }).join('') + '</div>';
+      }).join('') : '<div class="empty">정예 템플릿이 없어요.</div>';
+    }
+
+    /* ── ② 자막 템플릿 (12) ── */
+    var subCards = (pk.sub_tpl || []).map(function (it) {
+      var sel = ed.sub_tpl === it.code;
+      return '<button type="button" class="opt' + (sel ? ' active' : '') + '" data-act="pick-sub" data-code="' + esc(it.code) + '">'
+        + esc(it.code) + '<small>' + esc(it.name) + '</small></button>';
     }).join('');
 
+    /* ── ③ 색감·무드 (기본 8 = 실제 jpg · 무드 36 = 시트 스프라이트) ── */
+    var basics = (pk.color && pk.color.basics) || [];
+    var moods = (pk.color && pk.color.moods) || [];
+    var colorTab = state.ui.colorTab === 'mood' ? 'mood' : 'basic';
+    var colorCards = '';
+    if (colorTab === 'basic') {
+      colorCards = basics.length ? '<div class="d-grid d-grid-c">' + basics.map(function (it) {
+        var sel = ed.colorMode === 'basic' && ed.color === it.code;
+        return '<button type="button" class="d-card' + (sel ? ' active' : '') + '" data-act="pick-basic" data-code="' + esc(it.code) + '">'
+          + editThumb(it, 'color')
+          + '<span class="d-card-code">' + esc(it.code) + (sel ? ' ✓' : '') + '</span>'
+          + '<span class="d-card-name">' + esc(it.name) + '</span></button>';
+      }).join('') + '</div>' : '<div class="empty">기본 색감이 없어요.</div>';
+    } else {
+      var moodGroups = [], moodMap = {};
+      moods.forEach(function (it) { var g = it.group || '무드'; if (!moodMap[g]) { moodMap[g] = []; moodGroups.push(g); } moodMap[g].push(it); });
+      colorCards = moodGroups.length ? moodGroups.map(function (g) {
+        return '<div class="d-sub">' + esc(g) + ' <span class="hint">약 · 기본 · 강</span></div><div class="d-grid d-grid-m">'
+          + moodMap[g].map(function (it) {
+            var sel = ed.colorMode === 'mood' && (ed.mood === it.id || ed.mood === it.code);
+            return '<button type="button" class="d-card' + (sel ? ' active' : '') + '" data-act="pick-mood" data-id="' + esc(it.id) + '">'
+              + editThumb(it, 'color')
+              + '<span class="d-card-code">' + esc(it.level || '') + (sel ? ' ✓' : '') + '</span>'
+              + '</button>';
+          }).join('') + '</div>';
+      }).join('') : '<div class="empty">무드 색감이 없어요.</div>';
+    }
+
+    /* ── ④ 폰트 (169 = 폰트 시트 6장의 행 스프라이트) ── */
     var fq = (state.ui.fontQuery || '').trim().toLowerCase();
     var fonts = (pk.fonts || []).filter(function (f) {
       if (state.ui.fontLang === '글림') { if ((f.tags || []).indexOf('굴림 느낌') < 0) return false; }
-      else if (state.ui.fontLang !== '전체' && f.lang !== state.ui.fontLang) return false;
+      else if (state.ui.fontLang && state.ui.fontLang !== '전체' && f.lang !== state.ui.fontLang) return false;
       if (fq) {
-        var hay = (f.name + ' ' + (f.code || '') + ' ' + (f.tags || []).join(' ') + ' ' + f.lang).toLowerCase();
+        var hay = [f.name, f.code, f.en, (f.tags || []).join(' '), f.lang, f.cat, f.feel].join(' ').toLowerCase();
         if (hay.indexOf(fq) < 0) return false;
       }
       return true;
     });
-    var fontOpts = fonts.length ? fonts.map(function (f) {
-      var tags = (f.tags || []).filter(function (t) { return t === '굴림 느낌'; }).map(function (t) { return '<span class="ftag">' + esc(t) + '</span>'; }).join('');
-      return '<button type="button" class="font-opt' + (ed.font === f.id ? ' active' : '') + '" data-act="pick-font" data-id="' + esc(f.id) + '">'
-        + '<span class="fc">' + esc(f.code || '코드 대기') + '</span>'
-        + '<span>' + esc(f.name) + '</span>' + tags
-        + '<span class="fl">' + esc(f.lang) + '</span></button>';
+    var fontLimit = Number(state.ui.fontLimit) || 24;
+    var fontsShown = fonts.slice(0, fontLimit);
+    var fontCards = fonts.length ? fontsShown.map(function (f) {
+      var sel = ed.font === f.id || ed.font === f.code;
+      var tags = (f.tags || []).map(function (t) { return '<span class="d-tag">' + esc(t) + '</span>'; }).join('');
+      return '<button type="button" class="f-card' + (sel ? ' active' : '') + '" data-act="pick-font" data-id="' + esc(f.id) + '">'
+        + editThumb(f, 'font')
+        + '<span class="f-meta"><span class="f-code">' + esc(f.code || '—') + '</span><span class="f-name">' + esc(f.name) + '</span>' + tags
+        + '<span class="f-lang">' + esc(f.lang || '') + '</span></span></button>';
     }).join('') : '<div class="empty" style="padding:18px">검색 결과가 없어. 「굴림」으로도 찾아봐 ˙ᵕ˙</div>';
-
+    var fontMore = '';
+    if (fonts.length > fontLimit) {
+      fontMore = '<div class="btn-row" style="margin-top:8px">'
+        + '<button type="button" class="btn btn-blue" data-act="font-more">폰트 더 보기 (' + fontsShown.length + ' / ' + fonts.length + ')</button>'
+        + '<button type="button" class="btn" data-act="font-more" data-all="1">전체 ' + fonts.length + '종 보기</button>'
+        + '</div>';
+    }
     var fontLangs = ['전체', '한글', '영문', '굴림'].map(function (l) {
-      return '<button type="button" class="chip' + (state.ui.fontLang === l ? ' active' : '') + '" data-act="font-lang" data-val="' + esc(l) + '">' + esc(l === '굴림' ? '굴림 느낌' : l) + '</button>';
+      var on = (state.ui.fontLang || '전체') === l;
+      return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-act="font-lang" data-val="' + esc(l) + '">' + esc(l === '굴림' ? '굴림 느낌' : l) + '</button>';
     }).join('');
 
-    var order = buildOrderSheet();
-    var selSummary = ''
-      + '<span class="tag t-green">제목 ' + esc(layout.code) + '</span>'
-      + '<span class="tag t-blue">자막 ' + esc(sub.code) + '</span>'
-      + '<span class="tag t-amber">' + esc(ed.colorMode === 'mood' ? (pickMood(ed.mood).name + '·' + ed.strength) : ed.color) + '</span>'
-      + '<span class="tag t-purple">' + esc((font.code ? font.code + ' ' : '') + font.name) + '</span>'
-      + '<span class="tag t-teal">' + esc(xs.code) + '</span>';
+    /* ── ⑤ 장평 (4) ── */
+    var xOpts = (pk.font_xscale || []).map(function (x) {
+      var sel = ed.xscale === x.code;
+      return '<button type="button" class="opt' + (sel ? ' active' : '') + '" data-act="pick-xscale" data-code="' + esc(x.code) + '">'
+        + esc(x.code) + '<small>' + esc(x.fscx) + '%</small></button>';
+    }).join('');
 
-    var counts = meta.counts || {};
-    var note = connected
-      ? '실제 data.js가 연결되어 개별 이름·썸네일·FFmpeg 수치가 표시됩니다.'
-      : '지금은 확정된 <b>코드 체계 선택기</b>예요. 실제 data.js(개별 이름·썸네일·FFmpeg 수치)가 이 저장소에 올라오면 ' + '<code>design-data.js</code> 위치에서 자동으로 꽂혀 확장됩니다.';
+    /* ── ⑥ 스티커 (32 = 시트 1·2 4×4 스프라이트) ── */
+    var stickers = pk.stickers || [];
+    var stickerCats = pk.stickerCats || [];
+    var stickerHtml = '';
+    if (stickers.length) {
+      var stCat = {}, stOrder = [];
+      stickers.forEach(function (s) { if (!stCat[s.cat]) { stCat[s.cat] = []; stOrder.push(s.cat); } stCat[s.cat].push(s); });
+      stickerHtml = stOrder.map(function (c) {
+        var catName = c;
+        for (var i = 0; i < stickerCats.length; i++) if (stickerCats[i].code === c) catName = c + ' · ' + stickerCats[i].name;
+        return '<div class="d-sub">' + esc(catName) + '</div><div class="st-grid">'
+          + stCat[c].map(function (it) {
+            var sel = ed.sticker === it.code;
+            return '<button type="button" class="st-card' + (sel ? ' active' : '') + '" data-act="pick-sticker" data-code="' + esc(it.code) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
+              + editThumb(it, 'sticker') + '<span class="st-name">' + esc(it.name) + '</span></button>';
+          }).join('') + '</div>';
+      }).join('');
+    }
+
+    /* ── ⑦ 효과음·TTS (실제 mp3 재생) ── */
+    var sfx = pk.sfx || [];
+    var tts = pk.tts || [];
+    function audioRow(code, name, desc, src, dur, prefix) {
+      var key = prefix + '-' + code;
+      var btn = src
+        ? '<button type="button" class="audio-btn" data-act="audio-play" data-audio="' + esc(key) + '" data-src="' + esc(src) + '" aria-label="' + esc(name) + ' 재생"><span class="ai-play"></span></button>'
+        : '<span class="audio-btn off" aria-hidden="true">—</span>';
+      return '<div class="audio-row">' + btn
+        + '<span class="audio-meta"><span class="audio-name">' + esc(code) + ' <b>' + esc(name) + '</b></span><span class="audio-desc">' + esc(desc || '') + '</span></span>'
+        + (dur ? '<span class="audio-dur">' + Number(dur).toFixed(2) + 's</span>' : '')
+        + '</div>';
+    }
+    var sfxHtml = sfx.map(function (s) { return audioRow(s.code, s.name, s.desc, s.src, s.dur, 'sfx'); }).join('');
+    var ttsHtml = tts.map(function (t) { return audioRow(t.code, t.name, (t.voice ? t.voice + ' · ' + t.speed + ' · ' : '') + (t.desc || ''), t.src, 0, 'tts'); }).join('');
+
+    /* ── 전체 시트 원본 (레이아웃·색감·폰트·스티커) ── */
+    var sheets = { layout: [], color: [], font: [], sticker: [] };
+    function pushSheet(kind, v) { if (v && sheets[kind].indexOf(v) < 0) sheets[kind].push(v); }
+    intro.concat(elite).forEach(function (it) { pushSheet('layout', it.sheet); });
+    basics.concat(moods).forEach(function (it) { pushSheet('color', it.sheet); });
+    (pk.fonts || []).forEach(function (f) { pushSheet('font', f.sheet); });
+    stickers.forEach(function (s) { pushSheet('sticker', s.sheet); });
+    function sheetBlock(title, list, tall) {
+      if (!list.length) return '';
+      return '<div class="d-sub">' + esc(title) + '</div><div class="sheet-grid">'
+        + list.map(function (u, i) {
+          return '<a class="sheet-a" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">'
+            + '<span class="sheet-thumb' + (tall ? ' tall' : '') + '" style="background-image:url(' + u + ')"></span>'
+            + '<span class="sheet-lb">시트 ' + (i + 1) + ' · 원본 ↗</span></a>';
+        }).join('') + '</div>';
+    }
+
+    var order = buildOrderSheet();
 
     return ''
       + '<section class="page-head">'
-      + '  <div class="ph-top"><h1 class="ph-title">편집 견본판 <span class="ver">v3</span></h1><span class="ph-badge">' + (connected ? 'data.js 연결됨' : 'design-data.js · 대표 세트') + '</span></div>'
-      + '  <p class="ph-sub">캡컷형 UI + FFmpeg 직결 주문판 · 고른 조합으로 2단 주문서를 자동 생성</p>'
+      + '  <div class="ph-top"><h1 class="ph-title">편집 견본판 <span class="ver">v3</span></h1><span class="ph-badge">' + (connected ? '실제 자산 ' + (meta.assetCount || 52) + '개 연결' : '대표 세트') + '</span></div>'
+      + '  <p class="ph-sub">실제 썸네일·시트·효과음으로 고르면 <b>2단 주문서</b>(쉬운 요약 + FFmpeg 스펙)가 바로 나와요</p>'
       + '  <div class="sel-sum">' + selSummary + '</div>'
-      + '  <p class="tiny muted" style="margin-top:9px">' + note + '</p>'
-      + '  <p class="tiny muted" style="margin-top:4px">구성: 제목 ' + (counts.layout || 55) + '종(A-1~F-2 도입 10 + L-xxx 45) · 자막 ' + (counts.sub_tpl || 12) + '종 · 색감·무드 ' + (counts.color || 44) + '종 · 폰트 ' + (counts.font || 169) + '종 · 장평 4종 · 총 ' + (counts.optionGroups || 39) + '개 옵션 그룹</p>'
+      + '</section>'
+
+      + stageHtml
+
+      + '<section class="picker">'
+      + '  <div class="picker-head"><span class="picker-code">pick.layout</span><span class="picker-title">① 제목 템플릿</span><span class="hint tiny muted">첫 0~3초/고정 타이틀 전용 · 실제 썸네일</span></div>'
+      + '  <div class="chips" style="margin:8px 0 10px">'
+      + '    <button type="button" class="chip' + (layoutTab === 'intro' ? ' active' : '') + '" data-act="layout-tab" data-val="intro">도입 A-1~F-2<span class="cnt">' + intro.length + '</span></button>'
+      + '    <button type="button" class="chip' + (layoutTab === 'elite' ? ' active' : '') + '" data-act="layout-tab" data-val="elite">정예 L-xxx<span class="cnt">' + elite.length + '</span></button>'
+      + '  </div>'
+      + layoutCards
       + '</section>'
 
       + '<section class="picker">'
-      + '  <div class="picker-head"><span class="picker-code">pick.layout</span><span class="picker-title">① 제목 템플릿</span><span class="hint tiny muted">' + esc(layout.name || '') + ' · 첫 0~3초/고정 타이틀 전용</span></div>'
-      + '  <div class="picker-sub">도입 A-1~F-2 (10종)</div>'
-      + '  <div class="opt-wrap">' + introOpts + '</div>'
-      + '  <div class="picker-sub" style="margin-top:11px">15결×3 정예 L-xxx (45종) — 코드만 확정, 이름은 data.js 연결 시</div>'
-      + '  <div class="opt-wrap scroll-box">' + presetOpts + '</div>'
+      + '  <div class="picker-head"><span class="picker-code">pick.color</span><span class="picker-title">③ 색감·무드</span><span class="hint tiny muted">기본 C-01~C-08 · 무드 12결 × 약/기본/강</span></div>'
+      + '  <div class="chips" style="margin:8px 0 10px">'
+      + '    <button type="button" class="chip' + (colorTab === 'basic' ? ' active' : '') + '" data-act="color-tab" data-val="basic">기본<span class="cnt">' + basics.length + '</span></button>'
+      + '    <button type="button" class="chip' + (colorTab === 'mood' ? ' active' : '') + '" data-act="color-tab" data-val="mood">무드<span class="cnt">' + moods.length + '</span></button>'
+      + '  </div>'
+      + colorCards
+      + '</section>'
+
+      + '<section class="picker">'
+      + '  <div class="picker-head"><span class="picker-code">pick.font</span><span class="picker-title">④ 폰트</span><span class="hint tiny muted">' + (pk.fonts || []).length + '종 · 폰트 시트 1~6 실제 글씨 견본</span></div>'
+      + '  <div class="font-tools">'
+      + '    <div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="fontQuery" type="search" data-input="font-query" value="' + esc(state.ui.fontQuery || '') + '" placeholder="폰트 이름·분위기 검색 (예: 굴림, 명조, 라운드)" autocomplete="off"></div>'
+      + '    <div class="chips">' + fontLangs + '</div>'
+      + '  </div>'
+      + '  <div class="f-grid">' + fontCards + '</div>'
+      + fontMore
       + '</section>'
 
       + '<section class="picker">'
       + '  <div class="picker-head"><span class="picker-code">pick.sub_tpl</span><span class="picker-title">② 자막 템플릿</span><span class="hint tiny muted">본문 말자막 전용 · 안전선 y=300~1550 (하단 금지)</span></div>'
-      + '  <div class="opt-wrap">' + subOpts + '</div>'
+      + '  <div class="opt-wrap" style="margin-top:8px">' + subCards + '</div>'
       + '</section>'
 
       + '<section class="picker">'
-      + '  <div class="picker-head"><span class="picker-code">pick.color</span><span class="picker-title">③ 색감·무드</span><span class="hint tiny muted">기본 C-01~C-08 (8) + 12무드×약/기본/강 (36)</span></div>'
-      + '  <div class="picker-sub">기본 색감</div>'
-      + '  <div class="opt-wrap">' + basicOpts + '</div>'
-      + '  <div class="picker-sub" style="margin-top:11px">무드 12종</div>'
-      + '  <div class="opt-wrap">' + moodOpts + '</div>'
-      + '  <div class="picker-sub" style="margin-top:11px">강도 (약 / 기본 / 강)</div>'
-      + '  <div class="seg" style="max-width:260px">' + strengthOpts + '</div>'
+      + '  <div class="picker-head"><span class="picker-code">pick.font_xscale</span><span class="picker-title">⑤ 장평 (가로 폭)</span><span class="hint tiny muted">\\\\fscx 로 그대로 반영</span></div>'
+      + '  <div class="seg" style="margin-top:8px">' + xOpts + '</div>'
       + '</section>'
 
-      + '<section class="picker">'
-      + '  <div class="picker-head"><span class="picker-code">pick.font</span><span class="picker-title">④ 폰트</span><span class="hint tiny muted">전체 169종 = 한글 정품 123 + 대표 영문 46 · 18종에 「굴림 느낌」 태그</span></div>'
-      + '  <div class="font-tools">'
-      + '    <div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="fontQuery" type="search" data-input="font-query" value="' + esc(state.ui.fontQuery || '') + '" placeholder="폰트 이름·분위기 검색 (예: 굴림, 라운드, 명조)" autocomplete="off"></div>'
-      + '    <div class="chips">' + fontLangs + '</div>'
-      + '  </div>'
-      + '  <div class="font-list">' + fontOpts + '</div>'
-      + '  <p class="tiny muted" style="margin-top:7px">현재 대표 세트 ' + (pk.fonts || []).length + '종 표시 · <b>F-19 나눔스퀘어 라운드</b>는 코드 확정, 나머지는 「코드 대기」로 표시됩니다.</p>'
-      + '</section>'
+      + (stickers.length ? ''
+        + '<section class="picker">'
+        + '  <div class="picker-head"><span class="picker-code">sticker</span><span class="picker-title">⑥ 스티커</span><span class="hint tiny muted">' + stickers.length + '개 · 시트 1~2 · 누르면 주문서에 담겨요</span></div>'
+        + '  <div class="st-wrap">' + stickerHtml + '</div>'
+        + '</section>' : '')
+
+      + ((sfx.length || tts.length) ? ''
+        + '<section class="picker">'
+        + '  <div class="picker-head"><span class="picker-code">sfx · tts</span><span class="picker-title">⑦ 효과음 · TTS 미리 듣기</span><span class="hint tiny muted">실제 mp3 · ▶ 누르면 재생</span></div>'
+        + '  <div class="d-sub">효과음 ' + sfx.length + '종</div><div class="audio-list">' + sfxHtml + '</div>'
+        + '  <div class="d-sub" style="margin-top:12px">TTS 보이스 견본 <span class="hint">' + tts.filter(function (t) { return t.src; }).length + '종 오디오 샘플</span></div><div class="audio-list">' + ttsHtml + '</div>'
+        + '</section>' : '')
 
       + '<section class="picker">'
-      + '  <div class="picker-head"><span class="picker-code">pick.font_xscale</span><span class="picker-title">⑤ 장평 (가로 폭)</span><span class="hint tiny muted">\\fscx 로 그대로 반영</span></div>'
-      + '  <div class="seg">' + xOpts + '</div>'
-      + '</section>'
-
-      + '<section class="picker">'
-      + '  <div class="picker-head"><span class="picker-code">문구 (선택)</span><span class="picker-title">⑥ 주문서에 넣을 제목·자막 문구</span></div>'
-      + '  <div class="field" style="margin-bottom:8px"><label>제목 문구</label><input id="editTitleText" type="text" data-input="edit-title" value="' + esc(ed.titleText) + '" placeholder="예: 이번 주말, 여기 어때?"></div>'
-      + '  <div class="field"><label>자막 문구</label><input id="editSubText" type="text" data-input="edit-sub" value="' + esc(ed.subText) + '" placeholder="예: 3분이면 충분해요"></div>'
+      + '  <div class="picker-head"><span class="picker-code">문구 (선택)</span><span class="picker-title">⑧ 주문서에 넣을 제목·자막 문구</span></div>'
+      + '  <div class="field" style="margin-bottom:8px"><label>제목 문구</label><input id="editTitleText" type="text" data-input="edit-title" value="' + esc(ed.titleText || '') + '" placeholder="예: 이번 주말, 여기 어때?"></div>'
+      + '  <div class="field"><label>자막 문구</label><input id="editSubText" type="text" data-input="edit-sub" value="' + esc(ed.subText || '') + '" placeholder="예: 3분이면 충분해요"></div>'
       + '</section>'
 
       + '<section class="order-card">'
@@ -1641,17 +1997,27 @@
       + '    <button type="button" class="btn btn-green" data-act="edit-send">💬 채팅방으로 바로 보내기</button>'
       + '    <button type="button" class="btn" data-act="edit-reset">초기화</button>'
       + '  </div>'
-      + '  <p class="tiny muted" style="margin-top:8px">복사한 2단 주문서(또는 코드 조합)를 어느 피클·뮤즈에게 주셔도 <b>임의 해석 없이 FFmpeg 실행 스펙 수치 그대로</b> 적용해 같은 결과물로 맞춥니다.</p>'
+      + '  <p class="tiny muted" style="margin-top:8px">복사한 2단 주문서를 어느 피클·뮤즈에게 주셔도 <b>임의 해석 없이 FFmpeg 실행 스펙 수치 그대로</b> 적용해 같은 결과물로 맞춥니다.</p>'
       + '</section>'
 
+      + ((sheets.layout.length || sheets.color.length || sheets.font.length || sheets.sticker.length) ? ''
+        + '<details class="acc">'
+        + '  <summary>🖼 전체 시트 원본 보기 (레이아웃·색감·폰트·스티커)</summary>'
+        + '  <div class="acc-body">'
+        + sheetBlock('레이아웃 정예 시트 (' + sheets.layout.length + '장 · 1080px)', sheets.layout, true)
+        + sheetBlock('색감·무드 시트 (' + sheets.color.length + '장)', sheets.color, false)
+        + sheetBlock('폰트 시트 (' + sheets.font.length + '장 · F-01~)', sheets.font, true)
+        + sheetBlock('스티커 시트 (' + sheets.sticker.length + '장)', sheets.sticker, false)
+        + '  </div>'
+        + '</details>' : '')
+
       + '<details class="acc">'
-      + '  <summary>📦 실제 data.js 연결 방법 (나중에 @yexna가 푸시하면 자동 확장)</summary>'
+      + '  <summary>📦 자산 출처 · design-v3/data.js (실제 썸네일·시트·효과음)</summary>'
       + '  <div class="acc-body">'
       + '    <ol>'
-      + '      <li>이 저장소 루트의 <code>design-data.js</code>를 실제 <code>data.js</code>로 교체하거나, 같은 위치에 <code>window.DESIGN_DATA_RAW = {…}</code>를 정의하는 파일을 두면 자동 병합됩니다.</li>'
-      + '      <li>항목 형식: <code>{code, name, desc, thumb, ffmpeg:{drawtext, eq, setpts, atempo, afftdn, loudnorm, crop}}</code> — ffmpeg 문자열은 주문서에 그대로 출력됩니다.</li>'
-      + '      <li><code>fonts</code> 169종 전체, <code>layout</code> 55종, <code>sub_tpl</code> 12종, <code>color</code> 44종을 같은 형식으로 넣으면 선택기·주문서가 바로 전체로 확장됩니다.</li>'
-      + '      <li>연결 확인: <code>meta.connected = true</code> → 화면의 「design-data.js · 대표 세트」 배지가 「data.js 연결됨」으로 바뀝니다.</li>'
+      + '      <li>출처: <code>@yexna</code>(아이폰14·레노버 P11 피클)가 공유한 「디자인 견본판 v3」 실제 자산 52개 — <code>design-v3/data.js</code> + <code>design-v3/assets/{{colors,fonts,layouts,stickers,stage,sfx}}</code>.</li>'
+      + '      <li>공개 저장소 안전을 위해 <b>서명 이미지(<code>wm/signature</code>)는 제외</b>했고, 해당 항목(WM-05)은 이미지 없이 안내 문구로만 표시됩니다.</li>'
+      + '      <li>수정: 자산을 바꾸려면 <code>design-v3/</code> 폴더를 교체하면 이 화면이 자동으로 따라갑니다.</li>'
       + '    </ol>'
       + '  </div>'
       + '</details>';
@@ -1999,6 +2365,7 @@
     if (act === 'tab') {
       var tabKey = el.getAttribute('data-key');
       if (tabKey === 'chat') state.ui.chatView = 'list';
+      if (tabKey !== 'edit') stopEditAudio();
       state.ui.tab = tabKey;
       saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -2110,17 +2477,36 @@
     if (act === 'sync-restore') { var fi = $('restoreFile'); if (fi) fi.click(); return; }
 
     /* 편집 견본판 */
+    if (act === 'layout-tab') { state.ui.layoutTab = el.getAttribute('data-val'); saveSoon(); render(); return; }
+    if (act === 'color-tab') { state.ui.colorTab = el.getAttribute('data-val'); saveSoon(); render(); return; }
     if (act === 'pick-layout') { state.edit.layout = el.getAttribute('data-code'); saveSoon(); render(); return; }
     if (act === 'pick-sub') { state.edit.sub_tpl = el.getAttribute('data-code'); saveSoon(); render(); return; }
     if (act === 'pick-basic') { state.edit.colorMode = 'basic'; state.edit.color = el.getAttribute('data-code'); saveSoon(); render(); return; }
-    if (act === 'pick-mood') { state.edit.colorMode = 'mood'; state.edit.mood = el.getAttribute('data-id'); saveSoon(); render(); return; }
+    if (act === 'pick-mood') {
+      var mid = el.getAttribute('data-id');
+      state.edit.colorMode = 'mood'; state.edit.mood = mid;
+      var moodSel = pickMood(mid); if (moodSel && moodSel.level) state.edit.strength = moodSel.level;
+      saveSoon(); render(); return;
+    }
     if (act === 'pick-strength') { state.edit.colorMode = 'mood'; state.edit.strength = el.getAttribute('data-code'); saveSoon(); render(); return; }
     if (act === 'pick-font') { state.edit.font = el.getAttribute('data-id'); saveSoon(); render(); return; }
     if (act === 'pick-xscale') { state.edit.xscale = el.getAttribute('data-code'); saveSoon(); render(); return; }
+    if (act === 'pick-sticker') {
+      var scode = el.getAttribute('data-code');
+      state.edit.sticker = state.edit.sticker === scode ? '' : scode;
+      saveSoon(); render(); toast(state.edit.sticker ? ('스티커 담기 · ' + scode) : '스티커를 뺐어요.'); return;
+    }
+    if (act === 'pick-stage') { state.edit.stage = el.getAttribute('data-id'); saveSoon(); render(); return; }
+    if (act === 'audio-play') { playEditAudio(el.getAttribute('data-audio'), el.getAttribute('data-src')); return; }
     if (act === 'font-lang') { state.ui.fontLang = el.getAttribute('data-val'); saveSoon(); render(); return; }
+    if (act === 'font-more') {
+      state.ui.fontLimit = el.getAttribute('data-all') === '1' ? 9999 : (Number(state.ui.fontLimit) || 24) + 24;
+      saveSoon(); render(); return;
+    }
     if (act === 'edit-copy') { editCopy(); return; }
     if (act === 'edit-send') { editSend(); return; }
     if (act === 'edit-reset') {
+      stopEditAudio();
       state.edit = defaultState().edit;
       saveSoon(); render(); toast('선택을 초기화했어.');
       return;
@@ -2245,6 +2631,7 @@
     var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
     if (!state.ui.tab || !validTab) state.ui.tab = 'chat';
     if (state.ui.tab === 'chat') state.ui.chatView = 'list';
+    syncEditDefaults();
     seedRoomSeen();
     render();
     if (state.ui.tab === 'calendar' && state.sync.url) ensureCalendar(false);
