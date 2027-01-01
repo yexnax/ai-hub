@@ -569,7 +569,9 @@
       e.hint = data.message || data.hint || '';
       return e;
     }
-    return new Error((data && data.error) || '응답 오류');
+    var msg = String((data && data.error) || '응답 오류');
+    if (/api key required/i.test(msg)) msg = '연동 비밀 키가 필요해요. 연동 탭에서 비밀 키를 넣어 주세요.';
+    return new Error(msg);
   }
   function isUnauthorized(err) { return !!(err && (err.code === 'unauthorized' || err.message === UNAUTHORIZED_MSG)); }
   function apiErrText(err, fallback) {
@@ -1262,7 +1264,7 @@
       /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
       if (t.key === 'chat' && pendingAp > 0) badge = '<span class="tb-badge" title="미처리 결재 ' + pendingAp + '건">' + (pendingAp > 99 ? '99+' : pendingAp) + '</span>';
       else if (t.key === 'chat' && unread > 0) badge = '<span class="tb-dot"></span>';
-      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '" title="' + esc(t.label) + '">'
+      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
         + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
     }).join('');
@@ -1747,7 +1749,6 @@
       + '<div class="dm-main apcard-main">'
       + meta
       + '<div class="dm-line">' + line + '</div>'
-      + '<div class="dm-acts"><button type="button" class="dm-link quiet" data-act="chat-delete" data-id="' + esc(m.id) + '">삭제</button></div>'
       + '</div></article>';
   }
   function roomLedgerHTML(roomId, msgs) {
@@ -1788,7 +1789,7 @@
     var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
     var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
     var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
-    var bubble = '<div class="dm-bubble">' + esc(m.text) + '</div>';
+    var bubble = '<div class="dm-bubble"' + (isOwner ? ' data-own-msg="' + esc(m.id) + '"' : '') + '>' + esc(m.text) + '</div>';
     var line = isOwner ? (time + bubble) : (bubble + time);
 
     return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + (isDone ? ' done' : '') + '" data-id="' + esc(m.id) + '">'
@@ -1796,11 +1797,7 @@
       + '<div class="dm-main">'
       + meta
       + '<div class="dm-line">' + line + '</div>'
-      + '<div class="dm-acts">'
-      + '  <button type="button" class="dm-chip ' + chipCls + '" data-act="chat-toggle" data-id="' + esc(m.id) + '" title="누를 때마다 다음 단계로 (미완 → 진행 중 → 완수 ✅)">' + chipTxt + '</button>'
-      + '  <button type="button" class="dm-link" data-act="chat-to-approval" data-id="' + esc(m.id) + '">결재로 올리기</button>'
-      + '  <button type="button" class="dm-link quiet" data-act="chat-delete" data-id="' + esc(m.id) + '">삭제</button>'
-      + '</div></div></article>';
+      + '</div></article>';
   }
 
   function openRoom(roomId) {
@@ -4148,12 +4145,52 @@
     var body = (state.ui.regionFilter && !calVisibleItems().length)
       ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 존을 누르거나 필터를 해제해 보세요 ˙ᵕ˙</div>'
       : (view === 'list' ? calTimelineHTML(src) : calSheetHTML(src));
-    return head + calSummaryHTML() + views + regionMapHTML(true) + body + feedSheetHTML();
+    return head + calSummaryHTML() + views + body + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
      16. 이벤트 위임
      ══════════════════════════════════════════════════════════════ */
+
+  /* 인스타 DM식: 내 메시지를 꾹 누르면 보내기 취소 메뉴 */
+  var dmPressTimer = null;
+  function closeDmMenu() { var old = document.querySelector('.dm-press-menu'); if (old) old.remove(); }
+  function openDmMenu(id, x, y) {
+    closeDmMenu();
+    var menu = document.createElement('div');
+    menu.className = 'dm-press-menu';
+    menu.innerHTML = '<button type="button" data-dm-unsend="' + esc(id) + '">보내기 취소</button>';
+    document.body.appendChild(menu);
+    var w = 160, h = 48;
+    menu.style.left = Math.max(12, Math.min(x - w / 2, window.innerWidth - w - 12)) + 'px';
+    menu.style.top = Math.max(12, Math.min(y - h - 14, window.innerHeight - h - 12)) + 'px';
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-own-msg]') : null;
+    if (!b) { if (!(e.target && e.target.closest && e.target.closest('.dm-press-menu'))) closeDmMenu(); return; }
+    var id = b.getAttribute('data-own-msg'), x = e.clientX, y = e.clientY;
+    clearTimeout(dmPressTimer);
+    dmPressTimer = setTimeout(function () { openDmMenu(id, x, y); }, 500);
+  });
+  ['pointerup','pointercancel','pointermove','scroll'].forEach(function (ev) {
+    document.addEventListener(ev, function () { clearTimeout(dmPressTimer); }, { passive: true });
+  });
+  document.addEventListener('contextmenu', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-own-msg]') : null;
+    if (b) { e.preventDefault(); openDmMenu(b.getAttribute('data-own-msg'), e.clientX, e.clientY); }
+  });
+  document.addEventListener('click', function (e) {
+    var unsend = e.target && e.target.closest ? e.target.closest('[data-dm-unsend]') : null;
+    if (unsend) {
+      var uid = unsend.getAttribute('data-dm-unsend');
+      state.chat = state.chat.filter(function (x) { return x.id !== uid; });
+      closeDmMenu(); saveSoon(); markDirty(); render(); toast('메시지 보내기를 취소했어.');
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (!(e.target && e.target.closest && e.target.closest('.dm-press-menu'))) closeDmMenu();
+  }, true);
+
   document.addEventListener('click', function (e) {
     /* 카드 안의 실제 링크(게시물·폴더·지도)를 누를 때는 링크 이동을 우선한다 */
     if (e.target && e.target.closest && e.target.closest('a[href]')) return;
