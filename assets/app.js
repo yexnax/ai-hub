@@ -265,7 +265,8 @@
   ];
 
   var STORE_KEY = 'yexna_ai_hub_v1';
-  var APP_VERSION = '1.2.0';
+  var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
+  var APP_VERSION = '1.3.0';
 
   /* ══════════════════════════════════════════════════════════════
      5. 유틸
@@ -313,6 +314,34 @@
   function fmtYmd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function $(id) { return document.getElementById(id); }
+
+  /* ── ☀️/🌙 선택형 테마 — 기본값은 항상 'light' (시스템 다크 설정 무시) ── */
+  function readTheme() {
+    try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  function applyTheme(theme, persist) {
+    var t = theme === 'dark' ? 'dark' : 'light';
+    var root = document.documentElement;
+    if (t === 'dark') root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+    var mc = document.querySelector('meta[name="theme-color"]');
+    if (mc) mc.setAttribute('content', t === 'dark' ? '#000000' : '#FFFFFF');
+    var btn = $('hdrTheme');
+    if (btn) {
+      var label = t === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환';
+      btn.innerHTML = '<span class="theme-emoji" aria-hidden="true">' + (t === 'dark' ? '☀️' : '🌙') + '</span>';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+    }
+    if (persist) { try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* blocked */ } }
+    return t;
+  }
+  function toggleTheme() {
+    var next = readTheme() === 'dark' ? 'light' : 'dark';
+    applyTheme(next, true);
+    toast(next === 'dark' ? '🌙 다크 모드로 바꿨어' : '☀️ 라이트 모드로 바꿨어');
+  }
 
   var ICON_SEARCH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
   var ICON_GRID = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';
@@ -2385,6 +2414,7 @@
       return;
     }
     if (act === 'global-refresh') { refreshAll(); return; }
+    if (act === 'theme-toggle') { toggleTheme(); return; }
     if (act === 'open-calendar') {
       state.ui.tab = 'calendar'; saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -2628,6 +2658,7 @@
   }
 
   function init() {
+    applyTheme(readTheme(), false);
     var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
     if (!state.ui.tab || !validTab) state.ui.tab = 'chat';
     if (state.ui.tab === 'chat') state.ui.chatView = 'list';
@@ -2645,6 +2676,7 @@
   window.__AI_HUB__ = {
     version: APP_VERSION,
     getState: function () { return state; },
+    getTheme: function () { return readTheme(); },
     buildOrderSheet: buildOrderSheet,
     approvalCount: function () { return allApprovals().length; },
     refresh: function () { return refreshAll(); }
