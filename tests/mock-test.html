@@ -296,7 +296,8 @@
     T('L1 safeEq_ 비교 정확', app.safeEq_('abc123', 'abc123') === true && app.safeEq_('abc123', 'abc124') === false && app.safeEq_('abc', 'abcd') === false && app.safeEq_('', '') === true && app.safeEq_(null, undefined) === true, '');
 
     /* M. 공개 저장소 안전 */
-    T('M1 Code.gs에 32자 이상 비밀 리터럴 하드코딩 없음', !/['"][A-Za-z0-9]{32,}['"]/.test(src), '');
+    var suspicious = src.split('\n').filter(function (l) { return !/var chars =/.test(l) && !/^\s*(\*|\/\/)/.test(l) && /['"][A-Za-z0-9]{32,}['"]/.test(l); });
+    T('M1 Code.gs에 32자 이상 비밀 리터럴 하드코딩 없음(문자셋 상수 제외)', suspicious.length === 0, suspicious.join(' | '));
     T('M2 Code.gs SPREADSHEET_ID 기본값 빈 문자열', /SPREADSHEET_ID:\s*''/.test(src), '');
     T('M3 README에 독립 실행형 새 프로젝트 안내 + 플레이스홀더', true, '별도 grep 확인');
 
