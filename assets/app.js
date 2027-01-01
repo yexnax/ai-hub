@@ -1905,7 +1905,7 @@
       sub = fmtListTime(p.ts);
     } else if (c.type === 'chat') {
       var m = c.msg;
-      author = displayName(m.from); title = String(m.text || '').split('\n')[0].slice(0, 70); body = m.text || ''; tag = m.status || '요청';
+      author = displayName(m.from); title = ''; body = m.text || ''; tag = m.status || '요청';
       role = roleOf(author) || (author === '예나님' ? '대표 · 최종 결재' : 'AI');
       if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
       sub = fmtListTime(m.ts);
@@ -1932,7 +1932,7 @@
     }
     if (!media) {
       var posterTop = c.type === 'approval' ? (c.it.priority === 'urgent' ? '🔥 급한 결재 요청' : '✅ 결재 요청') : (c.type === 'post' ? '📷 ' + tag : '💬 ' + tag);
-      var posterTitle = c.type === 'post' ? (p2title(c) || '새 결과물') : (c.type === 'approval' ? c.it.title : title);
+      var posterTitle = c.type === 'post' ? (p2title(c) || '새 결과물') : (c.type === 'approval' ? c.it.title : (c.msg ? String(c.msg.text || '').split('\n')[0].slice(0, 70) : title));
       media = '<div class="fd-poster" style="background:' + feedPosterBg(author) + '"><span class="fd-poster-top">' + esc(posterTop) + '</span><span class="fd-poster-title">' + esc(posterTitle) + '</span><span class="fd-poster-who">' + esc(shortName(author)) + '</span></div>';
     }
     return '<article class="fd-card" data-key="' + esc(c.key) + '">'
