@@ -406,14 +406,16 @@
   var ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19.3C5.5 19.3 1.8 12 1.8 12a19 19 0 0 1 5.2-6.4"/><path d="M9.9 4.9A10 10 0 0 1 12 4.7c6.5 0 10.2 7.3 10.2 7.3a19 19 0 0 1-2.6 3.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
 
   function tabIcon(name) {
-    var s = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    /* v1.5.3 — 하단 5탭 아이콘 모두 같은 22px · stroke 1.8 인스타 순정 아웃라인 (활성 시 2.2) */
+    var s = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
     if (name === 'chat') return s + '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.2-.6L4 21l1.3-4.1A8 8 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
     if (name === 'calendar') return s + '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/></svg>';
     if (name === 'feed') return s + '<path d="M3 10.6 12 3l9 7.6V20a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.1H9.8v6.1H4.2A1.2 1.2 0 0 1 3 20z"/><circle cx="12" cy="10.6" r="1.4" fill="currentColor" stroke="none"/></svg>';
     if (name === 'check') return s + '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>';
     if (name === 'smile') return s + '<circle cx="12" cy="12" r="9"/><path d="M8.4 14.2s1.4 1.9 3.6 1.9 3.6-1.9 3.6-1.9"/><circle cx="9" cy="9.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="0.9" fill="currentColor" stroke="none"/></svg>';
     if (name === 'film') return s + '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M10 9.3l4.4 2.7L10 14.7z" fill="currentColor" stroke="none"/></svg>';
-    return s + '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+    /* 연동(설정) — 다른 탭과 같은 무게의 가벼운 6날 톱니바퀴 (두 겹 원 + 짧은 이 6개) */
+    return s + '<circle cx="12" cy="12" r="6.8"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.3v2.5M12 18.2v2.5M4 7.35l2.1 1.25M17.9 15.4l2.1 1.25M4 16.65l2.1-1.25M17.9 8.6l2.1-1.25"/></svg>';
   }
 
   var toastTimer = null;
