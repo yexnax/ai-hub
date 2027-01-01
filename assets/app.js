@@ -3495,7 +3495,26 @@
       var order2 = (state.ui.routeOrder || []).filter(function(t){ return sel2[t] && pinPts[t]; });
       if (!order2.length) order2 = Object.keys(sel2).filter(function(t){ return sel2[t] && pinPts[t]; });
       if (order2.length > 1) {
-        var pts = order2.map(function(t){ return pinPts[t]; });
+        function dist2(a,b){ var x=pinPts[a],y=pinPts[b]; return Math.hypot(x[0]-y[0],x[1]-y[1]); }
+        function routeLen(arr){ var n=0; for(var i=1;i<arr.length;i++) n+=dist2(arr[i-1],arr[i]); return n; }
+        var rest=order2.slice(1), eff=[order2[0]];
+        while(rest.length){
+          var cur=eff[eff.length-1], bi=0, bd=1e9;
+          rest.forEach(function(t,i){ var d=dist2(cur,t); if(d<bd){bd=d;bi=i;} });
+          eff.push(rest.splice(bi,1)[0]);
+        }
+        var improved=true;
+        while(improved){
+          improved=false;
+          for(var i=1;i<eff.length-1;i++){
+            for(var j=i+1;j<eff.length;j++){
+              var cand=eff.slice(0,i).concat(eff.slice(i,j+1).reverse(),eff.slice(j+1));
+              if(routeLen(cand)<routeLen(eff)-1e-9){ eff=cand; improved=true; }
+            }
+          }
+        }
+        state.ui.routeOrder=eff;
+        var pts = eff.map(function(t){ return pinPts[t]; });
         L.polyline(pts, { color: '#111', weight: 3 }).addTo(leafletMap);
       }
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
