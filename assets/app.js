@@ -1300,6 +1300,10 @@
     el.className = 'hdr-badge' + (warn ? ' warn' : '');
   }
 
+  window.addEventListener('popstate', function (e) {
+    var t = (e.state && e.state.tab) || (location.hash || '').replace('#', '');
+    if (t && TABS.some(function (x) { return x.key === t; })) { state.ui.tab = t; render(); }
+  });
   function render(opts) {
     opts = opts || {};
     /* 결재 요청 메시지(status === '결재 필요' 또는 approvalId)에 결재 항목이 없으면 즉시 생성·연결 */
@@ -2423,10 +2427,10 @@
         + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
         + '</dl>'
         + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
-        + (cap && state.ui.feedCapOpen
+        + (cap
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>✍️ 캡션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
           : '')
-        + (narr && state.ui.feedNarrOpen
+        + (narr
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
           : '')
         + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
@@ -4232,7 +4236,7 @@
       var tabKey = el.getAttribute('data-key');
       if (tabKey === 'chat') state.ui.chatView = 'list';
       if (tabKey !== 'edit') stopEditAudio();
-      state.ui.tab = tabKey;
+      state.ui.tab = tabKey; try { history.pushState({ tab: tabKey }, '', '#' + tabKey); } catch (e) {}
       saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
       if (tabKey === 'feed') ensureCalendar(false);

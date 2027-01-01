@@ -1829,3 +1829,7 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .mc-cell,.mc-blank{border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;align-items:flex-start}
 .mc-daybtn{justify-content:flex-start;padding-top:4px}
 .mc-daynum{position:static!important;height:18px;line-height:18px}
+
+.fd-sheet-acts{gap:6px}
+.fd-sheet-btn{font-size:12px;padding:7px 10px;border-radius:999px}
+.fd-narr pre{white-space:pre-wrap;word-break:break-word}
