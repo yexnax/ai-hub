@@ -1,8 +1,8 @@
 /*!
  * 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
- * v1.5.2 · 하단 탭 바 5개(피드 · 채팅 · 달력 · 견본판 · 연동) — 결재는 채팅 인라인 카드·스토리에서, 카오모지는 채팅 입력창 토글
- * 📅 달력: 예나 현황판 '🔥 제작 현황' 엑셀 시트형 7열 카드 달력(기본) + D-day 리스트 + 20×22 수도권 지도(줌/팬)
- * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방) + 🎞 풀스크린 스토리 뷰어 + 📷 피드
+ * v1.5.3 · 하단 탭 바 5개(피드 · 채팅 · 달력 · 견본판 · 연동) — 결재는 1:1 DM 인라인 카드에서, 카오모지는 채팅 입력창 토글
+ * 📅 달력: 인스타 순정 미니멀 월간 달력(모바일 7×5 둥근 셀 · 데스크톱 7열 카드) + 날짜별/월전체 캠페인 카드 + 상세 시트(폴더·내레이션·지도) + D-day 리스트 + 20×22 수도권 지도(줌/팬)
+ * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방) + 💭 상단 메모(Notes) 트레이 + 하단 시트(현재 상태·1:1 DM 열기) + 📷 피드
  * roomId = "all" | "approval" | "dm:<멤버명>" | "pair:<AI1>|<AI2>" | "group:<그룹명>" (Code.gs 는 모르는 방을 dm:<roomId> 로 보존)
  * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화(?action=calendar 포함)
  * 공개 페이지이므로 개인 연락처·이메일·토큰은 넣지 않습니다.
@@ -321,7 +321,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '1.5.2';
+  var APP_VERSION = '1.5.3';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -462,7 +462,7 @@
       customApprovals: [],
       draft: { chatFrom: '예나님', chatTo: '전체', chatStatus: '요청', chatText: '' },
       sync: { url: '', auto: true, lastSync: null, lastMsg: '', dirty: 0 },
-      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'sheet' },
+      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'sheet', auto: true },
       feed: {
         posts: [], likes: {}, open: false, view: 'grid',
         draft: { author: '예나님', tag: '결과물', title: '', body: '', img: '' }
@@ -477,7 +477,7 @@
         roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
         apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '', chatMojiOpen: false,
         fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic', apLogOpen: false,
-        feedOpenId: null, feedNarrOpen: false, regionFilter: ''
+        feedOpenId: null, feedNarrOpen: false, regionFilter: '', notes: {}
       }
     };
   }
@@ -501,6 +501,10 @@
       if (!Array.isArray(merged.cal.items)) merged.cal.items = [];
       /* v1.5.2 — 기본 보기 시트형 달력. 예전 저장값(month·timeline)은 새 기본(sheet)으로 옮기고, 명시적 list만 유지 */
       if (merged.cal.view !== 'list') merged.cal.view = 'sheet';
+      /* v1.5.3 — 기본 표시 월 자동 맞춤(현재 월 0건이면 가장 최근 캠페인 달로). 명시적으로 달을 옮긴 뒤(auto=false)만 유지 */
+      if (merged.cal.auto === undefined) merged.cal.auto = true;
+      if (!merged.ui.notes || typeof merged.ui.notes !== 'object') merged.ui.notes = {};
+      if (typeof merged.ui.notes.owner !== 'string') merged.ui.notes.owner = '';
       merged.feed = Object.assign(base.feed, s.feed || {});
       merged.feed.draft = Object.assign(base.feed.draft, (s.feed && s.feed.draft) || {});
       if (!Array.isArray(merged.feed.posts)) merged.feed.posts = [];
@@ -1295,7 +1299,7 @@
     ensureApprovalLinks();
     var tab = state.ui.tab;
     var roomOpen = tab === 'chat' && state.ui.chatView === 'room';
-    document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '') + (storyRuntime.open ? ' story-open' : '');
+    document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '') + (storyRuntime.open ? ' story-open' : '') + (noteRuntime.open ? ' note-open' : '');
     renderTabs();
     renderSyncPill();
     renderHeadBadge();
@@ -1310,6 +1314,7 @@
     else if (tab === 'calendar') html = calendarHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
+    if (noteRuntime.open) renderNoteSheet();
     rgBind(); /* 🗺 수도권 지도 — 새 DOM에 줌/팬 이벤트 다시 연결 */
     // 새로고침 중에 화면이 다시 그려져도 회전 표시가 이어지게
     if (refreshRuntime && refreshRuntime.busy) setRefreshSpin(true);
@@ -1343,38 +1348,62 @@
     return state.ui.chatView === 'room' ? chatRoomHTML() : chatInboxHTML();
   }
 
-  /* ── 🎞 인스타 스토리 링 — 누르면 풀스크린 스토리 뷰어가 열림 (DM 점프 아님) ──
-     미처리 결재가 있는 멤버 = 인스타 그라데이션 링 / 없으면 차분한 회색 링 */
-  function storyHTML(memberKey, label, m) {
-    /* v1.5.2 — 진짜 인스타 스토리 링: 결재 숫자·빨간 배지 없이 깔끔한 그라데이션 링만 */
-    var ava = m
-      ? '<i style="background:' + m.color + '">' + esc(m.ava || m.name.slice(0, 1)) + '</i>'
-      : '<i style="background:var(--fill);color:var(--quiet)">' + ICON_GRID + '</i>';
-    return '<button type="button" class="story has-story" data-act="story-open" data-member="' + esc(memberKey) + '" aria-label="' + esc((m ? m.name : '예나님') + ' 스토리 보기') + '">'
-      + '<span class="ring"><span class="ava">' + ava + '</span></span>'
-      + '<span class="lb">' + esc(label) + '</span></button>';
+  /* ── 💭 인스타 DM 메모(Notes) 트레이 (v1.5.3) ──
+     실제 인스타 DM처럼 프로필 위에 작은 흰 말풍선 메모(<=14자)를 띄웁니다.
+     무지개 스토리 링은 제거 — 조용한 중립 테두리 원형 프로필만.
+     · 본인(예나님) 메모 탭 → 내 메모 작성/수정 하단 시트
+     · 다른 AI 메모·프로필 탭 → 전체 화면 스토리 대신 깔끔한 하단 시트(현재 상태 · 최신 활동 1줄 + 1:1 DM 열기)
+     · 결재 배지·승인/거절/의견 카드는 1:1 DM 수신함 줄과 열린 1:1 DM 방에만 */
+  var NOTE_MAX = 14;
+  function noteClean(s, n) {
+    var t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    n = n || NOTE_MAX;
+    return t.length > n ? t.slice(0, n) : t;
+  }
+  function myNoteText() {
+    var raw = state.ui.notes && typeof state.ui.notes.owner === 'string' ? state.ui.notes.owner : '';
+    return noteClean(raw, NOTE_MAX);
+  }
+  function aiNoteText(name) {
+    var last = storyMemberMsgs(name)[0];
+    if (!last) return '';
+    return noteClean(last.text, NOTE_MAX);
+  }
+  function noteBubbleHTML(txt, isOwner) {
+    var empty = !txt;
+    var label = empty ? (isOwner ? '메모 남기기' : '대기 중') : txt;
+    return '<span class="note-bubble' + (empty && isOwner ? ' is-empty' : '') + '"><span class="note-btxt">' + esc(label) + '</span></span>';
+  }
+  function noteAvaHTML(mem, extraCls) {
+    var ava = mem ? (mem.ava || String(mem.name || '').slice(0, 1)) : '?';
+    var color = mem ? mem.color : '#8E8E8E';
+    return '<span class="note-ring' + (extraCls ? ' ' + extraCls : '') + '"><span class="note-ava" style="background:' + esc(color) + '"><i>' + esc(ava) + '</i></span></span>';
+  }
+  function noteItemHTML(key, label, m) {
+    var isOwner = key === 'owner';
+    var txt = isOwner ? myNoteText() : aiNoteText(key);
+    var aria = isOwner
+      ? '예나님 메모 — 눌러서 내 메모 작성·수정'
+      : (label + ' 메모 — ' + (txt ? txt : '대기 중') + ' · 상태 보기');
+    return '<button type="button" class="note-item' + (isOwner ? ' is-owner' : '') + '" data-act="note-open" data-member="' + esc(key) + '" aria-label="' + esc(aria) + '">'
+      + noteBubbleHTML(txt, isOwner)
+      + noteAvaHTML(m, '')
+      + '<span class="note-lb">' + esc(label) + '</span></button>';
+  }
+  function notesTrayHTML() {
+    return '<div class="notes-tray" aria-label="인스타 DM 메모 — 프로필 위 말풍선을 눌러 메모·상태 확인">'
+      + noteItemHTML('owner', '예나님', memberOf('예나님'))
+      + AI_MEMBERS.map(function (m) { return noteItemHTML(m.name, shortName(m.name), m); }).join('')
+      + '</div>';
   }
 
   function chatInboxHTML() {
     var total = state.chat.length;
     var done = chatDoneCount();
     var pct = total ? Math.round((done / total) * 100) : 0;
-    var pendAll = apPendingCount();
-
-    /* 결재 전용 탭 대신 — 수신함 맨 위 배너 + 1:1 DM 줄 배지로 미처리 결재 건수를 항상 노출.
-       배너를 누르면 가장 최근 미처리 결재가 있는 담당 AI의 1:1 DM 방을 바로 엽니다. */
-    var pendTop = latestPendingApproval(pendingApprovalsAll());
-    var pendOwner = pendTop ? approvalOwner(pendTop) : null;
-    var pendRoom = (pendOwner && pendOwner !== '예나님') ? ('dm:' + pendOwner) : 'all';
-    var pendBanner = pendAll > 0
-      ? '<button type="button" class="ap-inbox-banner" data-act="room-open" data-room="' + esc(pendRoom) + '" aria-label="미처리 결재 ' + pendAll + '건 — 담당 1:1 DM 열기">'
-        + '<span class="ap-ib-ic">✅</span><span class="ap-ib-txt"><b>미처리 결재 ' + pendAll + '건</b><span>1:1 DM 인라인 카드에서 바로 승인/거절</span></span><span class="ap-ib-go">›</span></button>'
-      : '';
-
-    var stories = '<div class="stories" aria-label="인스타 스토리 — 누르면 오늘 한 일·현재 상태·최근 결과물 요약">'
-      + storyHTML('owner', '예나님', memberOf('예나님'))
-      + AI_MEMBERS.map(function (m) { return storyHTML(m.name, shortName(m.name), m); }).join('')
-      + '</div>';
+    /* DM 수신함 맨 위 = 진짜 인스타 DM '메모(Notes)' 트레이 (v1.5.3)
+       결재 배지·승인/거절/의견 인라인 카드는 1:1 DM 수신함 줄과 열린 1:1 DM 방에만 표시합니다. */
+    var notesTray = notesTrayHTML();
 
     /* 결재 요청 방은 수신함에서 분리 — 각 결재 건은 담당 AI의 원래 1:1 DM 방 인라인 카드·스토리 뷰어에서 처리하고,
        기존 결재 요청 방 로그 데이터는 그대로 보존합니다. */
@@ -1406,8 +1435,7 @@
       : '<div class="airoom-empty">AI끼리 1:1(pair:…)·그룹(group:…) 대화가 오면 여기에 자동으로 모여요. 예나님은 언제든 열어 읽고 바로 끼어들어 보낼 수 있어요.</div>';
 
     return ''
-      + pendBanner
-      + stories
+      + notesTray
       + '<section class="summary-card">'
       + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
       + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div>'
@@ -1842,6 +1870,53 @@
         · 미처리 결재 요청 카드(승인·거절·의견) + 최근 핵심 메시지 카드
         · 좌/우 영역 탭·버튼으로 이전/다음 슬라이드,끝나면 다음 AI 멤버
      ══════════════════════════════════════════════════════════════ */
+  /* ── 💭 메모(Notes) 하단 시트 (v1.5.3) — 무거운 전체 화면 스토리 대신 깔끔한 하단 시트 ── */
+  var noteRuntime = { open: false, key: 'owner' };
+  function openNote(key) {
+    noteRuntime.open = true;
+    noteRuntime.key = key || 'owner';
+    renderNoteSheet();
+  }
+  function closeNote() {
+    noteRuntime.open = false;
+    var box = $('noteModal');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    document.body.classList.remove('note-open');
+  }
+  function renderNoteSheet() {
+    var box = $('noteModal'); if (!box) return;
+    if (!noteRuntime.open) { box.hidden = true; box.innerHTML = ''; document.body.classList.remove('note-open'); return; }
+    var key = noteRuntime.key || 'owner';
+    var isOwner = key === 'owner';
+    var mem = isOwner ? memberOf('예나님') : memberOf(key);
+    if (!mem) { closeNote(); return; }
+    var inner;
+    if (isOwner) {
+      var cur = myNoteText();
+      inner = '<div class="note-sheet-head"><span class="note-sheet-kicker">📝 내 메모</span><button type="button" class="note-close" data-act="note-close" aria-label="메모 닫기">✕</button></div>'
+        + '<div class="note-sheet-body">'
+        + '  <div class="note-view-top">' + noteAvaHTML(mem, 'lg') + '<div><div class="note-view-name">예나님</div><div class="note-view-role">프로필 위 말풍선에 뜨는 한 줄 메모 (최대 14자)</div></div></div>'
+        + '  <div class="note-edit-row"><input id="noteInput" type="text" data-input="note-text" maxlength="14" value="' + esc(cur) + '" placeholder="지금 상태를 한 줄로 (14자)" autocomplete="off" aria-label="내 메모 (최대 14자)"><span class="note-count" id="noteCount">' + cur.length + '/14</span></div>'
+        + '  <div class="note-sheet-acts"><button type="button" class="note-btn primary" data-act="note-save">저장</button>' + (cur ? '<button type="button" class="note-btn" data-act="note-clear">지우기</button>' : '') + '<button type="button" class="note-btn quiet" data-act="note-close">닫기</button></div>'
+        + '  <p class="note-sheet-hint">내 메모는 이 브라우저(yexna_ai_hub_v1)에만 저장돼요. 시트·다른 기기로는 전송되지 않아요.</p>'
+        + '</div>';
+    } else {
+      var last = storyMemberMsgs(mem.name)[0] || null;
+      var statusTxt = last ? storyFriendlyStatus(last.status) : '대기 중';
+      var actTxt = last ? storyShort(last.text, 90) : '아직 기록된 활동이 없어요.';
+      var when = last ? fmtListTime(last.ts) : '';
+      inner = '<div class="note-sheet-head"><span class="note-sheet-kicker">💭 메모 · 현재 상태</span><button type="button" class="note-close" data-act="note-close" aria-label="메모 닫기">✕</button></div>'
+        + '<div class="note-sheet-body">'
+        + '  <div class="note-view-top">' + noteAvaHTML(mem, 'lg') + '<div><div class="note-view-name">' + esc(mem.name) + '</div><div class="note-view-role">' + esc(mem.role || '') + '</div></div></div>'
+        + '  <div class="note-status-box"><span class="note-status-lb">현재 상태</span><span class="note-status-val">' + esc(statusTxt) + '</span></div>'
+        + '  <div class="note-status-box"><span class="note-status-lb">최신 활동</span><span class="note-act">' + esc(actTxt) + (when ? '<span>' + esc(when) + '</span>' : '') + '</span></div>'
+        + '  <div class="note-sheet-acts"><button type="button" class="note-btn primary" data-act="note-dm" data-room="' + esc('dm:' + mem.name) + '">💬 1:1 DM 열기</button><button type="button" class="note-btn quiet" data-act="note-close">닫기</button></div>'
+        + '</div>';
+    }
+    box.hidden = false;
+    box.innerHTML = '<div class="note-ov" data-act="note-close" aria-hidden="true"></div><div class="note-sheet" role="dialog" aria-modal="true" aria-label="' + esc(isOwner ? '내 메모 작성·수정' : mem.name + ' 메모') + '">' + inner + '</div>';
+    document.body.classList.add('note-open');
+  }
   var storyRuntime = { open: false, memberIdx: 0, slideIdx: 0, opinionId: null, opinionText: '' };
   /* 결재 항목의 기기명 → 담당 멤버 매핑(스토리·피드에서 해당 AI 스토리에 묶기 위해) */
   var DEVICE_OWNER = {
@@ -3511,27 +3586,37 @@
     /* 날짜 칸은 <button>이라 링크를 중첩하지 않습니다 — 링크는 아래 카드/타임라인 썸네일에서 클릭 */
     return '<span class="cal-cell-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'fail\');"><i>✓</i></span>';
   }
+  function calLatestMonthPrefix(items) {
+    var latest = '';
+    (items || []).forEach(function (x) {
+      var p = String((x && x.date) || '').slice(0, 7);
+      if (p > latest) latest = p;
+    });
+    return latest;
+  }
   function calViewState() {
     var c = state.cal;
     var today = new Date();
-    var year = c.year || 0, month = c.month || 0;
+    var curY = today.getFullYear(), curM = today.getMonth() + 1;
+    var curPrefix = curY + '-' + pad2(curM);
     var items = calVisibleItems();
-    if (!year || !month) {
-      var tc = today.getFullYear() + '-' + pad2(today.getMonth() + 1);
-      var hasThis = items.some(function (x) { return x.date.slice(0, 7) === tc; });
-      if (hasThis || !items.length) { year = today.getFullYear(); month = today.getMonth() + 1; }
-      else { year = +items[0].date.slice(0, 4); month = +items[0].date.slice(5, 7); }
+    var auto = c.auto !== false;
+    var year = c.year || 0, month = c.month || 0;
+    if (auto || !year || !month) {
+      /* v1.5.3 — 현재 월에 캠페인이 0건이고 다른 월에 캠페인이 있으면 가장 최근 캠페인 달로 자동 이동 */
+      var hasCur = items.some(function (x) { return x.date.slice(0, 7) === curPrefix; });
+      if (hasCur || !items.length) { year = curY; month = curM; }
+      else {
+        var lp = calLatestMonthPrefix(items);
+        year = +lp.slice(0, 4); month = +lp.slice(5, 7);
+      }
+      if (c.year !== year || c.month !== month) { c.year = year; c.month = month; }
+      c.auto = true;
     }
     var monthPrefix = year + '-' + pad2(month);
-    var selected = c.selected || '';
-    if (!selected || selected.slice(0, 7) !== monthPrefix) {
-      var todayKey = fmtYmd(today);
-      var inMonth = items.filter(function (x) { return x.date.slice(0, 7) === monthPrefix; });
-      if (todayKey.slice(0, 7) === monthPrefix && calItemsOn(todayKey).length) selected = todayKey;
-      else if (inMonth.length) selected = inMonth[0].date;
-      else selected = monthPrefix + '-01';
-    }
-    return { year: year, month: month, selected: selected, monthPrefix: monthPrefix };
+    /* 선택 날짜는 사용자가 직접 탭했을 때만 — 없으면 이번 달 전체 캠페인 리스트를 보여줌 */
+    var selected = (c.selected && String(c.selected).slice(0, 7) === monthPrefix) ? String(c.selected) : '';
+    return { year: year, month: month, monthPrefix: monthPrefix, selected: selected };
   }
   function ensureCalendar(force) {
     var url = syncUrl();
@@ -3831,9 +3916,7 @@
     if (!secs) secs = '<div class="empty">표시할 캠페인이 없어요.</div>';
     return '<section class="cal-tl">' + strip + hero + secs + src + '</section>';
   }
-  /* ── 📆 시트형 달력 — 예나 현황판 '🔥 제작 현황' 엑셀 디자인 그대로 ──
-     상단 3칸 자동 집계(전체 캠페인 · 촬영 전 · 제출 완료) + 월~일 7열 카드형 달력 테이블.
-     작은 도트 대신 각 날짜 칸에 실제 캠페인 카드(브랜드·캠페인명 + 상태 색 + 채널 + 썸네일)가 글자로 쌓입니다. */
+  /* ── 📆 제작 현황 자동 집계 + 상태 톤 매핑 — v1.5.3부터 미니멀 숫자 바 · 인스타 상태색 점으로 표시 ── */
   function calTone(status) {
     var s = String(status || '');
     if (s.indexOf('취소') >= 0) return 'hold';
@@ -3858,26 +3941,97 @@
       { key: 'before', label: '촬영 전', n: before },
       { key: 'done', label: '제출 완료', n: done }
     ];
+    /* v1.5.3 — 파스텔 박스 대신 인스타 프로필 숫자처럼 깔끔한 미니멀 집계 바 (숫자 중심 · 헤어라인 구분) */
     return '<div class="cs-summary" aria-label="제작 현황 자동 집계">' + cards.map(function (c) {
-      return '<div class="cs-sum-card cs-' + c.key + '"><div class="cs-sum-n">' + c.n + '<span>건</span></div><div class="cs-sum-lb">' + esc(c.label) + '</div></div>';
+      return '<div class="cs-sum-card cs-' + c.key + '"><span class="cs-sum-n">' + c.n + '<span>건</span></span><span class="cs-sum-lb">' + esc(c.label) + '</span></div>';
     }).join('') + '</div>';
   }
-  function calSheetCardHTML(it) {
+
+  /* ── 📆 v1.5.3 인스타그램 순정 미니멀 월간 달력 ──
+     베이지·파스텔 배경 제거 — var(--bg/--card/--hairline/--text) 토큰만 사용해 라이트·다크 자동 대응.
+     상태는 작은 단색 점 + 미니멀 소프트 배지(블루·앰버·그린·코랄)로만 표시.
+     · 모바일(<=760px): 100% 폭 7열 둥근 셀(날짜 숫자 + 상태 미니 점/건수) · 탭 → 아래 그날 캠페인 카드 리스트
+     · 데스크톱(>=761px): 7열 둥근 카드형 달력(셀 안 브랜드/캠페인명 + 상태 배지) · 칩/카드 클릭 → 상세 시트
+     · 선택 날짜 없으면 이번 달 전체 캠페인을 마감순으로 아래에 표시 */
+  function calDayToneGroups(its) {
+    var order = ['done', 'doing', 'before', 'hold', 'etc'];
+    var map = {};
+    (its || []).forEach(function (it) { var t = calTone(it.status); map[t] = (map[t] || 0) + 1; });
+    return order.filter(function (t) { return map[t]; }).map(function (t) { return { tone: t, n: map[t] }; });
+  }
+  function calDayCardHTML(it) {
     var tone = calTone(it.status);
     var done = calIsDone(it);
+    var diff = calDayDiff(it.date);
+    var ddCls = diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : (done ? 'done' : 'later'));
     var thumb = it.thumb
-      ? '<span class="cs-card-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'fail\');"><i>✓</i></span>'
+      ? '<span class="cc-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'fail\');this.remove();"></span>'
       : '';
-    return '<button type="button" class="cs-card tone-' + tone + (done ? ' is-done' : '') + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 열기') + '">'
+    return '<article class="cc-card" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 보기') + '">'
+      + '<div class="cc-top">'
+      + (it.status ? '<span class="cc-st tone-' + tone + '"><i></i>' + esc(it.status) + '</span>' : '')
+      + '<span class="cal-dday ' + ddCls + '">' + esc(calDdayText(it.date)) + '</span>'
+      + (it.brand ? '<span class="cc-brand">' + esc(it.brand) + '</span>' : '')
+      + (it.reward ? '<span class="cc-reward">💰 ' + esc(it.reward) + '</span>' : '')
+      + '</div>'
+      + '<div class="cc-main">'
+      + '<div class="cc-body"><div class="cc-title">' + esc(it.title) + '</div>'
+      + '<div class="cc-meta">' + esc([it.platform, calShortDate(it.date) + ' (' + calDowName(it.date) + ')'].filter(Boolean).join(' · ')) + '</div></div>'
       + thumb
-      + '<span class="cs-card-main">'
-      + (it.brand ? '<span class="cs-brand">' + esc(it.brand) + '</span>' : '')
-      + '<span class="cs-title">' + esc(it.title) + '</span>'
-      + '<span class="cs-meta">'
-      + (it.status ? '<span class="cs-st tone-' + tone + '">' + esc(it.status) + '</span>' : '')
-      + (it.platform ? '<span class="cs-ch">' + esc(it.platform) + '</span>' : '')
-      + (it.reward ? '<span class="cs-reward">💰 ' + esc(it.reward) + '</span>' : '')
-      + '</span></span></button>';
+      + '</div></article>';
+  }
+  function calMonthCellHTML(key, d, its, wdIdx, v, todayKey) {
+    var wknd = wdIdx >= 5;
+    var sel = v.selected === key;
+    var cls = 'mc-cell' + (wknd ? ' wknd' : '') + (key === todayKey ? ' today' : '') + (sel ? ' selected' : '') + (its.length ? ' has' : '');
+    var groups = calDayToneGroups(its);
+    var shown = groups.slice(0, 3);
+    var moreN = groups.slice(3).reduce(function (a, g) { return a + g.n; }, 0);
+    var dots = shown.map(function (g) { return '<span class="mc-p tone-' + g.tone + '">' + g.n + '</span>'; }).join('');
+    if (moreN) dots += '<span class="mc-p more">+' + moreN + '</span>';
+    var chips = its.slice(0, 2).map(function (it) {
+      var tone = calTone(it.status);
+      return '<button type="button" class="mc-chip" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" title="' + esc((it.brand ? it.brand + ' · ' : '') + it.title + (it.status ? ' · ' + it.status : '')) + '">'
+        + '<span class="mc-chip-top">' + (it.status ? '<i class="mc-dot tone-' + tone + '"></i>' : '') + (it.brand ? '<span class="mc-chip-brand">' + esc(it.brand) + '</span>' : '') + '</span>'
+        + '<span class="mc-chip-title">' + esc(it.title) + '</span>'
+        + '</button>';
+    }).join('');
+    var moreC = its.length > 2 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (its.length - 2) + '건 더</button>' : '';
+    var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
+    return '<div class="' + cls + '">'
+      + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
+      + '<span class="mc-num">' + d + '</span>'
+      + '<span class="mc-pills">' + dots + '</span>'
+      + '</button>'
+      + '<div class="mc-chips">' + chips + moreC + '</div>'
+      + '</div>';
+  }
+  function calMonthListHTML(v) {
+    var all = (calVisibleItems() || []).filter(function (x) { return x.date.slice(0, 7) === v.monthPrefix; });
+    if (v.selected) {
+      var selItems = calItemsOn(v.selected).slice();
+      var sd = calParseYmd(v.selected);
+      return '<section class="cal-daylist" aria-label="선택한 날짜 캠페인">'
+        + '<div class="cal-daylist-head"><strong>' + (sd ? sd.m + '월 ' + sd.d + '일 (' + calDowName(v.selected) + ')' : esc(v.selected)) + '</strong><span>' + selItems.length + '건</span>'
+        + '<button type="button" class="cal-daylist-clear" data-act="cal-day-clear">이번 달 전체</button></div>'
+        + '<div class="cc-list">' + (selItems.length ? selItems.map(calDayCardHTML).join('') : '<div class="empty">이 날에는 캠페인이 없어요.</div>') + '</div></section>';
+    }
+    if (!all.length) {
+      var lp = calLatestMonthPrefix(calVisibleItems());
+      var hasOther = !!lp && lp !== v.monthPrefix;
+      return '<div class="cal-month-empty">'
+        + '<div class="cal-empty-ic">🍃</div>'
+        + '<p class="cal-empty-msg">' + v.year + '년 ' + v.month + '월에는 캠페인이 없어요.</p>'
+        + (hasOther ? '<button type="button" class="btn btn-accent" data-act="cal-latest">가장 최근 캠페인 달 보기</button>' : '') 
+        + '</div>';
+    }
+    var sorted = all.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.title < b.title ? -1 : (a.title > b.title ? 1 : 0);
+    });
+    return '<section class="cal-daylist" aria-label="이번 달 전체 캠페인">'
+      + '<div class="cal-daylist-head"><strong>' + v.month + '월 전체 캠페인</strong><span>' + sorted.length + '건 · 마감순</span></div>'
+      + '<div class="cc-list">' + sorted.map(calDayCardHTML).join('') + '</div></section>';
   }
   function calSheetHTML(src) {
     var v = calViewState();
@@ -3885,32 +4039,23 @@
     var firstDow = (new Date(v.year, v.month - 1, 1).getDay() + 6) % 7; /* 월요일 시작 */
     var days = new Date(v.year, v.month, 0).getDate();
     var wds = ['월', '화', '수', '목', '금', '토', '일'];
-    var cells = wds.map(function (w, i) { return '<div class="cs-wd' + (i >= 5 ? ' wknd' : '') + '">' + w + '</div>'; }).join('');
-    for (var b = 0; b < firstDow; b++) cells += '<div class="cs-blank"></div>';
+    var cells = wds.map(function (w, i) { return '<div class="mc-wd' + (i >= 5 ? ' wknd' : '') + '">' + w + '</div>'; }).join('');
+    for (var b = 0; b < firstDow; b++) cells += '<div class="mc-blank" aria-hidden="true"></div>';
     var monthItems = [];
     for (var d = 1; d <= days; d++) {
       var key = v.year + '-' + pad2(v.month) + '-' + pad2(d);
       var its = calItemsOn(key);
       monthItems = monthItems.concat(its);
       var wdIdx = (firstDow + d - 1) % 7;
-      var wknd = wdIdx >= 5;
-      var dateLbl = v.month + '/' + d + ' (' + wds[wdIdx] + ')';
-      var headCls = 'cs-dayhead' + (wknd ? ' wknd' : '') + (key === todayKey ? ' today' : '') + (v.selected === key ? ' sel' : '');
-      cells += '<div class="cs-day' + (wknd ? ' wknd' : '') + (key === todayKey ? ' today' : '') + '">'
-        + '<button type="button" class="' + headCls + '" data-act="cal-day-open" data-date="' + key + '" aria-label="' + dateLbl + ' · ' + its.length + '건 — 상세 보기">'
-        + '<span class="cs-date">' + esc(dateLbl) + '</span>'
-        + '<span class="cs-n">' + (its.length ? '· ' + its.length + '건' : '') + '</span></button>'
-        + '<div class="cs-bod' + (its.length ? '' : ' is-empty') + '">'
-        + its.map(calSheetCardHTML).join('')
-        + '</div></div>';
+      cells += calMonthCellHTML(key, d, its, wdIdx, v, todayKey);
     }
     var tail = (firstDow + days) % 7;
-    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<div class="cs-blank"></div>';
+    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<div class="mc-blank" aria-hidden="true"></div>';
 
     var legendKeys = [];
     monthItems.forEach(function (it) { var s = it.status || '기타'; if (legendKeys.indexOf(s) < 0) legendKeys.push(s); });
-    var legend = legendKeys.length ? '<div class="cs-legend">' + legendKeys.map(function (s) {
-      return '<span class="cs-lg"><i class="tone-' + calTone(s) + '"></i>' + esc(s) + '</span>';
+    var legend = legendKeys.length ? '<div class="mc-legend">' + legendKeys.map(function (s) {
+      return '<span class="mc-lg"><i class="mc-dot tone-' + calTone(s) + '"></i>' + esc(s) + '</span>';
     }).join('') + '</div>' : '';
 
     return '<section class="cal-sheet-sec">'
@@ -3920,11 +4065,12 @@
       + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
       + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
       + '  </div>'
-      + '  <div class="cal-sheet-scroll">'
-      + '    <div class="cs-grid">' + cells + '</div>'
-      + '  </div>'
+      + '  <div class="mc-wrap">'
+      + '    <div class="mc-grid">' + cells + '</div>'
       + legend
-      + '  <p class="cs-hint">날짜 머리글을 누르면 그날 첫 캠페인 상세 · 캠페인 카드를 누르면 폴더·내레이션·지도 상세 시트가 열려요.</p>'
+      + '  </div>'
+      + calMonthListHTML(v)
+      + '  <p class="cs-hint">날짜를 누르면 그날 캠페인 카드가 아래에 펼쳐지고, 카드나 달력 칩을 누르면 폴더·내레이션·네이버 지도 상세 시트가 열려요.</p>'
       + '</section>'
       + src;
   }
@@ -3976,7 +4122,7 @@
 
     var view = c.view === 'list' ? 'list' : 'sheet';
     var views = '<div class="cal-views" role="tablist" aria-label="달력 보기 전환">'
-      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'sheet' ? ' active' : '') + '" aria-selected="' + (view === 'sheet') + '" data-act="cal-view" data-val="sheet">📆 시트형 달력</button>'
+      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'sheet' ? ' active' : '') + '" aria-selected="' + (view === 'sheet') + '" data-act="cal-view" data-val="sheet">📆 월간 달력</button>'
       + '<button type="button" role="tab" class="cal-view-btn' + (view === 'list' ? ' active' : '') + '" aria-selected="' + (view === 'list') + '" data-act="cal-view" data-val="list">🗓 D-day 리스트</button>'
       + '</div>';
     var src = '<p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>';
@@ -4046,8 +4192,31 @@
       return;
     }
 
-    /* 🎞 스토리 풀스크린 뷰어 */
-    if (act === 'story-open') { stopEditAudio(); openStory(el.getAttribute('data-member') || 'owner'); return; }
+    /* 💭 인스타 DM 메모(Notes) — 하단 시트 (v1.5.3) */
+    if (act === 'note-open') { stopEditAudio(); openNote(el.getAttribute('data-member') || 'owner'); return; }
+    if (act === 'note-close') { closeNote(); return; }
+    if (act === 'note-save') {
+      var ninp = $('noteInput');
+      var nval = noteClean(ninp ? ninp.value : '', NOTE_MAX);
+      state.ui.notes = state.ui.notes || {};
+      state.ui.notes.owner = nval;
+      saveState();
+      closeNote(); render();
+      toast(nval ? '메모를 저장했어! ✎' : '메모를 비웠어.');
+      return;
+    }
+    if (act === 'note-clear') {
+      state.ui.notes = state.ui.notes || {};
+      state.ui.notes.owner = '';
+      saveState();
+      closeNote(); render();
+      toast('메모를 지웠어.');
+      return;
+    }
+    if (act === 'note-dm') { var nroom = el.getAttribute('data-room') || 'all'; closeNote(); openRoom(nroom); return; }
+
+    /* 🎞 스토리 풀스크린 뷰어 (레거시 — v1.5.3부터 수신함에서는 메모 하단 시트를 사용) */
+    if (act === 'story-open') { stopEditAudio(); openNote(el.getAttribute('data-member') || 'owner'); return; }
     if (act === 'story-close') { closeStory(); return; }
     if (act === 'story-prev') { storyStep(-1); return; }
     if (act === 'story-next') { storyStep(1); return; }
@@ -4095,7 +4264,7 @@
       /* 결재 전용 탭 제거 — 해당 결재의 담당 DM 방을 열거나 없으면 스토리 뷰어로 안내 */
       var fOwner = fap ? approvalOwner(fap) : null;
       if (fOwner && fOwner !== '예나님') { openRoom('dm:' + fOwner); return; }
-      openStory('owner');
+      openRoom('all');
       return;
     }
 
@@ -4231,21 +4400,38 @@
       var nm = cv.month + dir, ny = cv.year;
       if (nm < 1) { nm = 12; ny--; } else if (nm > 12) { nm = 1; ny++; }
       state.cal.year = ny; state.cal.month = nm;
-      var prefix = ny + '-' + pad2(nm);
-      var inMonth = (calVisibleItems() || []).filter(function (x) { return x.date.slice(0, 7) === prefix; });
-      state.cal.selected = inMonth.length ? inMonth[0].date : (prefix + '-01');
+      state.cal.auto = false; state.cal.selected = '';
       saveSoon(); render();
       return;
     }
     if (act === 'cal-today') {
       var nowD = new Date();
-      state.cal.year = nowD.getFullYear(); state.cal.month = nowD.getMonth() + 1; state.cal.selected = fmtYmd(nowD);
+      state.cal.year = nowD.getFullYear(); state.cal.month = nowD.getMonth() + 1;
+      state.cal.auto = false; state.cal.selected = '';
       saveSoon(); render(); return;
     }
-    if (act === 'cal-day') { state.cal.selected = el.getAttribute('data-date'); saveSoon(); render(); return; }
+    if (act === 'cal-latest') {
+      var lp2 = calLatestMonthPrefix(calVisibleItems());
+      if (lp2) { state.cal.year = +lp2.slice(0, 4); state.cal.month = +lp2.slice(5, 7); }
+      state.cal.auto = false; state.cal.selected = '';
+      saveSoon(); render(); return;
+    }
+    if (act === 'cal-day') {
+      var dk = el.getAttribute('data-date');
+      var dkp = calParseYmd(dk);
+      if (state.cal.selected === dk) state.cal.selected = '';
+      else {
+        state.cal.selected = dk;
+        if (dkp) { state.cal.year = dkp.y; state.cal.month = dkp.m; }
+      }
+      state.cal.auto = false;
+      saveSoon(); render(); return;
+    }
+    if (act === 'cal-day-clear') { state.cal.selected = ''; saveSoon(); render(); return; }
     if (act === 'cal-day-open') {
       var dko = el.getAttribute('data-date');
       state.cal.selected = dko;
+      state.cal.auto = false;
       var itsO = calItemsOn(dko);
       if (itsO.length) {
         state.ui.feedOpenId = feedKeyOfCampaign(itsO[0]);
@@ -4257,7 +4443,7 @@
     if (act === 'cal-jump') {
       var jd = el.getAttribute('data-date');
       var jp = calParseYmd(jd);
-      if (jp) { state.cal.view = 'sheet'; state.cal.year = jp.y; state.cal.month = jp.m; state.cal.selected = jp.key; }
+      if (jp) { state.cal.view = 'sheet'; state.cal.year = jp.y; state.cal.month = jp.m; state.cal.selected = jp.key; state.cal.auto = false; }
       saveSoon(); render(); return;
     }
   });
@@ -4286,6 +4472,11 @@
     }
     if (key === 'edit-title') { state.edit.titleText = el.value; saveSoon(); updateOrderOnly(); return; }
     if (key === 'edit-sub') { state.edit.subText = el.value; saveSoon(); updateOrderOnly(); return; }
+    if (key === 'note-text') {
+      var ncnt = $('noteCount');
+      if (ncnt) ncnt.textContent = String(el.value || '').length + '/14';
+      return;
+    }
     if (key === 'story-opinion') { storyRuntime.opinionText = el.value; return; }
     if (key === 'chat-opinion') { chatRuntime.opinionText = el.value; return; }
     if (key === 'feed-title') { state.feed.draft.title = el.value; saveSoon(); return; }
@@ -4433,6 +4624,8 @@
     render: function () { render(); },
     openStory: openStory,
     closeStory: closeStory,
+    openNote: openNote,
+    closeNote: closeNote,
     openRoom: openRoom,
     feedCards: feedCards,
     normCalItems: normCalItems,
