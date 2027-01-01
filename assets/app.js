@@ -1267,7 +1267,7 @@
       var active = state.ui.tab === t.key ? ' active' : '';
       var badge = '';
       /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
-      if (t.key === 'chat' && unread > 0) badge = '<span class="tb-badge" title="안 읽음 ' + unread + '개">' + (unread > 99 ? '99+' : unread) + '</span>';
+      if (t.key === 'chat' && (unread + pendingAp) > 0) badge = '<span class="tb-badge">' + ((unread + pendingAp) > 99 ? '99+' : (unread + pendingAp)) + '</span>';
       return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
         + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
@@ -1490,10 +1490,10 @@
       var pend = apPendingCount();
       if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if (unread > 0) badges += '<span class="room-unread-count" aria-label="안 읽음 ' + unread + '개">' + unread + '</span>';
+    if ((unread + pendN) > 0) badges += '<span class="room-unread-count" aria-label="안 읽음 ' + (unread + pendN) + '개">' + (unread + pendN) + '</span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
-    var isUnread = unread > 0;
+    var isUnread = (unread + pendN) > 0;
     return '<button type="button" class="room-row' + (isUnread ? ' unread' : '') + '" data-act="room-open" data-room="' + esc(r) + '">'
       + '<span class="room-ava' + (meta.ai ? ' ai' : '') + '" style="background:' + meta.color + '">' + avaHTML + '</span>'
       + '<span class="room-body">'
@@ -2455,7 +2455,6 @@
     var calFailed = /실패/.test(state.cal.lastMsg || '');
     var head = '<section class="page-head">'
       + '<div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
-      + '<p class="ph-sub">예나 현황판 <b>캠페인</b>과 AI <b>결과물</b>을 인스타 프로필 그리드처럼 모아봐요</p>'
       + '</section>';
     var views = '';
     var tools = '<div class="fd-tools">'
