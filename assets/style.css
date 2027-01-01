@@ -1752,7 +1752,7 @@ body.note-open { overflow: hidden; }
 .rg-cluster{width:52px;height:34px;border-radius:999px;background:#fff;color:#111;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .rg-pin{width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid #fff;background:#fff;color:#111;font-weight:800;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
 .rg-pin img{width:100%;height:100%;object-fit:cover;display:block}
-@media(max-width:640px){.mc-grid{grid-template-columns:repeat(3,1fr)!important}.mc-cell,.mc-daybtn{min-height:118px}.rg-leaflet{height:360px}}
+@media(max-width:640px){.mc-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important}.mc-cell,.mc-daybtn{min-height:72px}.rg-leaflet{height:360px}}
 
 /* 인스타 DM식 꾹 누르기 메뉴 */
 .dm-bubble[data-own-msg]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-y}
@@ -1772,3 +1772,6 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .fd-info>div{display:flex;gap:12px;padding:9px 2px;border-bottom:1px solid var(--hairline,#dbdbdb)}
 .fd-info dt{flex:0 0 84px;color:var(--quiet,#737373);font-size:13px;font-weight:600}
 .fd-info dd{margin:0;font-size:14px;line-height:1.45;word-break:break-word}
+
+.mc-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important;width:100%}
+.mc-cell,.mc-daybtn{min-width:0;overflow:hidden}

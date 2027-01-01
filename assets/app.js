@@ -1468,11 +1468,6 @@
     } else {
       preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : (meta.ai ? '아직 메시지가 없어요. 예나님도 바로 끼어들어 보낼 수 있어요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요');
     }
-    if (pendN > 0) {
-      var pt = String(lastPend && lastPend.title ? lastPend.title : '').replace(/\s+/g, ' ').trim();
-      if (pt.length > 30) pt = pt.slice(0, 30) + '…';
-      preview = '💳 미처리 결재 ' + pendN + '건' + (pt ? ' · ' + pt : '');
-    }
     var unread = unreadCount(r);
     var totalBadge = unread + pendN;
     var badges = '';
@@ -1480,10 +1475,10 @@
       var pend = apPendingCount();
       if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if (unread > 0 || pendN > 0) badges += '<span class="room-unread-dot" aria-label="안 읽음"></span>';
+    if (unread > 0) badges += '<span class="room-unread-dot" aria-label="안 읽음"></span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
-    var isUnread = unread > 0 || pendN > 0;
+    var isUnread = unread > 0;
     return '<button type="button" class="room-row' + (isUnread ? ' unread' : '') + '" data-act="room-open" data-room="' + esc(r) + '">'
       + '<span class="room-ava' + (meta.ai ? ' ai' : '') + '" style="background:' + meta.color + '">' + avaHTML + '</span>'
       + '<span class="room-body">'
@@ -2447,7 +2442,7 @@
       ? '<section class="fd-hint"><div class="fd-hint-ic">⚠️</div><p>캠페인을 불러오지 못했어요.<br><span class="tiny muted">' + esc(state.cal.lastMsg || '') + '</span></p><button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button></section>'
       : '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>캠페인을 불러오는 중…</p></section>';
     else if (region && !cards.length) notice = '<div class="empty">「' + esc(region) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>';
-    var body = (state.cal.items && state.cal.items.length ? calSheetHTML('') : '') + feedListHTML(cards);
+    var body = '';
     if (!cards.length && !notice) body = '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>';
     return head + views + regionMapHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
   }
@@ -3393,12 +3388,14 @@
     rgApply();
   }
   var leafletMap = null;
+  var leafletView = { center: [37.52, 126.98], zoom: 9 };
   function rgBind() {
     var el = $('rgLeaflet');
     if (el && window.L) {
-      if (leafletMap) { try { leafletMap.remove(); } catch(e){} leafletMap = null; }
+      if (leafletMap) { try { leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; leafletMap.remove(); } catch(e){} leafletMap = null; }
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-      leafletMap = L.map(el, { scrollWheelZoom: true }).setView([37.52, 126.98], 9);
+      leafletMap = L.map(el, { scrollWheelZoom: true }).setView(leafletView.center, leafletView.zoom);
+      leafletMap.on('moveend zoomend', function(){ leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
       var pinLayer = L.layerGroup().addTo(leafletMap);
       REGION_ZONES.forEach(function(z){
@@ -4142,16 +4139,11 @@
         + '</section>';
     }
 
-    var view = c.view === 'list' ? 'list' : 'sheet';
-    var views = '<div class="cal-views" role="tablist" aria-label="달력 보기 전환">'
-      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'sheet' ? ' active' : '') + '" aria-selected="' + (view === 'sheet') + '" data-act="cal-view" data-val="sheet">📆 월간 달력</button>'
-      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'list' ? ' active' : '') + '" aria-selected="' + (view === 'list') + '" data-act="cal-view" data-val="list">🗓 D-day 리스트</button>'
-      + '</div>';
     var src = '<p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>';
     var body = (state.ui.regionFilter && !calVisibleItems().length)
       ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 존을 누르거나 필터를 해제해 보세요 ˙ᵕ˙</div>'
-      : (view === 'list' ? calTimelineHTML(src) : calSheetHTML(src));
-    return head + calSummaryHTML() + views + body + feedSheetHTML();
+      : calSheetHTML(src);
+    return head + calSummaryHTML() + body + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
