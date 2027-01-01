@@ -953,8 +953,10 @@
   }
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
-    var seen = (state.ui.roomSeen || {})[r] || 0;
-    return roomMessages(r).filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > seen; }).length;
+    var msgs = roomMessages(r);
+    var lastReply = 0;
+    msgs.forEach(function (m) { if (m.from === '예나님' && (m.ts || 0) > lastReply) lastReply = m.ts || 0; });
+    return msgs.filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > lastReply; }).length;
   }
   function totalUnread() {
     /* 'approval'(결재 요청 방)은 수신함 목록에서 분리했고 ✅ 결재 탭 로그로만 보존하므로
