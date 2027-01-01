@@ -2463,7 +2463,7 @@
     else if (region && !cards.length) notice = '<div class="empty">「' + esc(region) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>';
     var body = '';
     if (!cards.length && !notice) body = '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>';
-    return head + views + regionMapHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
+    return head + views + regionMapHTML() + routePlannerHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
   }
   function submitFeedPost() {
     var d = state.feed.draft || {};
@@ -4356,8 +4356,8 @@
     if (act === 'feed-view') { state.feed.view = el.getAttribute('data-val') === 'list' ? 'list' : 'grid'; saveSoon(); render(); return; }
     if (act === 'feed-open') { state.ui.feedOpenId = el.getAttribute('data-key'); state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
     if (act === 'feed-close') { state.ui.feedOpenId = null; state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
-    if (act === 'feed-narr-toggle') { var sc1 = document.querySelector('.fd-sheet'); var y1 = sc1 ? sc1.scrollTop : 0; state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); var ns1 = document.querySelector('.fd-sheet'); if (ns1) ns1.scrollTop = y1; return; }
-    if (act === 'feed-cap-toggle') { var sc2 = document.querySelector('.fd-sheet'); var y2 = sc2 ? sc2.scrollTop : 0; state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); var ns2 = document.querySelector('.fd-sheet'); if (ns2) ns2.scrollTop = y2; return; }
+    if (act === 'feed-narr-toggle') { var sc1 = document.querySelector('.fd-sheet'); var y1 = sc1 ? sc1.scrollTop : 0; state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); var ns1 = document.querySelector('.fd-sheet'); if (ns1) { ns1.scrollTop = y1; requestAnimationFrame(function(){ ns1.scrollTop = y1; }); } return; }
+    if (act === 'feed-cap-toggle') { var sc2 = document.querySelector('.fd-sheet'); var y2 = sc2 ? sc2.scrollTop : 0; state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); var ns2 = document.querySelector('.fd-sheet'); if (ns2) { ns2.scrollTop = y2; requestAnimationFrame(function(){ ns2.scrollTop = y2; }); } return; }
     if (act === 'feed-copy-cap') { var cit = findCalItemByKey(el.getAttribute('data-key')); if (cit && cit.caption) copyText(cit.caption).then(function (ok) { toast(ok ? '캡션을 복사했어!' : '복사가 막혔어요.'); }); return; }
     if (act === 'feed-copy-narr') {
       var nk = el.getAttribute('data-key');
