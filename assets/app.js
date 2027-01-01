@@ -3310,14 +3310,16 @@
     if (!f) return items;
     return items.filter(function (it) { return calRegionKey(it) === f; });
   }
+  function isCancelledCampaign(it) { return /취소/.test(String((it && it.status) || '')); }
   function rgZoneItems(zoneKey) {
     var out = [];
-    (state.cal.items || []).forEach(function (it) { if (calRegionKey(it) === zoneKey) out.push(it); });
+    (state.cal.items || []).forEach(function (it) { if (!isCancelledCampaign(it) && calRegionKey(it) === zoneKey) out.push(it); });
     return out;
   }
   function calRegionCounts() {
     var counts = {}, etc = 0, total = 0;
     (state.cal.items || []).forEach(function (it) {
+      if (isCancelledCampaign(it)) return;
       total++;
       var k = calRegionKey(it);
       if (k) counts[k] = (counts[k] || 0) + 1; else etc++;
