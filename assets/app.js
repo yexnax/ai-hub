@@ -1,5 +1,5 @@
 /*!
- * yexnax/ai-hub — 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
+ * 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
  * 인스타그램 감성 UI · 하단 탭 바(채팅 · 결재 · 카오모지 · 견본판 · 연동) + 헤더 📅 달력
  * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방). roomId = "all" | "approval" | "dm:<멤버명>"
  * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화(?action=calendar 포함)
@@ -620,7 +620,7 @@
       saveState(); render();
       toast('JSON을 복원했어요.');
     } catch (e) {
-      toast('복원 실패 — AI 허브 백업 JSON 파일인지 확인해 주세요.');
+      toast('복원 실패 — 아지트 백업 JSON 파일인지 확인해 주세요.');
     }
   }
 
@@ -1634,7 +1634,7 @@
       + '      <tr><td>POST</td><td><code>{action:"sync", chat[], approvals[]}</code></td><td><code>{ok, chat[], approvals[], message}</code></td></tr>'
       + '    </tbody></table>'
       + '    <p style="margin-top:8px"><b>시트 탭</b> · <code>💬 AI채팅로그</code>(id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각) 와 <code>✅ 결재동기화</code>(id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각)에 id 기준 upsert. <code>🗄️ 기준·규칙</code>·<code>🤖 AI 업무판</code>·<code>🔥 제작</code>·<code>🎬 상세</code>는 읽기 전용으로만 읽습니다. (시트 원본 디자인은 건드리지 않아요.)</p>'
-      + '    <p style="margin-top:6px">코드: <a href="apps-script/Code.gs" target="_blank" rel="noopener noreferrer"><code>apps-script/Code.gs</code></a> · <a href="https://github.com/yexnax/ai-hub" target="_blank" rel="noopener noreferrer">github.com/yexnax/ai-hub</a></p>'
+      + '    <p style="margin-top:6px">코드: <a href="apps-script/Code.gs" target="_blank" rel="noopener noreferrer"><code>apps-script/Code.gs</code></a> · <a href="https://github.com/yexnax/ai-hub" target="_blank" rel="noopener noreferrer">저장소</a></p>'
       + '  </div>'
       + '</details>'
       + '<details class="acc">'

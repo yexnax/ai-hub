@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * yexnax/ai-hub — 「예나 현황판」 실시간 동기화 백엔드 (Google Apps Script)
+ * 아지트 — 「예나 현황판」 실시간 동기화 백엔드 (Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
  * 사용법 (총괄 1회 설치)
  *   1) 「예나 현황판」 스프레드시트 → 확장 프로그램 → Apps Script
@@ -8,20 +8,20 @@
  *   3) 함수 `setupHubSync` 를 한 번 실행 → `💬 AI채팅로그` · `✅ 결재동기화` 탭 자동 생성
  *   4) 배포 → 새 배포 → 유형 «웹 앱»
  *        · 다음 사용자로 실행: 나
- *        · 액세스 권한: 모든 사용자 (Anyone)   ← 허브가 fetch 로 부를 수 있게
+ *        · 액세스 권한: 모든 사용자 (Anyone)   ← 아지트가 fetch 로 부를 수 있게
  *   5) 배포 URL(https://script.google.com/macros/s/…/exec)을
- *      ai-hub 의 ⚙️ 연동·관리 → Apps Script 웹앱 URL 칸에 붙여넣기
+ *      아지트의 ⚙️ 연동·관리 → Apps Script 웹앱 URL 칸에 붙여넣기
  *
  * 표준 JSON 프로토콜
  *   GET  ?action=ping     → { ok, app, time, spreadsheet:{name, tabs}, counts }   연결 테스트
- *   GET  ?action=pull     → { ok, chat:[…], approvals:[…] }                    시트 → 허브
+ *   GET  ?action=pull     → { ok, chat:[…], approvals:[…] }                    시트 → 아지트
  *   GET  ?action=calendar → { ok, updatedAt, items:[{date,title,status,platform,reward}] }  달력(읽기 전용)
- *   POST { action:"sync", chat:[…], approvals:[…] }  → { ok, chat, approvals, message }  허브 → 시트
+ *   POST { action:"sync", chat:[…], approvals:[…] }  → { ok, chat, approvals, message }  아지트 → 시트
  *
  * 시트 쓰기 범위
  *   · 쓰기: `💬 AI채팅로그` · `✅ 결재동기화` 두 탭만 (id 기준 upsert, 디자인 보존)
  *   · 읽기 전용: `🗄️ 기준·규칙` · `🤖 AI 업무판` · `🔥 제작` · `🎬 상세` 는 절대 수정하지 않습니다.
- *   · 개인 전화번호·이메일·토큰은 저장하지 마세요. (허브는 공개 GitHub Pages 입니다)
+ *   · 개인 전화번호·이메일·토큰은 저장하지 마세요. (아지트는 공개 GitHub Pages 입니다)
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
