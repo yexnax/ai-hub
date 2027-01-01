@@ -4366,6 +4366,7 @@
       var orderN = (state.ui.routeOrder || []).filter(function(k){ return selN[k]; });
       if (!orderN.length) orderN = Object.keys(selN).filter(function(k){ return selN[k]; });
       var itemsN = orderN.map(function(k){ return (state.cal.items || []).filter(function(it){ return it.title === k; })[0] || { title: k }; });
+      var winN = window.open('', '_blank');
       toast('주소로 좌표 찾는 중…');
       Promise.all(itemsN.map(function(it){
         var q = String(it.address || it.place || it.title || '').trim();
@@ -4375,12 +4376,12 @@
           .catch(function(){ return null; });
       })).then(function(pts){
         pts = pts.filter(Boolean);
-        if (!pts.length) { toast('주소를 찾지 못했어요. 상세 탭 주소를 확인해 주세요.'); return; }
+        if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
         function seg(pt){ return pt.lng + ',' + pt.lat + ',' + encodeURIComponent(pt.name) + ',,'; }
         var dest = pts[pts.length - 1];
         var vias = pts.slice(0, -1).map(seg).join(':');
         var url = 'https://map.naver.com/p/directions/-/' + seg(dest) + '/' + (vias || '-') + '/car';
-        window.open(url, '_blank', 'noopener');
+        if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
       });
       return;
     }
