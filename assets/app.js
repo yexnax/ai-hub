@@ -4178,7 +4178,7 @@
     var active = items.filter(function (it) { return !/제출 완료|완료|취소/.test(it.status || ''); }).length;
     var prof = state.ui.profile || {};
     return '<section class="profile-head"><label class="profile-ava" title="프로필 사진 바꾸기">' + (prof.photo ? '<img src="' + prof.photo + '" alt="">' : '예') + '<input type="file" accept="image/*" data-profile-photo hidden></label><div class="profile-stats">'
-      + '<div><strong>' + done + '</strong><span>게시</span></div><div><strong>' + active + '</strong><span>진행 중</span></div><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
+      + '<button type="button" data-act="profile-posted"><strong>' + done + '</strong><span>게시</span></button><button type="button" data-act="profile-active"><strong>' + active + '</strong><span>진행 중</span></button><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
       + '<div class="profile-bio"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna').replace(/\n/g, '<br>') + '</p>'
       + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button>' + (state.ui.profileEditing ? '<div class="profile-form"><label>사진<input type="file" accept="image/*" data-profile-photo></label><label>이름<input id="profName" value="' + esc(prof.name || '한예나') + '"></label><label>소개<textarea id="profBio" rows="4">' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna') + '</textarea></label><button type="button" class="fd-sheet-btn" data-act="profile-save">저장</button></div>' : '') + '</div>'
       + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">게시</button>'
@@ -4295,6 +4295,8 @@
       state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
       state.ui.profileEditing = false; saveSoon(); render(); return;
     }
+    if (act === 'profile-posted') { var ph = document.querySelector('.posted-history'); if (ph) ph.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (act === 'profile-active') { state.ui.tab = 'calendar'; try { history.pushState({ tab: 'calendar' }, '', '#calendar'); } catch (e) {} render(); return; }
     if (act === 'memo-del') { state.ui.memos = (state.ui.memos || []).filter(function(m){ return String(m.ts) !== el.getAttribute('data-ts'); }); saveSoon(); render(); return; }
     if (act === 'memo-edit') {
       var mm = (state.ui.memos || []).find(function(m){ return String(m.ts) === el.getAttribute('data-ts'); });
