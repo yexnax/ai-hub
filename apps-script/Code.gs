@@ -2,9 +2,10 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * 아지트 — 「예나 현황판」 실시간 동기화 백엔드 (Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 사용법 (총괄 1회 설치)
- *   1) 「예나 현황판」 스프레드시트 → 확장 프로그램 → Apps Script
+ * 사용법 (총괄 1회 설치 — ⚠️ 기존 시트 자동화는 절대 지우거나 합치지 않습니다)
+ *   1) script.google.com → 「+ 새 프로젝트」 (독립 실행형 · 기존 「예나 현황판」의 Apps Script 는 그대로 둠)
  *   2) 이 파일 전체를 붙여넣기 (새 파일 이름 예: Code.gs)
+ *      → CONFIG.SPREADSHEET_ID 값에 본인 스프레드시트 ID를 넣기 (공개 저장소에는 적지 않음)
  *   3) 함수 `setupHubSync` 를 한 번 실행
  *        → `💬 AI채팅로그` · `✅ 결재동기화` 탭 자동 생성
  *        → Script Properties `AJIT_API_KEY` 가 없으면 32자 랜덤 영숫자 키를 자동 생성
@@ -37,8 +38,12 @@
  */
 
 var CONFIG = {
-  // 스프레드시트에 바인딩된 스크립트면 빈 문자열로 두세요. (getActiveSpreadsheet 사용)
-  // 독립 실행 스크립트로 만들었다면 여기에 스프레드시트 ID를 넣으세요.
+  // 🔒 공개 저장소에는 실제 시트 ID를 적지 않습니다. (빈 문자열 유지)
+  // script.google.com → + 새 프로젝트(독립 실행형)로 따로 배포할 때는
+  // Apps Script 편집기에서 이 값만 본인 스프레드시트 ID로 채우세요. (예: '1AbC…')
+  //   → getSpreadsheet_() 가 SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID) 사용
+  // 시트에 바인딩된 스크립트(기존 자동화를 건드리지 않는 별도 복사본)라면 빈 문자열 그대로 두면
+  //   → SpreadsheetApp.getActiveSpreadsheet() 사용
   SPREADSHEET_ID: '',
   APP_ID: 'yexna-ai-hub',
   CHAT_SHEET: '💬 AI채팅로그',
@@ -118,7 +123,7 @@ function doPost(e) {
  * Apps Script 편집기에서 이 함수를 선택해 실행하세요.
  */
 function setupHubSync() {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
   ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
 
@@ -226,7 +231,7 @@ function genId_(prefix) {
 /* ───────────────────────── 핸들러 내부 ───────────────────────── */
 
 function ping_() {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var tabs = {};
   tabs.chat = !!ss.getSheetByName(CONFIG.CHAT_SHEET);
   tabs.approvals = !!ss.getSheetByName(CONFIG.AP_SHEET);
@@ -249,7 +254,7 @@ function pullAll_() {
 }
 
 function syncAll_(body) {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var chatSheet = ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
   var apSheet = ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
 
@@ -303,7 +308,7 @@ function syncAll_(body) {
 /* ───────────────────────── 시트 읽기 ───────────────────────── */
 
 function readChat_() {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var sh = ss.getSheetByName(CONFIG.CHAT_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
   var cols = Math.min(CONFIG.CHAT_HEADERS.length, sh.getMaxColumns());
@@ -335,7 +340,7 @@ function readChat_() {
 }
 
 function readApprovals_() {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var sh = ss.getSheetByName(CONFIG.AP_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
   var values = sh.getRange(2, 1, sh.getLastRow() - 1, CONFIG.AP_HEADERS.length).getValues();
@@ -471,7 +476,7 @@ function chatPost_(body) {
 
   var to = body.to != null ? String(body.to) : roomToLabel_(room, sender);
 
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var sh = ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
   var row = {
     'id': id,
@@ -510,7 +515,7 @@ function approvalUpsert_(body) {
   var id = String(raw.id == null ? '' : raw.id).trim();
   if (!id) id = 'c_' + Date.now().toString(36) + '_' + genId_('x').slice(-8);
 
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var sh = ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
   var existing = readApprovalRow_(sh, id);
   var nowIso = new Date().toISOString();
@@ -625,7 +630,7 @@ function upsertRows_(sh, headers, rows) {
  */
 
 function calendar_() {
-  var ss = getSS_();
+  var ss = getSpreadsheet_();
   var items = [];
   var seen = {};
   readDetailCalendar_(ss).forEach(function (it) { addCalItem_(items, seen, it); });
@@ -807,12 +812,22 @@ function readBoardCalendar_(ss) {
 
 /* ───────────────────────── 공통 도우미 ───────────────────────── */
 
-function getSS_() {
-  if (CONFIG.SPREADSHEET_ID) return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+/**
+ * 대상 스프레드시트 얻기.
+ *   · CONFIG.SPREADSHEET_ID 가 비어 있지 않으면 → SpreadsheetApp.openById(SPREADSHEET_ID)
+ *     (script.google.com 독립 실행형 새 프로젝트 배포용 — 이 경로를 기본으로 씁니다)
+ *   · 빈 문자열이면 → SpreadsheetApp.getActiveSpreadsheet() (시트에 바인딩된 스크립트용)
+ */
+function getSpreadsheet_() {
+  var id = String(CONFIG.SPREADSHEET_ID == null ? '' : CONFIG.SPREADSHEET_ID).trim();
+  if (id) return SpreadsheetApp.openById(id);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) throw new Error('스프레드시트를 찾을 수 없습니다. CONFIG.SPREADSHEET_ID 를 채워 주세요.');
+  if (!ss) throw new Error('스프레드시트를 찾을 수 없습니다. 독립 실행형 스크립트라면 CONFIG.SPREADSHEET_ID 에 시트 ID를 넣어 주세요.');
   return ss;
 }
+
+/** 이전 이름 호환용 별칭 */
+function getSS_() { return getSpreadsheet_(); }
 
 function findFirstSheet_(ss, names) {
   for (var i = 0; i < names.length; i++) {

@@ -52,17 +52,24 @@ apps-script/Code.gs   「예나 현황판」 실시간 동기화 + 캠페인 달
 
 ## ⚙️ 구글 시트 연동 + 🔒 비밀 키 (총괄 1회 설치)
 
-1. 「예나 현황판」 → **확장 프로그램 → Apps Script**
-2. [`apps-script/Code.gs`](apps-script/Code.gs) 전체를 붙여넣기
-3. 함수 **`setupHubSync`** 한 번 실행 → `💬 AI채팅로그` · `✅ 결재동기화` 탭이 자동 생성됩니다.
+> ⚠️ **기존 시트 자동화를 절대 지우거나 같은 프로젝트에 합치지 않습니다.** 「예나 현황판」에 이미 들어 있는 Apps Script(`doGet`/`doPost` 등)는 그대로 두고, **`script.google.com` → `+ 새 프로젝트`(독립 실행형)** 로 따로 배포합니다.
+
+1. <https://script.google.com> → **`+ 새 프로젝트`** (새 이름 예: `아지트 허브`)
+2. 기존 시트의 Apps Script 편집기는 **건드리지 않고**, 이 저장소의 [`apps-script/Code.gs`](apps-script/Code.gs) 전체를 새 프로젝트에 붙여넣기
+3. 새 프로젝트 `Code.gs` 맨 위 `CONFIG.SPREADSHEET_ID: ''` 를 **본인 「예나 현황판」 스프레드시트 ID**로 채우기 (예: `SPREADSHEET_ID: '<스프레드시트_ID>'`)
+   - 실제 ID는 공개 저장소·문서·커밋에 **적지 않습니다.**(저장소의 `Code.gs`는 빈 문자열 유지)
+   - `getSpreadsheet_()` 는 ID가 비어 있지 않으면 `SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)`, 빈 문자열이면 `SpreadsheetApp.getActiveSpreadsheet()`를 씁니다.
+4. 함수 **`setupHubSync`** 한 번 실행 (첫 실행이면 Drive 권한 승인) → `💬 AI채팅로그` · `✅ 결재동기화` 탭이 자동 생성됩니다.
    - 처음 실행이면 Script Properties에 `AJIT_API_KEY`(32자 랜덤 영숫자)가 자동 생성되고 **실행 로그**에 `AJIT_API_KEY=…`가 **1회** 찍힙니다. 이 값을 복사하세요.
    - 다시 보기: 함수 `showApiKey()` 실행 · 새로 발급(기존 키 즉시 무효): 함수 `rotateApiKey()` 실행
-4. **배포 → 새 배포 → 유형 «웹 앱»** → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → `…/exec` URL 복사
-5. 아지트 → ⚙️ 연동·관리 → **웹앱 URL** 과 **비밀 키 (토큰)** 칸에 각각 붙여넣기 → **연결 테스트** → **지금 동기화**
+5. **배포 → 새 배포 → 유형 «웹 앱»** → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → `…/exec` URL 복사
+6. 아지트 → ⚙️ 연동·관리 → **웹앱 URL** 과 **비밀 키 (토큰)** 칸에 각각 붙여넣기 → **연결 테스트** → **지금 동기화**
 
 ### 🔒 비밀 키 보안 규칙
 
 - **fail-closed**: `AJIT_API_KEY`가 없거나 요청의 `key`가 다르면 **`ping` 포함 모든 액션이 `{ "ok": false, "error": "unauthorized" }`** 로 거절됩니다. (키 미설정 최초 상태에는 `setupHubSync()` 실행을 안내하는 `message`·`hint`가 함께 옵니다.)
+- 대상 스프레드시트: 독립 실행형 새 프로젝트에서는 `CONFIG.SPREADSHEET_ID`(로컬에서만 채움) → `SpreadsheetApp.openById(...)`, 비어 있으면 `SpreadsheetApp.getActiveSpreadsheet()`.
+- 기존 「예나 현황판」의 Apps Script 자동화는 **덮어쓰기·병합 없이 그대로 유지**합니다.
 - 키 저장 위치: Apps Script `PropertiesService.getScriptProperties().getProperty('AJIT_API_KEY')` · 아지트 브라우저 `localStorage`의 **별도 키 `yexna_ajit_api_key`** 뿐입니다.
 - 아지트의 기존 `yexna_ai_hub_v1`(예나님 폰 의견 5건·승인 4건 등 상태)과 `yexna_ajit_theme`는 **건드리지 않습니다**. 비밀 키는 JSON 백업에도 포함되지 않습니다.
 - 이 저장소(공개 GitHub)에는 실제 키·전화번호·이메일·스프레드시트 ID를 **한 글자도 넣지 않습니다**.
