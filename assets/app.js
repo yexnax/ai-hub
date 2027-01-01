@@ -3565,7 +3565,6 @@
       + '<div class="rg-leaflet" id="rgLeaflet" aria-label="수도권 캠페인 실제 지도"></div>'
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
-      + '<a class="rg-map-link" href="' + esc(mapLink) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도에서 ' + (active ? esc(active) + ' ' : '') + '열기 ↗</a>'
       + '<span class="rg-prov-legend"><i class="prov-incheon"></i>인천 <i class="prov-seoul"></i>서울 <i class="prov-gyeonggi"></i>경기</span>'
       + '</div>'
       + '</section>';
@@ -4373,7 +4372,11 @@
       state.ui.regionFilter = (rg && rg === state.ui.regionFilter) ? '' : rg;
       if (state.ui.regionFilter) rgRuntime.focusZone = state.ui.regionFilter;
       else { rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2; rgRuntime.focusZone = null; }
-      saveSoon(); render(); return;
+      saveSoon(); render();
+      var z = rgZoneByKey(state.ui.regionFilter);
+      if (z) { leafletView = { center: [z.lat, z.lng], zoom: 12 }; if (leafletMap) leafletMap.flyTo([z.lat, z.lng], 12); }
+      else { leafletView = { center: [37.52, 126.98], zoom: 9 }; if (leafletMap) leafletMap.flyTo([37.52, 126.98], 9); }
+      return;
     }
     if (act === 'rg-zoom-in') { rgStepZoom(1); return; }
     if (act === 'rg-zoom-out') { rgStepZoom(-1); return; }
