@@ -315,7 +315,8 @@
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
-    { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
+    { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' },
+    { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
 
   var STORE_KEY = 'yexna_ai_hub_v1';
@@ -1324,6 +1325,7 @@
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
     else if (tab === 'posted') html = postedHTML();
+    else if (tab === 'profile') html = profileHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
     if (noteRuntime.open) renderNoteSheet();
@@ -4127,6 +4129,15 @@
         ? '<a class="posted-cell" href="' + esc(it.submitUrl) + '" target="_blank" rel="noopener">' + inner + '</a>'
         : '<div class="posted-cell">' + inner + '</div>';
     }).join('') + '</section>';
+  }
+  function profileHTML() {
+    var items = state.cal.items || [];
+    var done = items.filter(function (it) { return /제출 완료|완료/.test(it.status || ''); }).length;
+    var active = items.filter(function (it) { return !/제출 완료|완료|취소/.test(it.status || ''); }).length;
+    return '<section class="profile-head"><div class="profile-ava">예</div><div class="profile-stats">'
+      + '<div><strong>' + done + '</strong><span>게시</span></div><div><strong>' + active + '</strong><span>진행 중</span></div><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
+      + '<div class="profile-bio"><strong>예나 · @yetable</strong><p>맛집·팝업·카페 크리에이터<br>협업 문의는 DM으로 주세요</p></div>'
+      + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>';
   }
   function calendarHTML() {
     var url = syncUrl();
