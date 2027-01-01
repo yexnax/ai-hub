@@ -4370,10 +4370,8 @@
       toast('주소로 좌표 찾는 중…');
       Promise.all(itemsN.map(function(it){
         var q = String(it.address || it.place || it.title || '').trim();
-        return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(q))
-          .then(function(r){ return r.json(); })
-          .then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; })
-          .catch(function(){ return null; });
+        function geo(qq){ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq)).then(function(r){ return r.json(); }).then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; }).catch(function(){ return null; }); }
+        return geo(q).then(function(pt){ if (pt) return pt; var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, ''); return q2 && q2 !== q ? geo(q2) : null; });
       })).then(function(pts){
         pts = pts.filter(Boolean);
         if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
