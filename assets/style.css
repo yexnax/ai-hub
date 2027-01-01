@@ -1824,3 +1824,8 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 
 .mc-daybtn{background:none!important;color:var(--text)!important;min-height:0}
 .mc-cell{background:var(--card)!important}
+
+.mc-grid{gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.mc-cell,.mc-blank{border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;align-items:flex-start}
+.mc-daybtn{justify-content:flex-start;padding-top:4px}
+.mc-daynum{position:static!important;height:18px;line-height:18px}

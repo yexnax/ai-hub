@@ -2411,8 +2411,6 @@
         + '<div class="fd-sheet-tags">'
         + (it.status ? '<span class="cal-pill ' + col + '">' + esc(it.status) + '</span>' : '')
         + '<span class="cal-dday ' + ddCls + '">' + esc(dd) + '</span>'
-        + (it.platform ? '<span class="fd-sheet-tag">📱 ' + esc(it.platform) + '</span>' : '')
-        + (it.brand ? '<span class="fd-sheet-tag">🏷 ' + esc(it.brand) + '</span>' : '')
         + (it.reward ? '<span class="fd-sheet-tag">💰 ' + esc(it.reward) + '</span>' : '')
         + '</div>'
         + '<div class="fd-sheet-title">' + esc(it.title) + '</div>'
@@ -2421,7 +2419,7 @@
         + '<dl class="fd-info">'
         + '<div><dt>플랫폼</dt><dd>' + esc(parsePlatform(it.platform).platform || '—') + '</dd></div>'
         + '<div><dt>올리는 채널</dt><dd>' + esc(it.channel || parsePlatform(it.platform).channel || '—') + '</dd></div>'
-        + '<div><dt>원고료</dt><dd>' + esc(it.reward || '—') + '</dd></div>'
+        + '<div><dt>마감일</dt><dd>' + esc(it.date) + '</dd></div>'
         + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
         + '</dl>'
         + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
