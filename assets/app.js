@@ -4157,7 +4157,7 @@
     var active = items.filter(function (it) { return !/제출 완료|완료|취소/.test(it.status || ''); }).length;
     return '<section class="profile-head"><div class="profile-ava">예</div><div class="profile-stats">'
       + '<div><strong>' + done + '</strong><span>게시</span></div><div><strong>' + active + '</strong><span>진행 중</span></div><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
-      + '<div class="profile-bio"><strong>예나 · @yetable</strong><p>맛집·팝업·카페 크리에이터<br>협업 문의는 DM으로 주세요</p></div>'
+      + '<div class="profile-bio"><strong>한예나</strong><p>Instagram @yetable · @yexna<br>네이버 블로그·클립 @yexnax<br>YouTube @Yexna<br>TikTok · 샤오홍슈 · 스레드</p></div>'
       + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>';
   }
   function calendarHTML() {
