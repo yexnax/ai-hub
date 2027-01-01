@@ -4365,9 +4365,9 @@
       var selN = state.ui.routeSel || {};
       var orderN = (state.ui.routeOrder || []).filter(function(k){ return selN[k]; });
       if (!orderN.length) orderN = Object.keys(selN).filter(function(k){ return selN[k]; });
-      var itemsN = orderN.map(function(k){ return (state.cal.items || []).filter(function(it){ return it.title === k; })[0] || { title: k }; });
+      var itemsN = orderN.map(function(k){ var cands = (state.cal.items || []).filter(function(it){ return it.title === k; }); return cands.filter(function(it){ return it.address; })[0] || cands[0] || { title: k }; });
       var winN = window.open('', '_blank');
-      toast('주소로 좌표 찾는 중…');
+      toast('경유지 ' + itemsN.length + '개 주소 찾는 중…');
       Promise.all(itemsN.map(function(it){
         var q = String(it.address || it.place || it.title || '').trim();
         function geo(qq){ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq)).then(function(r){ return r.json(); }).then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; }).catch(function(){ return null; }); }
