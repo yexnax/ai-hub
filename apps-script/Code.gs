@@ -695,7 +695,10 @@ function readDetailCalendar_(ss) {
   var lastRow = sh.getLastRow();
   var lastCol = Math.min(sh.getLastColumn(), 30);
   if (lastRow < 2) return [];
-  var values = sh.getRange(1, 1, Math.min(lastRow, 400), lastCol).getValues();
+  var range = sh.getRange(1, 1, Math.min(lastRow, 400), lastCol);
+  var values = range.getValues();
+  var formulas = range.getFormulas();
+  var richTexts = range.getRichTextValues();
 
   // 헤더 행을 이름으로 찾아 열을 유연하게 잡는다 (열 순서가 바뀌어도 동작)
   var headerRow = -1;
@@ -744,7 +747,7 @@ function readDetailCalendar_(ss) {
       caption: col.caption != null ? String(row[col.caption] || '').trim() : '',
       guideline: col.guideline != null ? String(row[col.guideline] || '').trim() : '',
       folderUrl: col.folderUrl != null ? extractUrl_(row[col.folderUrl]) : '',
-      thumb: col.thumb != null ? extractUrl_(row[col.thumb]) : ''
+      thumb: col.thumb != null ? (extractUrl_(row[col.thumb]) || extractUrl_(formulas[i][col.thumb]) || richTextUrl_(richTexts[i][col.thumb])) : ''
     });
   }
   return out;
@@ -882,4 +885,18 @@ function json_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function richTextUrl_(rt) {
+  try {
+    if (!rt) return '';
+    var link = rt.getLinkUrl && rt.getLinkUrl();
+    if (link) return link;
+    var runs = rt.getRuns ? rt.getRuns() : [];
+    for (var i = 0; i < runs.length; i++) {
+      var u = runs[i].getLinkUrl && runs[i].getLinkUrl();
+      if (u) return u;
+    }
+  } catch (e) {}
+  return '';
 }
