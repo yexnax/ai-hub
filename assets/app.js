@@ -1052,7 +1052,7 @@
 
     var stickers = (menu.stickers || []).map(function (s) {
       return { code: s.code, cat: s.cat || '', name: s.name || s.code, bg: s.bg || 'light',
-        sheet: s.sheet ? v3url(s.sheet) : '', sx: s.sx, sy: s.sy, cols: 4, rows: 4 };
+        img: s.img ? (s.img.indexOf('data:') === 0 ? s.img : v3url(s.img)) : '' };
     });
     var stickerCats = (menu.sticker_cats || []).map(function (c) { return { code: c.code, name: c.name || c.code, en: c.en || '' }; });
 
@@ -1246,7 +1246,7 @@
     if (xs.ffmpeg) specLines.push('font_xscale.ffmpeg = ' + xs.ffmpeg);
     if (sticker) {
       specLines.push('pick.sticker = ' + sticker.code + '   # ' + sticker.name);
-      specLines.push('sticker.sheet = ' + (sticker.sheet || '') + ' (cell sx=' + sticker.sx + '% sy=' + sticker.sy + '% · ' + (sticker.cols || 4) + '×' + (sticker.rows || 4) + ' 그리드)');
+      specLines.push('sticker.file = ' + sticker.code + '.png (투명 누끼 PNG · Drive 원본)');
     }
     specLines.push('pick.safe_line = y=300~1550 (하단 금지)');
     if (titleText) specLines.push('pick.title_text = ' + titleText);
@@ -2875,7 +2875,7 @@
   // 썸네일: 실제 이미지(img) 또는 스프라이트 시트(sheet·sx·sy·cols·rows)를 CSS로 잘라 표시
   function editThumb(item, kind) {
     if (!item) return '';
-    if (kind !== 'font' && kind !== 'sticker' && item.img) {
+    if (kind !== 'font' && item.img) {
       return '<span class="th th-' + kind + '"><img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async"></span>';
     }
     if (item.sheet) {
@@ -3058,7 +3058,7 @@
         + esc(x.code) + '<small>' + esc(x.fscx) + '%</small></button>';
     }).join('');
 
-    /* ── ⑥ 스티커 (32 = 시트 1·2 4×4 스프라이트) ── */
+    /* ── ⑥ 스티커 (18 = B-2·B-3 투명 누끼 PNG) ── */
     var stickers = pk.stickers || [];
     var stickerCats = pk.stickerCats || [];
     var stickerHtml = '';
@@ -3093,13 +3093,13 @@
     var sfxHtml = sfx.map(function (s) { return audioRow(s.code, s.name, s.desc, s.src, s.dur, 'sfx'); }).join('');
     var ttsHtml = tts.map(function (t) { return audioRow(t.code, t.name, (t.voice ? t.voice + ' · ' + t.speed + ' · ' : '') + (t.desc || ''), t.src, 0, 'tts'); }).join('');
 
-    /* ── 전체 시트 원본 (레이아웃·색감·폰트·스티커) ── */
+    /* ── 전체 시트 원본 (레이아웃·색감·폰트) ── */
     var sheets = { layout: [], color: [], font: [], sticker: [] };
     function pushSheet(kind, v) { if (v && sheets[kind].indexOf(v) < 0) sheets[kind].push(v); }
     intro.concat(elite).forEach(function (it) { pushSheet('layout', it.sheet); });
     basics.concat(moods).forEach(function (it) { pushSheet('color', it.sheet); });
     (pk.fonts || []).forEach(function (f) { pushSheet('font', f.sheet); });
-    stickers.forEach(function (s) { pushSheet('sticker', s.sheet); });
+    
     function sheetBlock(title, list, tall) {
       if (!list.length) return '';
       return '<div class="d-sub">' + esc(title) + '</div><div class="sheet-grid">'
@@ -3192,13 +3192,12 @@
 
       + ((sheets.layout.length || sheets.color.length || sheets.font.length || sheets.sticker.length) ? ''
         + '<details class="acc">'
-        + '  <summary>🖼 전체 시트 원본 보기 (레이아웃·색감·폰트·스티커)</summary>'
+        + '  <summary>🖼 전체 시트 원본 보기 (레이아웃·색감·폰트)</summary>'
         + '  <div class="acc-body">'
         + sheetBlock('레이아웃 정예 시트 (' + sheets.layout.length + '장 · 1080px)', sheets.layout, true)
         + sheetBlock('색감·무드 시트 (' + sheets.color.length + '장)', sheets.color, false)
         + sheetBlock('폰트 시트 (' + sheets.font.length + '장 · F-01~)', sheets.font, true)
-        + sheetBlock('스티커 시트 (' + sheets.sticker.length + '장)', sheets.sticker, false)
-        + '  </div>'
+                + '  </div>'
         + '</details>' : '')
 
       + '<details class="acc">'

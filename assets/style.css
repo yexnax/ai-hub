@@ -913,7 +913,8 @@ details.acc .acc-body li { margin-bottom: 5px; }
 .th img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .th-layout { aspect-ratio: 9 / 16; }
 .th-color { aspect-ratio: 3 / 4; }
-.th-sticker { aspect-ratio: 1 / 1; }
+.th-sticker { aspect-ratio: 1 / 1; background-color: #F3F3F3; }
+.th-sticker img { object-fit: contain; padding: 8%; box-sizing: border-box; }
 .th-font { aspect-ratio: 640 / 140; border-radius: 8px; }
 .th.sp { background-repeat: no-repeat; }
 .th-empty { aspect-ratio: 3 / 4; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--quiet); }
