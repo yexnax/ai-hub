@@ -3419,6 +3419,68 @@
   var naverView = { center: [37.52, 126.98], zoom: 9 };
   var rgOverlays = [];
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
+
+  /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
+  var GEO_CACHE_KEY = 'aihub-geo-cache-v1';
+  var geoCache = null, geoQueue = [], geoRunning = false, geoQueued = {};
+  function geoLoad() {
+    if (geoCache) return geoCache;
+    try { geoCache = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}') || {}; } catch (e) { geoCache = {}; }
+    return geoCache;
+  }
+  function geoSave() { try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geoCache)); } catch (e) {} }
+  function geoQueryOf(it) { return String((it && (it.address || it.place)) || '').trim(); }
+  function geoCached(it) {
+    var q = geoQueryOf(it); if (!q) return null;
+    var c = geoLoad()[q];
+    return (c && isFinite(c.lat) && isFinite(c.lng)) ? [c.lat, c.lng] : null;
+  }
+  function geoKnownFail(it) {
+    var q = geoQueryOf(it); if (!q) return true;
+    var c = geoLoad()[q];
+    return !!(c && c.fail && (Date.now() - c.fail < 7 * 86400000));
+  }
+  function geoFetchOnce(qq) {
+    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq))
+      .then(function (r) { return r.json(); })
+      .then(function (a) { return a && a[0] ? { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon) } : null; })
+      .catch(function () { return null; });
+  }
+  function geoFetch(q) {
+    var cache = geoLoad();
+    var c = cache[q];
+    if (c && isFinite(c.lat)) return Promise.resolve({ lat: c.lat, lng: c.lng });
+    if (c && c.fail && (Date.now() - c.fail < 7 * 86400000)) return Promise.resolve(null);
+    return geoFetchOnce(q).then(function (pt) {
+      if (pt) return pt;
+      var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').replace(/\s+\S+구\s+/, ' ').replace(/\s*\([^)]*\)/g, '').trim();
+      if (!q2 || q2 === q) return null;
+      return new Promise(function (res) { setTimeout(res, 1100); }).then(function () { return geoFetchOnce(q2); });
+    }).then(function (pt) {
+      if (pt && isFinite(pt.lat) && isFinite(pt.lng)) cache[q] = pt; else cache[q] = { fail: Date.now() };
+      geoSave();
+      return pt;
+    });
+  }
+  function geoEnsure(items) {
+    var added = false;
+    (items || []).forEach(function (it) {
+      var q = geoQueryOf(it);
+      if (!q || geoCached(it) || geoKnownFail(it) || geoQueued[q]) return;
+      geoQueued[q] = true; geoQueue.push(q); added = true;
+    });
+    if (!added || geoRunning) return;
+    geoRunning = true;
+    (function step() {
+      if (!geoQueue.length) {
+        geoRunning = false;
+        if (state.ui.tab === 'feed') render();
+        return;
+      }
+      var q = geoQueue.shift();
+      geoFetch(q).then(function () { setTimeout(step, 1100); });
+    })();
+  }
   function rgBind() {
     var el = $('rgNaver');
     if (el && !(window.naver && window.naver.maps)) {
@@ -3447,11 +3509,13 @@
       }
       REGION_ZONES.forEach(function(z){
         var its = rgZoneItems(z.key); if (!its.length) return;
+        geoEnsure(its);
         its.forEach(function(it,i){
+          var exact=geoCached(it);
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
-          var latlng=[z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
+          var latlng=exact || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -3655,6 +3719,9 @@
     var activeZone = rgZoneByKey(active);
     var mapLink = naverMapUrl(activeZone ? activeZone.query : '수도권');
     var sub = active ? '<b>' + esc(active) + '</b> 필터 중' : '핀을 누르면 캠페인 상세가 열려요';
+    var geoExactN = 0, geoApproxN = 0;
+    REGION_ZONES.forEach(function (z) { rgZoneItems(z.key).forEach(function (it) { if (geoCached(it)) geoExactN++; else geoApproxN++; }); });
+    var geoNote = geoApproxN ? '실제 주소 위치 ' + geoExactN + '개 · 근사 위치(?) ' + geoApproxN + '개 — 주소 좌표를 찾는 중이거나 못 찾은 캠페인이에요' : '핀 ' + geoExactN + '개 모두 실제 주소 위치예요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
       + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
       + '<div class="rg-toolbar">'
@@ -3666,6 +3733,7 @@
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
       + '<div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
+      + '<div class="rg-geo-note">' + esc(geoNote) + '</div>'
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
       + '<span class="rg-prov-legend"><i class="prov-incheon"></i>인천 <i class="prov-seoul"></i>서울 <i class="prov-gyeonggi"></i>경기</span>'
@@ -4378,11 +4446,17 @@
       var itemsN = orderN.map(function(k){ var cands = (state.cal.items || []).filter(function(it){ return it.title === k; }); return cands.filter(function(it){ return it.address; })[0] || cands[0] || { title: k }; });
       var winN = window.open('', '_blank');
       toast('경유지 ' + itemsN.length + '개 주소 찾는 중…');
-      Promise.all(itemsN.map(function(it){
-        var q = String(it.address || it.place || it.title || '').trim();
-        function geo(qq){ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq)).then(function(r){ return r.json(); }).then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; }).catch(function(){ return null; }); }
-        return geo(q).then(function(pt){ if (pt) return pt; var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').replace(/\s+\S+구\s+/, ' ').replace(/\s*\([^)]*\)/g, ''); return q2 && q2 !== q ? geo(q2) : null; });
-      })).then(function(pts){
+      itemsN.reduce(function(chain, it){
+        return chain.then(function(acc){
+          var q = String(it.address || it.place || it.title || '').trim();
+          var cached = geoCached(it);
+          if (cached) { acc.push({ lng: cached[1], lat: cached[0], name: it.title }); return acc; }
+          return geoFetch(q).then(function(pt){
+            acc.push(pt ? { lng: pt.lng, lat: pt.lat, name: it.title } : null);
+            return new Promise(function(res){ setTimeout(function(){ res(acc); }, 1100); });
+          });
+        });
+      }, Promise.resolve([])).then(function(pts){
         var missing = pts.filter(function(pt){ return !pt; }).length;
         pts = pts.filter(Boolean);
         if (missing) toast('좌표를 못 찾은 캠페인 ' + missing + '개는 동선에서 빠졌어요.');
