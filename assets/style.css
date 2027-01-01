@@ -1851,3 +1851,6 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .route-item span{color:var(--quiet);font-size:12px}
 .route-plan{padding-left:20px;line-height:1.9}
 .route-note{color:var(--quiet);font-size:12px}
+
+.fd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.fd-chip{font-size:12px;font-weight:700;background:var(--fill);border-radius:999px;padding:6px 10px}

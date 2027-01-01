@@ -2422,12 +2422,11 @@
         + '<div class="fd-sheet-title">' + esc(it.title) + '</div>'
         + '<div class="fd-sheet-meta">마감 ' + esc(it.date + ' (' + calDowName(it.date) + ')') + (loc ? ' · ' + esc(loc) : '') + '</div>'
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
-        + '<dl class="fd-info">'
-        + '<div><dt>플랫폼</dt><dd>' + esc(parsePlatform(it.platform).platform || '—') + '</dd></div>'
-        + '<div><dt>올리는 채널</dt><dd>' + esc(it.channel || parsePlatform(it.platform).channel || '—') + '</dd></div>'
-        + '<div><dt>마감일</dt><dd>' + esc(it.date) + '</dd></div>'
-        + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
-        + '</dl>'
+        + '<div class="fd-chips">'
+        + '<span class="fd-chip">' + esc(parsePlatform(it.platform).platform || '') + '</span>'
+        + '<span class="fd-chip">' + (/릴스/.test(it.platform||'') ? '▶ 릴스' : /피드/.test(it.platform||'') ? '▦ 피드' : /블로그/.test(it.platform||'') ? '✎ 블로그' : /쇼츠/.test(it.platform||'') ? '▶ 쇼츠' : '') + ' ' + esc(it.channel || parsePlatform(it.platform).channel || '') + '</span>'
+        + (it.provision ? '<span class="fd-chip">' + esc(it.provision) + '</span>' : '')
+        + '</div>'
         + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
         + (narr && state.ui.feedNarrOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
