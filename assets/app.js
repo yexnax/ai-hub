@@ -3668,9 +3668,7 @@
     if (!order.length) order = chosen;
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
-        + '<div class="nr-row nr-start"><span class="nr-dot start"></span><span class="nr-lb">출발지</span><strong>집 (인천)</strong></div>'
         + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
-        + '<div class="nr-row nr-end"><span class="nr-dot end"></span><span class="nr-lb">도착지</span><strong>집 (인천)</strong></div>'
         + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
@@ -4371,15 +4369,14 @@
       Promise.all(itemsN.map(function(it){
         var q = String(it.address || it.place || it.title || '').trim();
         function geo(qq){ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq)).then(function(r){ return r.json(); }).then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; }).catch(function(){ return null; }); }
-        return geo(q).then(function(pt){ if (pt) return pt; var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, ''); return q2 && q2 !== q ? geo(q2) : null; });
+        return geo(q).then(function(pt){ if (pt) return pt; var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').replace(/\s+\S+구\s+/, ' ').replace(/\s*\([^)]*\)/g, ''); return q2 && q2 !== q ? geo(q2) : null; });
       })).then(function(pts){
         pts = pts.filter(Boolean);
         if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
-        var home = { lat: '37.4563', lng: '126.7052', name: '집 (인천)' };
-        try { var savedHome = JSON.parse(localStorage.getItem('yexna_home') || 'null'); if (savedHome && savedHome.lat) home = savedHome; } catch(e) {}
-        var dest = home;
-        var vias = pts.slice(0, 5);
-        var url = 'nmap://route/car?slat=' + home.lat + '&slng=' + home.lng + '&sname=' + encodeURIComponent(home.name) + '&dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
+        var start = pts[0];
+        var dest = pts[pts.length - 1];
+        var vias = pts.slice(1, -1).slice(0, 5);
+        var url = 'nmap://route/car?slat=' + start.lat + '&slng=' + start.lng + '&sname=' + encodeURIComponent(start.name) + '&dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
           + vias.map(function(pt,i){ return '&v' + (i+1) + 'lat=' + pt.lat + '&v' + (i+1) + 'lng=' + pt.lng + '&v' + (i+1) + 'name=' + encodeURIComponent(pt.name); }).join('')
           + '&appname=' + encodeURIComponent(location.href);
         if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
