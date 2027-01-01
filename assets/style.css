@@ -1898,3 +1898,6 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 /* 지도 핀 썸네일: 중앙 기준으로 확대해 동그라미에 딱 맞춤 */
 .rg-pin{position:relative;overflow:hidden}
 .rg-pin img{position:absolute;left:50%;top:50%;width:64px;height:64px;max-width:none;object-fit:cover;object-position:50% 50%;transform:translate(-50%,-50%)}
+
+/* 동선 모드 구분 */
+.route-bar .fd-sheet-btn.on{background:#0095f6;color:#fff;border-color:#0095f6}

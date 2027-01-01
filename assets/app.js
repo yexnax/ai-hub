@@ -3459,6 +3459,7 @@
             marker.on('add',function(){
               var node=marker.getElement(); if(!node) return;
               node.addEventListener('pointerdown',function(e){
+                if(!state.ui.routeMode) return;
                 pressTimer=setTimeout(function(){
                   dragging=true; suppress=true;
                   leafletMap.dragging.disable();
@@ -3494,7 +3495,7 @@
       var sel2 = state.ui.routeSel || {};
       var order2 = (state.ui.routeOrder || []).filter(function(t){ return sel2[t] && pinPts[t]; });
       if (!order2.length) order2 = Object.keys(sel2).filter(function(t){ return sel2[t] && pinPts[t]; });
-      if (order2.length > 1) {
+      if (state.ui.routeMode && order2.length > 1) {
         function dist2(a,b){ var x=pinPts[a],y=pinPts[b]; return Math.hypot(x[0]-y[0],x[1]-y[1]); }
         function routeLen(arr){ var n=0; for(var i=1;i<arr.length;i++) n+=dist2(arr[i-1],arr[i]); return n; }
         var rest=order2.slice(1), eff=[order2[0]];
@@ -3663,8 +3664,8 @@
   function routePlannerHTML() {
     var sel = state.ui.routeSel || {};
     var chosen = Object.keys(sel).filter(function(k){ return sel[k]; });
-    return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 선택 중 · 핀을 눌러 선택' : '동선 짜기') + '</button>'
-      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : '<span>핀을 꾹 눌러 드래그해 옆 핀과 이으면 선으로 이어져요</span>')
+    return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
+      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>핀을 눌러 꽂거나, 꾹 눌러 드래그해 옆 핀과 이으세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
       + '</div>';
   }
   function calItemsOn(dateKey) {
