@@ -1811,3 +1811,16 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 
 @media(max-width:760px){.mc-chips{display:flex!important}.mc-pills{display:none}.mc-cell{min-height:96px}.mc-chip-title{font-size:9.5px;-webkit-line-clamp:1}}
 .mc-chip{padding:3px 4px}
+
+.mc-chips{display:flex!important;flex-direction:column;gap:3px}
+.mc-pills{display:none!important}
+.mc-cell{background:var(--card)!important}
+.mc-chip{background:var(--fill);border-radius:6px;text-align:left}
+
+.posted-history{margin-top:28px;padding-top:18px;border-top:8px solid var(--fill)}
+.posted-history-title{font-size:17px;font-weight:800;margin:0 0 10px}
+.posted-history .posted-grid{gap:2px}
+.posted-history .posted-cell{border-radius:4px}
+
+.mc-daybtn{background:none!important;color:var(--text)!important;min-height:0}
+.mc-cell{background:var(--card)!important}

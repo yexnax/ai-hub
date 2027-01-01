@@ -314,7 +314,6 @@
     { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
-    { key: 'posted', label: '게시', short: '게시', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
@@ -4177,7 +4176,7 @@
     var body = (state.ui.regionFilter && !calVisibleItems().length)
       ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 존을 누르거나 필터를 해제해 보세요 ˙ᵕ˙</div>'
       : calSheetHTML(src);
-    return head + calSummaryHTML() + body + feedSheetHTML();
+    return head + calSummaryHTML() + body + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>' + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
