@@ -1901,3 +1901,14 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 
 /* 동선 모드 구분 */
 .route-bar .fd-sheet-btn.on{background:#0095f6;color:#fff;border-color:#0095f6}
+
+/* 동선 모드: 썸네일 확대 + 체크 공간 */
+.rg-leaflet.route-on .rg-pin{width:56px;height:56px;border-width:3px}
+.rg-leaflet.route-on .rg-pin img{width:88px;height:88px}
+.rg-leaflet.zoom-high .rg-pin{width:52px;height:52px}
+.rg-leaflet.zoom-high .rg-pin img{width:82px;height:82px}
+.rg-leaflet.route-on.zoom-high .rg-pin{width:64px;height:64px}
+.rg-leaflet.route-on.zoom-high .rg-pin img{width:100px;height:100px}
+.rg-check{position:absolute;right:-2px;bottom:-2px;z-index:3;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #0095f6;color:#fff;font-size:14px;font-weight:900;line-height:18px;text-align:center}
+.rg-pin.checked{border-color:#0095f6!important;box-shadow:0 0 0 3px rgba(0,149,246,.35)}
+.rg-pin.checked .rg-check{background:#0095f6}

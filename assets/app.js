@@ -3424,7 +3424,7 @@
       if (leafletMap) { try { leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; leafletMap.remove(); } catch(e){} leafletMap = null; }
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       leafletMap = L.map(el, { scrollWheelZoom: true }).setView(leafletView.center, leafletView.zoom);
-      leafletMap.on('moveend zoomend', function(){ leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; });
+      leafletMap.on('moveend zoomend', function(){ leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; el.classList.toggle('zoom-high', leafletMap.getZoom()>=11); }); el.classList.toggle('zoom-high', leafletView.zoom>=11); el.classList.toggle('route-on', !!state.ui.routeMode);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
       var pinLayer = L.layerGroup().addTo(leafletMap);
       var pinPts = {};
@@ -3447,7 +3447,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=[z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[40,40],iconAnchor:[20,20]});
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin=L.divIcon({className:'rg-pin-wrap'+(checked?' checked':''),html:'<button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:state.ui.routeMode?[56,56]:[40,40],iconAnchor:state.ui.routeMode?[28,28]:[20,20]});
           (function(it,latlng){
             var marker=L.marker(latlng,{icon:pin}).addTo(pinLayer);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
