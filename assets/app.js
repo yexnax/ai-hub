@@ -3425,27 +3425,76 @@
       leafletMap.on('moveend zoomend', function(){ leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
       var pinLayer = L.layerGroup().addTo(leafletMap);
+      var pinPts = {};
+      function routeAdd(title) {
+        state.ui.routeSel = state.ui.routeSel || {};
+        state.ui.routeOrder = state.ui.routeOrder || [];
+        if (!state.ui.routeSel[title]) { state.ui.routeSel[title] = true; state.ui.routeOrder.push(title); }
+      }
+      function routeToggle(title) {
+        state.ui.routeSel = state.ui.routeSel || {};
+        state.ui.routeOrder = state.ui.routeOrder || [];
+        if (state.ui.routeSel[title]) {
+          delete state.ui.routeSel[title];
+          state.ui.routeOrder = state.ui.routeOrder.filter(function(t){ return t !== title; });
+        } else routeAdd(title);
+      }
       REGION_ZONES.forEach(function(z){
         var its = rgZoneItems(z.key); if (!its.length) return;
         its.forEach(function(it,i){
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
+          var latlng=[z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
+          pinPts[it.title]=latlng;
           var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[40,40],iconAnchor:[20,20]});
-          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ if (state.ui.routeMode) { state.ui.routeSel = state.ui.routeSel || {}; state.ui.routeSel[it.title] = !state.ui.routeSel[it.title]; saveSoon(); render(); return; } state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
+          (function(it,latlng){
+            var marker=L.marker(latlng,{icon:pin}).addTo(pinLayer);
+            var pressTimer=null, dragLine=null, dragging=false, suppress=false;
+            marker.on('click',function(){
+              if (suppress) { suppress=false; return; }
+              if (state.ui.routeMode) { routeToggle(it.title); saveSoon(); render(); return; }
+              state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render();
+            });
+            marker.on('add',function(){
+              var node=marker.getElement(); if(!node) return;
+              node.addEventListener('pointerdown',function(e){
+                pressTimer=setTimeout(function(){
+                  dragging=true; suppress=true;
+                  leafletMap.dragging.disable();
+                  dragLine=L.polyline([latlng,latlng],{color:'#111',weight:3,dashArray:'6 6'}).addTo(leafletMap);
+                },350);
+              });
+              node.addEventListener('pointermove',function(e){
+                if(!dragging||!dragLine) return;
+                var ll=leafletMap.mouseEventToLatLng(e);
+                dragLine.setLatLngs([latlng,[ll.lat,ll.lng]]);
+              });
+              function finish(e){
+                if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}
+                if(!dragging) return;
+                dragging=false;
+                leafletMap.dragging.enable();
+                var ll=leafletMap.mouseEventToLatLng(e);
+                if(dragLine){leafletMap.removeLayer(dragLine);dragLine=null;}
+                var best=null,bd=1e9;
+                Object.keys(pinPts).forEach(function(t){
+                  if(t===it.title) return;
+                  var pt=pinPts[t], d=Math.hypot(pt[0]-ll.lat,pt[1]-ll.lng);
+                  if(d<bd){bd=d;best=t;}
+                });
+                if(best && bd<0.08){ routeAdd(it.title); routeAdd(best); saveSoon(); render(); }
+              }
+              node.addEventListener('pointerup',finish);
+              node.addEventListener('pointercancel',finish);
+            });
+          })(it,latlng);
         });
       });
       var sel2 = state.ui.routeSel || {};
-      var chosen2 = (state.cal.items || []).filter(function(it){ return sel2[it.title] && calRegionKey(it); });
-      if (chosen2.length > 1) {
-        var rest2 = chosen2.slice(), pts = [], cur2 = rgZoneByKey(calRegionKey(chosen2[0]));
-        while (rest2.length) {
-          var bi2 = 0, bd2 = 1e9;
-          rest2.forEach(function(it, i){ var z2 = rgZoneByKey(calRegionKey(it)) || cur2; var d2 = Math.hypot(z2.lat-cur2.lat, z2.lng-cur2.lng); if (d2 < bd2) { bd2 = d2; bi2 = i; } });
-          var nx2 = rest2.splice(bi2, 1)[0]; var zz2 = rgZoneByKey(calRegionKey(nx2)) || cur2;
-          pts.push([zz2.lat, zz2.lng]); cur2 = zz2;
-        }
+      var order2 = (state.ui.routeOrder || []).filter(function(t){ return sel2[t] && pinPts[t]; });
+      if (!order2.length) order2 = Object.keys(sel2).filter(function(t){ return sel2[t] && pinPts[t]; });
+      if (order2.length > 1) {
+        var pts = order2.map(function(t){ return pinPts[t]; });
         L.polyline(pts, { color: '#111', weight: 3 }).addTo(leafletMap);
-        pts.forEach(function(pt, i){ L.circleMarker(pt, { radius: 11, color: '#111', fillColor: '#fff', fillOpacity: 1 }).addTo(leafletMap).bindTooltip(String(i+1), { permanent: true, direction: 'center', className: 'route-num' }); });
-        leafletMap.fitBounds(pts, { padding: [40, 40] });
       }
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
       return;
@@ -3594,7 +3643,7 @@
     var sel = state.ui.routeSel || {};
     var chosen = Object.keys(sel).filter(function(k){ return sel[k]; });
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 선택 중 · 핀을 눌러 선택' : '동선 짜기') + '</button>'
-      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : '<span>지도 핀을 눌러 선택하면 선으로 이어져요</span>')
+      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : '<span>핀을 꾹 눌러 드래그해 옆 핀과 이으면 선으로 이어져요</span>')
       + '</div>';
   }
   function calItemsOn(dateKey) {
@@ -4280,7 +4329,7 @@
       state.ui.profileEditing = false; saveSoon(); render(); return;
     }
     if (act === 'route-mode') { state.ui.routeMode = !state.ui.routeMode; render(); return; }
-    if (act === 'route-clear') { state.ui.routeSel = {}; saveSoon(); render(); return; }
+    if (act === 'route-clear') { state.ui.routeSel = {}; state.ui.routeOrder = []; saveSoon(); render(); return; }
     if (act === 'profile-posted') { var ph = document.querySelector('.posted-history'); if (ph) ph.scrollIntoView({ behavior: 'smooth' }); return; }
     if (act === 'profile-active') { state.ui.tab = 'calendar'; try { history.pushState({ tab: 'calendar' }, '', '#calendar'); } catch (e) {} render(); return; }
     if (act === 'memo-del') { state.ui.memos = (state.ui.memos || []).filter(function(m){ return String(m.ts) !== el.getAttribute('data-ts'); }); saveSoon(); render(); return; }
