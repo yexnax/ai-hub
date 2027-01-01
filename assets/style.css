@@ -1804,3 +1804,7 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .rg-pin{border:3px solid #111}
 .rg-pin-cat{position:absolute;left:50%;transform:translateX(-50%);bottom:-14px;color:#fff;font-size:9px;font-weight:800;border-radius:999px;padding:1px 5px;white-space:nowrap}
 .mc-photo-name{border-left:4px solid var(--cat,#111)}
+
+.posted-grid{grid-template-columns:repeat(7,1fr)}
+.posted-cal-head{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;font-weight:700;color:var(--quiet);padding:6px 0}
+@media(max-width:760px){.posted-name{display:none}}

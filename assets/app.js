@@ -4117,9 +4117,10 @@
     var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); })
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
-    return '<section class="posted-grid">' + items.map(function (it) {
+    return '<div class="posted-cal-head"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div><section class="posted-grid">' + items.map(function (it) {
+      var yt = (it.submitUrl||'').match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/); var pthumb = it.thumb || (yt ? 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg' : '');
       var fmt = /릴스/.test(it.platform||'') ? '릴스' : /쇼츠/.test(it.platform||'') ? '쇼츠' : /틱톡/.test(it.platform||'') ? '틱톡' : /샤오홍슈/.test(it.platform||'') ? '샤오홍슈' : /블로그/.test(it.platform||'') ? '블로그' : /스레드/.test(it.platform||'') ? '스레드' : /피드/.test(it.platform||'') ? '피드' : '';
-      var inner = (fmt ? '<span class="posted-fmt">' + fmt + '</span>' : '') + (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
+      var inner = (fmt ? '<span class="posted-fmt">' + fmt + '</span>' : '') + (pthumb ? '<img src="' + esc(pthumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
         + '<span class="posted-date">' + esc(it.date.slice(5).replace('-', '/')) + '</span>'
         + '<span class="posted-name">' + esc(it.title) + '</span>';
       return it.submitUrl
