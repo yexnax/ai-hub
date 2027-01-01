@@ -363,9 +363,12 @@
     if (!ts) return '';
     var d = new Date(ts);
     if (isNaN(d.getTime())) return '';
-    var now = new Date();
-    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return fmtClock(ts);
-    return (d.getMonth() + 1) + '/' + d.getDate();
+    var diff = Date.now() - d.getTime();
+    if (diff < 60000) return '방금';
+    if (diff < 3600000) return Math.floor(diff / 60000) + '분';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + '시간';
+    if (diff < 604800000) return Math.floor(diff / 86400000) + '일';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
   function fmtYmd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1440,10 +1443,6 @@
 
     return ''
       + notesTray
-      + '<section class="summary-card">'
-      + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
-      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div>'
-      + '</section>'
       + '<div class="inbox-sec">공용 방</div>'
       + commonRows
       + '<div class="inbox-sec">1:1 DM <span>예나님 ↔ AI ' + AI_MEMBERS.length + '명</span></div>'
@@ -1481,14 +1480,15 @@
       var pend = apPendingCount();
       if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if (totalBadge > 0) badges += '<span class="rbadge' + (unread > 0 || meta.approval ? ' unread' : ' pend') + '" title="' + esc(pendN > 0 ? ('미처리 결재 ' + pendN + '건' + (unread > 0 ? ' · 안 읽음 ' + unread : '')) : '안 읽은 메시지 ' + unread + '건') + '">' + (totalBadge > 99 ? '99+' : totalBadge) + '</span>';
+    if (unread > 0 || pendN > 0) badges += '<span class="room-unread-dot" aria-label="안 읽음"></span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
-    return '<button type="button" class="room-row" data-act="room-open" data-room="' + esc(r) + '">'
+    var isUnread = unread > 0 || pendN > 0;
+    return '<button type="button" class="room-row' + (isUnread ? ' unread' : '') + '" data-act="room-open" data-room="' + esc(r) + '">'
       + '<span class="room-ava' + (meta.ai ? ' ai' : '') + '" style="background:' + meta.color + '">' + avaHTML + '</span>'
       + '<span class="room-body">'
-      + '  <span class="room-line1"><span class="room-name">' + esc(meta.name) + '</span><span class="room-time">' + esc(last ? fmtListTime(last.ts) : '') + '</span></span>'
-      + '  <span class="room-line2"><span class="room-prev">' + esc(preview) + '</span>' + (badges ? '<span class="room-badges">' + badges + '</span>' : '') + '</span>'
+      + '  <span class="room-line1"><span class="room-name">' + esc(meta.name) + '</span></span>'
+      + '  <span class="room-line2"><span class="room-prev">' + esc(preview) + (last ? ' · ' + esc(fmtListTime(last.ts)) : '') + '</span>' + (badges ? '<span class="room-badges">' + badges + '</span>' : '') + '</span>'
       + '</span></button>';
   }
 
@@ -1549,12 +1549,6 @@
       + '  <div class="room-info"><div class="room-name">' + esc(meta.name) + '</div><div class="room-sub">' + esc(meta.sub) + '</div></div>'
       + (side ? '<div class="room-side">' + side + '</div>' : '')
       + '</div>'
-      + '<section class="summary-card room-summary">'
-      + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
-      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div>'
-      + '  <div class="stat-row">' + stats + '</div>'
-      + '</section>'
-      + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="chatQuery" type="search" data-input="chat-query" value="' + esc(state.ui.chatQuery || '') + '" placeholder="메시지 · 보낸이 · 받는이 검색" autocomplete="off"></div>'
       + roomLedgerHTML(roomId, all)
       + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
       + composerDock(roomId);
@@ -1743,7 +1737,7 @@
     var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
     var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
     var card = inlineApprovalCardHTML(it, { msg: m });
-    var line = isOwner ? (time + card) : (card + time);
+    var line = card;
     return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + ' apcard-row" data-id="' + esc(m.id) + '" data-approval="' + esc(it.id) + '">'
       + ava
       + '<div class="dm-main apcard-main">'
@@ -1790,7 +1784,7 @@
     var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
     var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
     var bubble = '<div class="dm-bubble"' + (isOwner ? ' data-own-msg="' + esc(m.id) + '"' : '') + '>' + esc(m.text) + '</div>';
-    var line = isOwner ? (time + bubble) : (bubble + time);
+    var line = bubble;
 
     return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + (isDone ? ' done' : '') + '" data-id="' + esc(m.id) + '">'
       + ava
@@ -2388,6 +2382,10 @@
       var narrHTML = narr
         ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedNarrOpen ? ' on' : '') + '" data-act="feed-narr-toggle" aria-expanded="' + (state.ui.feedNarrOpen ? 'true' : 'false') + '">🎙 내레이션 보기</button>'
         : '<button type="button" class="fd-sheet-btn" disabled title="내레이션·스크립트가 없어요">🎙 내레이션 보기</button>';
+      var cap = it.caption || '';
+      var capHTML = cap
+        ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedCapOpen ? ' on' : '') + '" data-act="feed-cap-toggle" aria-expanded="' + (state.ui.feedCapOpen ? 'true' : 'false') + '">✍️ 캡션 보기</button>'
+        : '<button type="button" class="fd-sheet-btn" disabled title="캡션이 없어요">✍️ 캡션 보기</button>';
       var mapHTML = mapU
         ? '<a class="fd-sheet-btn" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도 열기 ↗</a>'
         : '<button type="button" class="fd-sheet-btn" disabled title="주소·지역 정보가 없어요">🗺 네이버 지도 열기</button>';
@@ -2408,7 +2406,16 @@
         + '<div class="fd-sheet-title">' + esc(it.title) + '</div>'
         + '<div class="fd-sheet-meta">마감 ' + esc(it.date + ' (' + calDowName(it.date) + ')') + (loc ? ' · ' + esc(loc) : '') + '</div>'
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
-        + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + mapHTML + '</div>'
+        + '<dl class="fd-info">'
+        + '<div><dt>플랫폼</dt><dd>' + esc(it.platform || '—') + '</dd></div>'
+        + '<div><dt>올리는 채널</dt><dd>' + esc(it.channel || it.platform || '—') + '</dd></div>'
+        + '<div><dt>원고료</dt><dd>' + esc(it.reward || '—') + '</dd></div>'
+        + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
+        + '</dl>'
+        + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
+        + (cap && state.ui.feedCapOpen
+          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>✍️ 캡션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
+          : '')
         + (narr && state.ui.feedNarrOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
           : '')
@@ -3395,12 +3402,12 @@
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
       REGION_ZONES.forEach(function(z){
         var its = rgZoneItems(z.key); if (!its.length) return;
-        var cluster = L.divIcon({ className:'rg-cluster-wrap', html:'<div class="rg-cluster">'+its.length+'</div>', iconSize:[38,38], iconAnchor:[19,19] });
+        var cluster = L.divIcon({ className:'rg-cluster-wrap', html:'<div class="rg-cluster" title="이 지역 캠페인 '+its.length+'건 — 누르면 확대">'+its.length+'건</div>', iconSize:[52,34], iconAnchor:[26,17] });
         L.marker([z.lat,z.lng],{icon:cluster}).addTo(leafletMap).on('click',function(){ leafletMap.flyTo([z.lat,z.lng], Math.max(leafletMap.getZoom()+2,12)); });
         its.forEach(function(it,i){
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(it.title.slice(0,1))+'</span>')+'</button>',iconSize:[40,40],iconAnchor:[20,20]});
-          L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(leafletMap);
+          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(leafletMap).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
         });
       });
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
@@ -4289,6 +4296,8 @@
     if (act === 'feed-open') { state.ui.feedOpenId = el.getAttribute('data-key'); state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
     if (act === 'feed-close') { state.ui.feedOpenId = null; state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
     if (act === 'feed-narr-toggle') { state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); return; }
+    if (act === 'feed-cap-toggle') { state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); return; }
+    if (act === 'feed-copy-cap') { var cit = findCalItemByKey(el.getAttribute('data-key')); if (cit && cit.caption) copyText(cit.caption).then(function (ok) { toast(ok ? '캡션을 복사했어!' : '복사가 막혔어요.'); }); return; }
     if (act === 'feed-copy-narr') {
       var nk = el.getAttribute('data-key');
       var nit = findCalItemByKey(nk);
