@@ -3390,7 +3390,7 @@
       if (leafletMap) { try { leafletMap.remove(); } catch(e){} leafletMap = null; }
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       leafletMap = L.map(el, { scrollWheelZoom: true }).setView([37.52, 126.98], 9);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(leafletMap);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
       REGION_ZONES.forEach(function(z){
         var its = rgZoneItems(z.key); if (!its.length) return;
         var cluster = L.divIcon({ className:'rg-cluster-wrap', html:'<div class="rg-cluster">'+its.length+'</div>', iconSize:[38,38], iconAnchor:[19,19] });

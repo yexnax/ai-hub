@@ -1759,3 +1759,5 @@ body.note-open { overflow: hidden; }
 .dm-press-menu{position:fixed;z-index:9999;width:160px;background:var(--surface,#fff);border:1px solid var(--line,#dbdbdb);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);overflow:hidden}
 .dm-press-menu button{display:block;width:100%;padding:14px 16px;border:0;background:transparent;color:#ed4956;font:inherit;font-weight:600;text-align:center;cursor:pointer}
 .dm-press-menu button:active{background:rgba(0,0,0,.05)}
+
+html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9)}
