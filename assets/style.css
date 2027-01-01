@@ -1749,11 +1749,11 @@ body.note-open { overflow: hidden; }
 .mc-cell:not(.has) .mc-daybtn{background:none;color:inherit}
 .mc-photo-name{font-size:11px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:4px}
 .mc-chips{display:none}
-.rg-leaflet{height:420px;width:100%;border-top:1px solid var(--line,#dbdbdb);border-bottom:1px solid var(--line,#dbdbdb);z-index:0}
+.rg-naver{height:420px;width:100%;border-top:1px solid var(--line,#dbdbdb);border-bottom:1px solid var(--line,#dbdbdb);z-index:0}
 .rg-cluster{width:52px;height:34px;border-radius:999px;background:#fff;color:#111;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .rg-pin{width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid #fff;background:#fff;color:#111;font-weight:800;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
 .rg-pin img{width:100%;height:100%;object-fit:cover;display:block}
-@media(max-width:640px){.mc-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important}.mc-cell,.mc-daybtn{min-height:72px}.rg-leaflet{height:360px}}
+@media(max-width:640px){.mc-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important}.mc-cell,.mc-daybtn{min-height:72px}.rg-naver{height:360px}}
 
 /* 인스타 DM식 꾹 누르기 메뉴 */
 .dm-bubble[data-own-msg]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-y}
@@ -1761,7 +1761,6 @@ body.note-open { overflow: hidden; }
 .dm-press-menu button{display:block;width:100%;padding:14px 16px;border:0;background:transparent;color:#ed4956;font:inherit;font-weight:600;text-align:center;cursor:pointer}
 .dm-press-menu button:active{background:rgba(0,0,0,.05)}
 
-html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(180deg) brightness(.9) contrast(.9)}
 
 /* 인스타그램 DM 목록: 안 읽음 굵은 글씨 + 파란 점 */
 .room-row.unread .room-name{font-weight:800;color:var(--text)}
@@ -1904,18 +1903,18 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .route-bar .fd-sheet-btn.on{background:#0095f6;color:#fff;border-color:#0095f6}
 
 /* 동선 모드: 썸네일 확대 + 체크 공간 */
-.rg-leaflet.route-on .rg-pin{width:56px;height:56px;border-width:3px}
-.rg-leaflet.route-on .rg-pin img{width:88px;height:88px}
-.rg-leaflet.zoom-high .rg-pin{width:52px;height:52px}
-.rg-leaflet.zoom-high .rg-pin img{width:82px;height:82px}
-.rg-leaflet.route-on.zoom-high .rg-pin{width:64px;height:64px}
-.rg-leaflet.route-on.zoom-high .rg-pin img{width:100px;height:100px}
+.rg-naver.route-on .rg-pin{width:56px;height:56px;border-width:3px}
+.rg-naver.route-on .rg-pin img{width:88px;height:88px}
+.rg-naver.zoom-high .rg-pin{width:52px;height:52px}
+.rg-naver.zoom-high .rg-pin img{width:82px;height:82px}
+.rg-naver.route-on.zoom-high .rg-pin{width:64px;height:64px}
+.rg-naver.route-on.zoom-high .rg-pin img{width:100px;height:100px}
 .rg-check{position:absolute;right:-2px;bottom:-2px;z-index:3;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #0095f6;color:#fff;font-size:14px;font-weight:900;line-height:18px;text-align:center}
 .rg-pin.checked{border-color:#0095f6!important;box-shadow:0 0 0 3px rgba(0,149,246,.35)}
 .rg-pin.checked .rg-check{background:#0095f6}
 
 /* 동선 체크: 동그라미 밖까지 크게, 선택하면 썸네일 살짝 흐리게 */
-.rg-leaflet.route-on .rg-pin{overflow:visible}
+.rg-naver.route-on .rg-pin{overflow:visible}
 .rg-check{right:-10px;bottom:-10px;width:32px;height:32px;line-height:28px;font-size:18px;border-width:3px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .rg-pin.checked img{opacity:.55;filter:saturate(.7)}
 
@@ -1929,8 +1928,8 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .tb-dot{width:9px;height:9px;min-width:9px;padding:0;border-radius:50%;background:#0095f6;color:transparent}
 
 /* 동선 썸네일 원래 크기, 체크만 크게 */
-.rg-leaflet.route-on .rg-pin,.rg-leaflet.zoom-high .rg-pin,.rg-leaflet.route-on.zoom-high .rg-pin{width:44px;height:44px}
-.rg-leaflet.route-on .rg-pin img,.rg-leaflet.zoom-high .rg-pin img,.rg-leaflet.route-on.zoom-high .rg-pin img{width:70px;height:70px}
+.rg-naver.route-on .rg-pin,.rg-naver.zoom-high .rg-pin,.rg-naver.route-on.zoom-high .rg-pin{width:44px;height:44px}
+.rg-naver.route-on .rg-pin img,.rg-naver.zoom-high .rg-pin img,.rg-naver.route-on.zoom-high .rg-pin img{width:70px;height:70px}
 .route-plan-box{margin:8px 2px;padding:12px 14px;border:1px solid var(--ig-line,#dbdbdb);border-radius:12px;background:var(--bg);font-size:13px}
 .route-plan-box ol{margin:8px 0;padding-left:20px;line-height:1.8}
 .route-plan-box span{color:#737373;font-size:12px}
@@ -1964,3 +1963,7 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .mc-chip{padding:2px 4px!important;min-height:18px!important;height:18px!important;font-size:11px!important;line-height:14px!important;overflow:hidden!important}
 .mc-chip-top{display:none!important}
 .mc-chips{gap:2px!important}
+
+/* 네이버 지도 핀 래퍼·불러오기 실패 안내 */
+.rg-pin-wrap{position:relative;width:44px;height:44px}
+.rg-map-fallback{display:flex;align-items:center;justify-content:center;height:100%;color:var(--quiet,#737373);font-size:14px}

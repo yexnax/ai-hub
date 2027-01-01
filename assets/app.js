@@ -3415,17 +3415,22 @@
     rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2;
     rgApply();
   }
-  var leafletMap = null;
-  var leafletView = { center: [37.52, 126.98], zoom: 9 };
+  var naverMap = null;
+  var naverView = { center: [37.52, 126.98], zoom: 9 };
+  var rgOverlays = [];
+  function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
   function rgBind() {
-    var el = $('rgLeaflet');
-    if (el && window.L) {
-      if (leafletMap) { try { leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; leafletMap.remove(); } catch(e){} leafletMap = null; }
-      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-      leafletMap = L.map(el, { scrollWheelZoom: true }).setView(leafletView.center, leafletView.zoom);
-      leafletMap.on('moveend zoomend', function(){ leafletView = { center: leafletMap.getCenter(), zoom: leafletMap.getZoom() }; el.classList.toggle('zoom-high', leafletMap.getZoom()>=11); }); el.classList.toggle('zoom-high', leafletView.zoom>=11); el.classList.toggle('route-on', !!state.ui.routeMode);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
-      var pinLayer = L.layerGroup().addTo(leafletMap);
+    var el = $('rgNaver');
+    if (el && !(window.naver && window.naver.maps)) {
+      el.innerHTML = '<div class="rg-map-fallback">네이버 지도를 불러오지 못했어요. 새로고침해 주세요.</div>';
+    }
+    if (el && window.naver && window.naver.maps) {
+      if (naverMap) { try { var c0 = naverMap.getCenter(); naverView = { center: [c0.lat(), c0.lng()], zoom: naverMap.getZoom() }; } catch(e){} rgClearOverlays(); naverMap = null; }
+      naverMap = new naver.maps.Map(el, { center: new naver.maps.LatLng(naverView.center[0], naverView.center[1]), zoom: naverView.zoom, scrollWheel: true, zoomControl: false, mapDataControl: false });
+      function syncView(){ try { var c = naverMap.getCenter(); naverView = { center: [c.lat(), c.lng()], zoom: naverMap.getZoom() }; el.classList.toggle('zoom-high', naverMap.getZoom()>=11); } catch(e){} }
+      naver.maps.Event.addListener(naverMap, 'idle', syncView);
+      naver.maps.Event.addListener(naverMap, 'zoom_changed', syncView);
+      el.classList.toggle('zoom-high', naverView.zoom>=11); el.classList.toggle('route-on', !!state.ui.routeMode);
       var pinPts = {};
       function routeAdd(title) {
         state.ui.routeSel = state.ui.routeSel || {};
@@ -3446,37 +3451,43 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=[z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin=L.divIcon({className:'rg-pin-wrap'+(checked?' checked':''),html:'<button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[44,44],iconAnchor:[22,22]});
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
-            var marker=L.marker(latlng,{icon:pin}).addTo(pinLayer);
+            var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
-            marker.on('click',function(){
+            naver.maps.Event.addListener(marker,'click',function(){
               if (suppress) { suppress=false; return; }
               if (state.ui.routeMode) { routeToggle(it.title); saveSoon(); render(); return; }
               state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render();
             });
-            marker.on('add',function(){
-              var node=marker.getElement(); if(!node) return;
+            (function bindDrag(tries){
+              var node = marker.getElement ? marker.getElement() : null;
+              if (!node) { if (tries < 20) setTimeout(function(){ bindDrag(tries+1); }, 50); return; }
               node.addEventListener('pointerdown',function(e){
                 if(!state.ui.routeMode) return;
                 pressTimer=setTimeout(function(){
                   dragging=true; suppress=true;
-                  leafletMap.dragging.disable();
-                  dragLine=L.polyline([latlng,latlng],{color:'#111',weight:3,dashArray:'6 6'}).addTo(leafletMap);
+                  naverMap.setOptions('draggable', false);
+                  dragLine=new naver.maps.Polyline({map:naverMap,path:[new naver.maps.LatLng(latlng[0],latlng[1]),new naver.maps.LatLng(latlng[0],latlng[1])],strokeColor:'#111',strokeWeight:3,strokeStyle:'dash'});
                 },350);
               });
-              node.addEventListener('pointermove',function(e){
+              function eventLatLng(e){
+                var r=el.getBoundingClientRect();
+                var coord=naverMap.getProjection().fromOffsetToCoord(new naver.maps.Point(e.clientX-r.left,e.clientY-r.top));
+                return { lat: coord.lat(), lng: coord.lng() };
+              }
+              function onMove(e){
                 if(!dragging||!dragLine) return;
-                var ll=leafletMap.mouseEventToLatLng(e);
-                dragLine.setLatLngs([latlng,[ll.lat,ll.lng]]);
-              });
+                var ll=eventLatLng(e);
+                dragLine.setPath([new naver.maps.LatLng(latlng[0],latlng[1]),new naver.maps.LatLng(ll.lat,ll.lng)]);
+              }
               function finish(e){
                 if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}
                 if(!dragging) return;
                 dragging=false;
-                leafletMap.dragging.enable();
-                var ll=leafletMap.mouseEventToLatLng(e);
-                if(dragLine){leafletMap.removeLayer(dragLine);dragLine=null;}
+                naverMap.setOptions('draggable', true);
+                var ll=eventLatLng(e);
+                if(dragLine){dragLine.setMap(null);dragLine=null;}
                 var best=null,bd=1e9;
                 Object.keys(pinPts).forEach(function(t){
                   if(t===it.title) return;
@@ -3485,9 +3496,10 @@
                 });
                 if(best && bd<0.08){ routeAdd(it.title); routeAdd(best); saveSoon(); render(); }
               }
-              node.addEventListener('pointerup',finish);
-              node.addEventListener('pointercancel',finish);
-            });
+              window.addEventListener('pointermove',onMove);
+              window.addEventListener('pointerup',finish);
+              window.addEventListener('pointercancel',finish);
+            })(0);
           })(it,latlng);
         });
       });
@@ -3515,9 +3527,9 @@
         }
         state.ui.routeOrder=eff;
         var pts = eff.map(function(t){ return pinPts[t]; });
-        L.polyline(pts, { color: '#111', weight: 3 }).addTo(leafletMap);
+        rgOverlays.push(new naver.maps.Polyline({ map: naverMap, path: pts.map(function(p){ return new naver.maps.LatLng(p[0],p[1]); }), strokeColor: '#111', strokeWeight: 3 }));
       }
-      setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
+      setTimeout(function(){ if(naverMap && window.naver) { naver.maps.Event.trigger(naverMap,'resize'); naverMap.setCenter(new naver.maps.LatLng(naverView.center[0],naverView.center[1])); } },50);
       return;
     }
     var vp = $('rgViewport');
@@ -3653,7 +3665,7 @@
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
-      + '<div class="rg-leaflet" id="rgLeaflet" aria-label="수도권 캠페인 실제 지도"></div>'
+      + '<div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
       + '<span class="rg-prov-legend"><i class="prov-incheon"></i>인천 <i class="prov-seoul"></i>서울 <i class="prov-gyeonggi"></i>경기</span>'
@@ -4508,13 +4520,14 @@
       else { rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2; rgRuntime.focusZone = null; }
       saveSoon(); render();
       var z = rgZoneByKey(state.ui.regionFilter);
-      if (z) { leafletView = { center: [z.lat, z.lng], zoom: 12 }; if (leafletMap) { leafletMap.flyTo([z.lat, z.lng], 12); if (window.__rgBorder) leafletMap.removeLayer(window.__rgBorder); window.__rgBorder = L.circle([z.lat, z.lng], { radius: 6000, color: '#111', weight: 2, fill: false, dashArray: '6 6' }).addTo(leafletMap); } }
-      else { leafletView = { center: [37.52, 126.98], zoom: 9 }; if (leafletMap) { leafletMap.flyTo([37.52, 126.98], 9); if (window.__rgBorder) leafletMap.removeLayer(window.__rgBorder); } }
+      if (window.__rgBorder) { try { window.__rgBorder.setMap(null); } catch(e){} window.__rgBorder = null; }
+      if (z) { naverView = { center: [z.lat, z.lng], zoom: 12 }; if (naverMap && window.naver) { naverMap.morph(new naver.maps.LatLng(z.lat, z.lng), 12); window.__rgBorder = new naver.maps.Circle({ map: naverMap, center: new naver.maps.LatLng(z.lat, z.lng), radius: 6000, strokeColor: '#111', strokeWeight: 2, strokeStyle: 'dash', fillOpacity: 0 }); } }
+      else { naverView = { center: [37.52, 126.98], zoom: 9 }; if (naverMap && window.naver) naverMap.morph(new naver.maps.LatLng(37.52, 126.98), 9); }
       return;
     }
-    if (act === 'rg-zoom-in') { rgStepZoom(1); return; }
-    if (act === 'rg-zoom-out') { rgStepZoom(-1); return; }
-    if (act === 'rg-fit') { rgFit(); return; }
+    if (act === 'rg-zoom-in') { if (naverMap) naverMap.setZoom(Math.min(21, naverMap.getZoom()+1), true); else rgStepZoom(1); return; }
+    if (act === 'rg-zoom-out') { if (naverMap) naverMap.setZoom(Math.max(6, naverMap.getZoom()-1), true); else rgStepZoom(-1); return; }
+    if (act === 'rg-fit') { naverView = { center: [37.52, 126.98], zoom: 9 }; if (naverMap && window.naver) naverMap.morph(new naver.maps.LatLng(37.52, 126.98), 9); else rgFit(); return; }
     if (act === 'feed-compose-toggle') { state.feed.open = !state.feed.open; saveSoon(); render(); return; }
     if (act === 'feed-compose-cancel') { state.feed.open = false; saveSoon(); render(); return; }
     if (act === 'feed-like') { feedToggleLike(el.getAttribute('data-key')); return; }
