@@ -651,7 +651,7 @@ function addCalItem_(items, seen, it) {
   seen[key] = true;
   var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
   if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
-  ['region','place','address','folderUrl','narration','thumb','guideline'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
+  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
   items.push(out);
 }
 
@@ -713,7 +713,9 @@ function readDetailCalendar_(ss) {
       if (map.thumb == null && h.indexOf('썸네일') === 0) map.thumb = c;
       if (map.region == null && h.indexOf('지역') === 0) map.region = c;
       if (map.address == null && h === '주소') map.address = c;
+      if (map.provision == null && h.indexOf('제공') === 0) map.provision = c;
       if (map.narration == null && h.indexOf('내레이션(제미나이)') === 0) map.narration = c;
+      if (map.caption == null && h.indexOf('캡션(제미나이)') === 0) map.caption = c;
       if (map.guideline == null && h.indexOf('상세 가이드라인') === 0) map.guideline = c;
       if (map.folderUrl == null && h.indexOf('폴더') >= 0) map.folderUrl = c;
     }
@@ -737,7 +739,9 @@ function readDetailCalendar_(ss) {
       region: col.region != null ? String(row[col.region] || '').trim() : '',
       place: title,
       address: col.address != null ? String(row[col.address] || '').trim() : '',
+      provision: col.provision != null ? String(row[col.provision] || '').trim() : '',
       narration: col.narration != null ? String(row[col.narration] || '').trim() : '',
+      caption: col.caption != null ? String(row[col.caption] || '').trim() : '',
       guideline: col.guideline != null ? String(row[col.guideline] || '').trim() : '',
       folderUrl: col.folderUrl != null ? extractUrl_(row[col.folderUrl]) : '',
       thumb: col.thumb != null ? extractUrl_(row[col.thumb]) : ''
