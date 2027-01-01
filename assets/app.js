@@ -2336,6 +2336,13 @@
       + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
       + '</section>';
   }
+  var CAT_COLORS = { '맛집':'#E0243A','카페':'#B7791F','팝업':'#7C3AED','마사지':'#0E7490','찜질방':'#0369A1','영화':'#111827','뷰티':'#DB2777','패션':'#2563EB','생활':'#16A34A','전시':'#9333EA' };
+  function catOf(it) {
+    var t = (it.category || '') + ' ' + (it.platform || '') + ' ' + (it.title || '');
+    var keys = Object.keys(CAT_COLORS);
+    for (var i = 0; i < keys.length; i++) if (t.indexOf(keys[i]) >= 0) return keys[i];
+    return it.category || '';
+  }
   function parsePlatform(raw) {
     var parts = String(raw || '').split('·').map(function (x) { return x.trim(); }).filter(Boolean);
     var rest = parts.length >= 3 ? parts.slice(2).join(' · ') : (parts[parts.length - 1] || '');
@@ -3245,7 +3252,7 @@
       /* 📁 폴더 · 🎙 내레이션 · 🗺 지도/주소 (v1.5.1 프론트 유연 읽기) */
       var fd = x.folderUrl || x.driveUrl || x.folder || x.folderLink;
       if (fd != null && /^https?:\/\//i.test(String(fd).trim())) item.folderUrl = String(fd).trim();
-      ['provision','caption','guideline','channel','submitUrl'].forEach(function(k){ if (x[k] != null && String(x[k]).trim() !== '') item[k] = String(x[k]).trim(); });
+      ['provision','caption','guideline','channel','submitUrl','category'].forEach(function(k){ if (x[k] != null && String(x[k]).trim() !== '') item[k] = String(x[k]).trim(); });
       var nar = x.narration || x.script || x.narrationText;
       if (nar != null && String(nar).trim() !== '') item.narration = String(nar).trim();
       var mp = x.mapUrl || x.naverMapUrl || x.mapLink;
@@ -3412,7 +3419,7 @@
         var its = rgZoneItems(z.key); if (!its.length) return;
         its.forEach(function(it,i){
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
-          var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(it.title.slice(0,1))+'</span>')+'</button>',iconSize:[40,40],iconAnchor:[20,20]});
+          var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[40,40],iconAnchor:[20,20]});
           (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
         });
       });
@@ -4029,7 +4036,7 @@
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
       + (its[0] && /제출 완료|완료/.test(its[0].status || '') ? '<span class="mc-done-check">제출 완료</span>' : '') + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
       + '<span class="mc-num">' + d + '</span>' + (key === todayKey ? '<span class="mc-today-lb">오늘</span>' : '')
-      + (its[0] ? '<span class="mc-photo-name">' + esc(its[0].title) + (its.length > 1 ? ' +' + (its.length - 1) : '') + '</span>' : '')
+      + (its[0] ? '<span class="mc-photo-name" style="--cat:' + (CAT_COLORS[catOf(its[0])] || '#111') + '">' + (catOf(its[0]) ? esc(catOf(its[0])) + ' · ' : '') + esc(its[0].title) + (its.length > 1 ? ' +' + (its.length - 1) : '') + '</span>' : '')
       + '<span class="mc-pills">' + dots + '</span>'
       + '</button>'
       + '<div class="mc-chips">' + chips + moreC + '</div>'
