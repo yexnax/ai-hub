@@ -4406,7 +4406,7 @@
     /* 탭 */
     if (act === 'tab') {
       var tabKey = el.getAttribute('data-key');
-      if (tabKey === 'chat') state.ui.chatView = 'list';
+      if (tabKey === 'chat') { state.ui.chatView = 'room'; state.ui.roomId = 'all'; }
       if (tabKey !== 'edit') stopEditAudio();
       state.ui.tab = tabKey; try { history.pushState({ tab: tabKey }, '', '#' + tabKey); } catch (e) {}
       saveSoon(); render();
