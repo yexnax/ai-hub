@@ -4374,8 +4374,8 @@
       else { rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2; rgRuntime.focusZone = null; }
       saveSoon(); render();
       var z = rgZoneByKey(state.ui.regionFilter);
-      if (z) { leafletView = { center: [z.lat, z.lng], zoom: 12 }; if (leafletMap) leafletMap.flyTo([z.lat, z.lng], 12); }
-      else { leafletView = { center: [37.52, 126.98], zoom: 9 }; if (leafletMap) leafletMap.flyTo([37.52, 126.98], 9); }
+      if (z) { leafletView = { center: [z.lat, z.lng], zoom: 12 }; if (leafletMap) { leafletMap.flyTo([z.lat, z.lng], 12); if (window.__rgBorder) leafletMap.removeLayer(window.__rgBorder); window.__rgBorder = L.circle([z.lat, z.lng], { radius: 6000, color: '#111', weight: 2, fill: false, dashArray: '6 6' }).addTo(leafletMap); } }
+      else { leafletView = { center: [37.52, 126.98], zoom: 9 }; if (leafletMap) { leafletMap.flyTo([37.52, 126.98], 9); if (window.__rgBorder) leafletMap.removeLayer(window.__rgBorder); } }
       return;
     }
     if (act === 'rg-zoom-in') { rgStepZoom(1); return; }
