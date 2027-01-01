@@ -1912,3 +1912,8 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .rg-check{position:absolute;right:-2px;bottom:-2px;z-index:3;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #0095f6;color:#fff;font-size:14px;font-weight:900;line-height:18px;text-align:center}
 .rg-pin.checked{border-color:#0095f6!important;box-shadow:0 0 0 3px rgba(0,149,246,.35)}
 .rg-pin.checked .rg-check{background:#0095f6}
+
+/* 동선 체크: 동그라미 밖까지 크게, 선택하면 썸네일 살짝 흐리게 */
+.rg-leaflet.route-on .rg-pin{overflow:visible}
+.rg-check{right:-10px;bottom:-10px;width:32px;height:32px;line-height:28px;font-size:18px;border-width:3px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.rg-pin.checked img{opacity:.55;filter:saturate(.7)}
