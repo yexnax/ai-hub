@@ -319,7 +319,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '1.5.1';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -461,7 +461,7 @@
       sync: { url: '', auto: true, lastSync: null, lastMsg: '', dirty: 0 },
       cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'timeline' },
       feed: {
-        posts: [], likes: {}, open: false,
+        posts: [], likes: {}, open: false, view: 'grid',
         draft: { author: '예나님', tag: '결과물', title: '', body: '', img: '' }
       },
       edit: {
@@ -473,7 +473,8 @@
         tab: 'chat', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
         roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
         apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '',
-        fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic'
+        fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic', apLogOpen: false,
+        feedOpenId: null, feedNarrOpen: false, regionFilter: ''
       }
     };
   }
@@ -500,6 +501,7 @@
       merged.feed.draft = Object.assign(base.feed.draft, (s.feed && s.feed.draft) || {});
       if (!Array.isArray(merged.feed.posts)) merged.feed.posts = [];
       if (!merged.feed.likes || typeof merged.feed.likes !== 'object') merged.feed.likes = {};
+      if (merged.feed.view !== 'list' && merged.feed.view !== 'grid') merged.feed.view = 'grid';
       merged.approvals = s.approvals && typeof s.approvals === 'object' ? s.approvals : {};
       merged.customApprovals = Array.isArray(s.customApprovals) ? s.customApprovals : [];
       merged.chat = Array.isArray(s.chat) ? s.chat : base.chat;
@@ -937,7 +939,9 @@
     return roomMessages(r).filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > seen; }).length;
   }
   function totalUnread() {
-    return allRoomIds().reduce(function (n, id) { return n + unreadCount(id); }, 0);
+    /* 'approval'(결재 요청 방)은 수신함 목록에서 분리했고 ✅ 결재 탭 로그로만 보존하므로
+       채팅 탭 안 읽음 점에 포함하지 않습니다. */
+    return allRoomIds().reduce(function (n, id) { return n + (id === 'approval' ? 0 : unreadCount(id)); }, 0);
   }
   function markRoomSeen(roomId) {
     var r = canonRoomId(roomId);
@@ -1280,6 +1284,8 @@
 
   function render(opts) {
     opts = opts || {};
+    /* 결재 요청 메시지(status === '결재 필요' 또는 approvalId)에 결재 항목이 없으면 즉시 생성·연결 */
+    ensureApprovalLinks();
     var tab = state.ui.tab;
     var roomOpen = tab === 'chat' && state.ui.chatView === 'room';
     document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '') + (storyRuntime.open ? ' story-open' : '');
@@ -1356,7 +1362,9 @@
       + AI_MEMBERS.map(function (m) { return storyHTML(m.name, shortName(m.name), m); }).join('')
       + '</div>';
 
-    var commonRows = '<div class="room-list">' + roomRowHTML('all') + roomRowHTML('approval') + '</div>';
+    /* 결재 요청 방은 수신함에서 분리 — ✅ 결재 탭(요약·필터 보드 + 로그 토글)에서 모아 보고,
+       각 결재 건은 담당 AI의 원래 1:1 DM 방 인라인 카드로 보입니다. (기존 로그 데이터는 보존) */
+    var commonRows = '<div class="room-list">' + roomRowHTML('all') + '</div>';
     var dmRows = '<div class="room-list">' + AI_MEMBERS.map(function (m) { return roomRowHTML('dm:' + m.name); }).join('') + '</div>';
 
     var aiRooms = aiRoomIds().slice().sort(function (a, b) {
@@ -1475,6 +1483,7 @@
       + '  <div class="stat-row">' + stats + '</div>'
       + '</section>'
       + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="chatQuery" type="search" data-input="chat-query" value="' + esc(state.ui.chatQuery || '') + '" placeholder="메시지 · 보낸이 · 받는이 검색" autocomplete="off"></div>'
+      + roomLedgerHTML(roomId, all)
       + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
       + composerDock(roomId);
   }
@@ -1531,7 +1540,156 @@
       + '</form>'
       + '</div>';
   }
+  /* ══════════════════════════════════════════════════════════════
+     11-A-2. 💳 채팅방 인라인 결재 카드 (v1.5.1)
+        · 원래 채팅방(전체 공용 방 · 1:1 DM · AI 대화방) 안에서 결재 요청 메시지를
+          컬러 강조 카드로 렌더하고 ✓ 승인 · ✕ 거절 · 💬 의견 남기기를 바로 처리
+        · ✅ 결재 탭 · 스토리 뷰어 · 피드 탭 · 스토리 링 모두 같은 state.approvals 를 읽어 즉시 동기화
+        · approvalId 없는 '결재 필요' 메시지도 즉시 결재 항목을 만들어 연결
+     ══════════════════════════════════════════════════════════════ */
+  var chatRuntime = { opinionId: null, opinionText: '' };
+
+  function isApprovalCardMsg(m) {
+    if (!m) return false;
+    if (roomOf(m) === 'approval') return false; /* 결재 요청 방 로그는 일반 말풍선으로 보존 */
+    if (m.approvalId) return true;
+    return m.status === '결재 필요';
+  }
+  function approvalForMsg(m) {
+    if (!m || !m.approvalId) return null;
+    return baseItem(m.approvalId);
+  }
+  function msgApprovalTitle(m) {
+    var first = String(m.text || '').split('\n')[0].trim();
+    return first.length > 58 ? first.slice(0, 58) + '…' : (first || '(제목 없음)');
+  }
+  function createApprovalFromMsg(m) {
+    if (!m) return null;
+    var existing = m.approvalId ? baseItem(m.approvalId) : null;
+    if (existing) return existing;
+    var fromLbl = displayName(m.from), toLbl = displayName(m.to);
+    var tm = memberOf(m.to);
+    var device = fromLbl === '예나님' ? (tm && tm.kind !== 'owner' ? tm.device : '공통') : memberDevice(m.from);
+    var id = m.approvalId || uid('c');
+    var item = {
+      id: id, cat: 'decide', group: '채팅방에서 올라온 결재', device: device, devColor: device === '공통' ? 'gray' : 'teal',
+      title: msgApprovalTitle(m),
+      desc: '[' + fromLbl + ' → ' + toLbl + '] ' + m.text,
+      rec: '', createdAt: new Date(m.ts || Date.now()).toISOString()
+    };
+    state.customApprovals.push(item);
+    if (!state.approvals[id]) state.approvals[id] = { status: 'todo', opinion: '', updatedAt: null };
+    m.approvalId = id;
+    if (m.status !== '결재 필요') m.status = '결재 필요';
+    return item;
+  }
+  function ensureApprovalLinks() {
+    var changed = false;
+    (state.chat || []).forEach(function (m) {
+      if (!m) return;
+      if (roomOf(m) === 'approval') return; /* 결재 요청 방 로그는 건드리지 않음 */
+      if (m.approvalId && !baseItem(m.approvalId)) { createApprovalFromMsg(m); changed = true; }
+      else if (!m.approvalId && m.status === '결재 필요') { createApprovalFromMsg(m); changed = true; }
+    });
+    if (changed) { saveSoon(); markDirty(); }
+  }
+  function inlineApprovalCardHTML(it, opts) {
+    opts = opts || {};
+    var st = getApState(it.id);
+    var info = AP_STATUS[st.status] || AP_STATUS.todo;
+    var open = st.status === 'todo' || st.status === 'opinion' || st.status === 'reask';
+    var cls = 'ap-card'
+      + (it.priority === 'urgent' && open ? ' is-urgent' : '')
+      + (st.status === 'approved' ? ' is-approved' : st.status === 'rejected' ? ' is-rejected' : st.status === 'opinion' ? ' is-opinion' : st.status === 'reask' ? ' is-reask' : '');
+    var owner = approvalOwner(it);
+    var editing = chatRuntime.opinionId === it.id;
+    var html = '<div class="' + cls + '" data-approval-card="' + esc(it.id) + '">'
+      + '<div class="ap-card-top"><span class="ap-kicker">' + (it.priority === 'urgent' && open ? '🔥 급한 결재 요청' : '✅ 결재 요청') + '</span>'
+      + '<span class="ap-badge st-' + esc(st.status) + '">' + esc(info.label) + '</span></div>'
+      + '<div class="ap-title">' + esc(it.title) + '</div>'
+      + '<div class="ap-tags">'
+      + (it.device ? '<span class="ap-chip">📱 ' + esc(displayName(it.device)) + '</span>' : '')
+      + (owner && owner !== '예나님' ? '<span class="ap-chip">담당 ' + esc(shortName(owner)) + '</span>' : '')
+      + '</div>'
+      + (it.desc ? '<div class="ap-desc">' + esc(it.desc) + '</div>' : '')
+      + (it.rec ? '<div class="ap-rec">' + esc(it.rec) + '</div>' : '')
+      + (st.opinion ? '<div class="ap-opinion">🗣️ 예나님 의견 · ' + esc(st.opinion) + '</div>' : '')
+      + '<div class="ap-acts">'
+      + '<button type="button" class="ap-btn ap-green' + (st.status === 'approved' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="approved" aria-pressed="' + (st.status === 'approved') + '">✓ 승인</button>'
+      + '<button type="button" class="ap-btn ap-red' + (st.status === 'rejected' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="rejected" aria-pressed="' + (st.status === 'rejected') + '">✕ 거절</button>'
+      + '<button type="button" class="ap-btn ap-amber' + (editing ? ' on' : '') + '" data-act="chat-opinion-open" data-id="' + esc(it.id) + '" aria-expanded="' + (editing ? 'true' : 'false') + '">💬 의견 남기기</button>'
+      + '</div>';
+    if (editing) {
+      html += '<div class="ap-op-edit">'
+        + '<textarea id="chatOpText-' + esc(it.id) + '" data-input="chat-opinion" placeholder="예나님 의견을 적어 주세요 — 저장하면 상태가 「의견 대기」가 되고 결재 요청 방 로그에도 남아요.">' + esc(chatRuntime.opinionText || st.opinion || '') + '</textarea>'
+        + '<div class="ap-op-row">'
+        + '<button type="button" class="ap-btn ap-ghost" data-act="chat-opinion-cancel">취소</button>'
+        + '<button type="button" class="ap-btn ap-amber" data-act="chat-opinion-save" data-id="' + esc(it.id) + '">의견 저장</button>'
+        + '</div></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function chatOpinionToggle(id) {
+    if (chatRuntime.opinionId === id) { chatRuntime.opinionId = null; chatRuntime.opinionText = ''; }
+    else { chatRuntime.opinionId = id; chatRuntime.opinionText = getApState(id).opinion || ''; }
+    render({ focusId: chatRuntime.opinionId ? ('chatOpText-' + id) : null });
+  }
+  function chatSaveOpinion(id) {
+    var it = baseItem(id); if (!it) return;
+    var ta = $('chatOpText-' + id);
+    var text = ta ? String(ta.value || '').trim() : String(chatRuntime.opinionText || '').trim();
+    if (!text) { toast('의견 내용을 적어 주세요.'); return; }
+    setApState(id, { status: 'opinion', opinion: text });
+    apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
+    chatRuntime.opinionId = null; chatRuntime.opinionText = '';
+    toast('의견을 저장했어. 상태 → 의견 대기 · ✅ 결재 탭에도 바로 반영');
+    if (state.ui.tab === 'chat' && state.ui.chatView === 'room') render({ scrollBottom: true });
+    else render();
+  }
+  function chatApprovalMsgHTML(m, it) {
+    var fromLbl = displayName(m.from);
+    var toLbl = m.to === '전체' ? '전체' : displayName(m.to);
+    if (m.to && /^(pair|group|ai|team|room|dm):/i.test(String(m.to))) {
+      var mroom = roomOf(m);
+      if (isAiRoomId(mroom)) toLbl = aiRoomMeta(mroom).name;
+    }
+    var isOwner = fromLbl === '예나님';
+    var mem = memberOf(m.from);
+    var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
+    var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
+    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
+    var card = inlineApprovalCardHTML(it, { msg: m });
+    var line = isOwner ? (time + card) : (card + time);
+    return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + ' apcard-row" data-id="' + esc(m.id) + '" data-approval="' + esc(it.id) + '">'
+      + ava
+      + '<div class="dm-main apcard-main">'
+      + meta
+      + '<div class="dm-line">' + line + '</div>'
+      + '<div class="dm-acts"><button type="button" class="dm-link quiet" data-act="chat-delete" data-id="' + esc(m.id) + '">삭제</button></div>'
+      + '</div></article>';
+  }
+  function roomLedgerHTML(roomId, msgs) {
+    if (!isMemberDmId(roomId)) return '';
+    var peer = roomId.slice(3);
+    var referenced = {};
+    (msgs || []).forEach(function (m) { if (m && m.approvalId) referenced[m.approvalId] = true; });
+    var items = allApprovals().filter(function (it) {
+      if (it.cat === 'waiting') return false;
+      if (approvalOwner(it) !== peer) return false;
+      if (referenced[it.id]) return false; /* 같은 방 메시지 카드와 중복 방지 */
+      var st = getApState(it.id).status;
+      return st === 'todo' || st === 'opinion' || st === 'reask';
+    }).sort(urgentFirst);
+    if (!items.length) return '';
+    return '<section class="ap-room-board" aria-label="이 방의 결재 대기">'
+      + '<div class="ap-board-head">💳 이 방의 결재 대기 <b>' + items.length + '</b>건</div>'
+      + items.map(function (it) { return inlineApprovalCardHTML(it, { ledger: true }); }).join('')
+      + '</section>';
+  }
   function chatMsgHTML(m) {
+    var ait = approvalForMsg(m);
+    if (ait) return chatApprovalMsgHTML(m, ait);
     var fromLbl = displayName(m.from);
     var toLbl = m.to === '전체' ? '전체' : displayName(m.to);
     /* AI 대화방 메시지의 받는이에 roomId(pair:…/group:…)가 그대로 온 경우 방 이름으로 보여줌 */
@@ -1566,6 +1724,7 @@
 
   function openRoom(roomId) {
     var r = canonRoomId(roomId);
+    chatRuntime.opinionId = null; chatRuntime.opinionText = '';
     state.ui.tab = 'chat';
     state.ui.chatView = 'room';
     state.ui.roomId = r;
@@ -1589,6 +1748,7 @@
   }
 
   function backToInbox() {
+    chatRuntime.opinionId = null; chatRuntime.opinionText = '';
     state.ui.chatView = 'list';
     saveSoon(); render(); window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -1622,7 +1782,7 @@
     m.status = '결재 필요';
     m.approvalId = item.id;
     saveSoon(); markDirty(); render();
-    toast('✅ 결재 대기에 올렸어! (결재 탭 · 결재 요청 방에도 표시)');
+    toast('✅ 결재 대기에 올렸어! 이 채팅방 인라인 카드 · ✅ 결재 탭에 바로 표시');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -1852,7 +2012,10 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     11-C. 📷 인스타 피드 — AI들이 예나님께 보여주는 결과물·업데이트·결재 요청
+     11-C. 📷 인스타 피드 — 예나 현황판 캠페인 + 결과물 (v1.5.1)
+        · 인스타 프로필 3열 그리드(기본) / 상세 리스트 전환
+        · 결재 건은 피드에서 제외(스토리 뷰어 · 채팅 인라인 카드 · ✅ 결재 탭 전용)
+        · 캠페인 카드/달력 카드 → 상세 시트(폴더 열기 · 내레이션 보기 · 네이버 지도)
      ══════════════════════════════════════════════════════════════ */
   function feedIsLiked(key) { return !!(state.feed && state.feed.likes && state.feed.likes[key]); }
   function feedToggleLike(key) {
@@ -1867,89 +2030,135 @@
     if (c.indexOf('gradient') >= 0) return c;
     return 'linear-gradient(135deg,' + c + ',#111827)';
   }
+  function calPosterBg(it) {
+    var map = {
+      blue: 'linear-gradient(135deg,#3797F0,#6A4CF5)',
+      purple: 'linear-gradient(135deg,#8134AF,#C13584)',
+      green: 'linear-gradient(135deg,#00B86B,#0E8A8A)',
+      amber: 'linear-gradient(135deg,#F58529,#D97706)',
+      red: 'linear-gradient(135deg,#FF3040,#C13584)',
+      teal: 'linear-gradient(135deg,#0E8A8A,#3797F0)',
+      gray: 'linear-gradient(135deg,#4B5563,#111827)'
+    };
+    return map[calStatusColor(it && it.status)] || map.gray;
+  }
+  function feedKeyOfCampaign(it) { return 'c:' + it.key; }
+  function findCalItemByKey(key) {
+    var k = String(key || '');
+    if (k.indexOf('c:') === 0) k = k.slice(2);
+    var items = state.cal.items || [];
+    for (var i = 0; i < items.length; i++) if (items[i].key === k) return items[i];
+    return null;
+  }
+  /* 피드 = 현황판 캠페인(지역 필터 반영) + 예나님이 올린 결과물 — 결재 건은 넣지 않음 */
   function feedCards() {
     var out = [];
-    (state.feed.posts || []).forEach(function (p) {
-      out.push({ key: 'p:' + p.id, type: 'post', ts: p.ts || 0, raw: p, author: displayName(p.author || '예나님'), tag: p.tag || '결과물' });
-    });
-    state.chat.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 12).forEach(function (m) {
-      out.push({ key: 'm:' + m.id, type: 'chat', ts: m.ts || 0, msg: m });
-    });
-    var aps = allApprovals().filter(function (it) { return it.cat !== 'waiting'; }).map(function (it) {
-      return { it: it, st: getApState(it.id) };
-    }).filter(function (x) {
-      return x.st.status === 'todo' || x.st.status === 'opinion' || x.st.status === 'reask' || x.st.status === 'approved' || x.st.status === 'rejected';
-    }).sort(function (a, b) {
-      var ua = a.it.priority === 'urgent' ? 1 : 0, ub = b.it.priority === 'urgent' ? 1 : 0;
-      if (ua !== ub) return ub - ua;
-      return (Date.parse(b.st.updatedAt) || 0) - (Date.parse(a.st.updatedAt) || 0);
-    });
-    aps.slice(0, 16).forEach(function (x) {
-      out.push({ key: 'a:' + x.it.id, type: 'approval', ts: Date.parse(x.st.updatedAt) || Date.parse(x.it.createdAt) || 0, it: x.it, st: x.st });
+    var region = state.ui.regionFilter || '';
+    if (!region) {
+      (state.feed.posts || []).forEach(function (p) {
+        out.push({ key: 'p:' + p.id, type: 'post', ts: p.ts || 0, raw: p, author: displayName(p.author || '예나님'), tag: p.tag || '결과물' });
+      });
+    }
+    calVisibleItems().forEach(function (it) {
+      var t = calParseYmd(it.date);
+      var ts = t ? new Date(t.y, t.m - 1, t.d, 12).getTime() : 0;
+      out.push({ key: feedKeyOfCampaign(it), type: 'campaign', ts: ts, it: it });
     });
     out.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     return out;
   }
-  function feedCardHTML(c) {
-    var liked = feedIsLiked(c.key);
-    var author = '예나님', title = '', body = '', img = '', tag = '', role = '', sub = '', acts = '';
-    var room = 'all';
+  function feedPostMediaHTML(p, cls) {
+    var img = String(p.img || '');
+    if (/^https?:\/\//i.test(img)) {
+      return '<div class="' + cls + '"><img src="' + esc(img) + '" alt="' + esc(p.title || '결과물 이미지') + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>';
+    }
+    return '<div class="' + cls + ' fd-poster" style="background:' + feedPosterBg(p.author || '예나님') + '"><span class="fd-poster-top">📷 ' + esc(p.tag || '결과물') + '</span><span class="fd-poster-title">' + esc(p.title || '새 결과물') + '</span><span class="fd-poster-who">' + esc(shortName(p.author || '예나님')) + '</span></div>';
+  }
+  function feedCalTileMediaHTML(it) {
+    if (it.thumb) {
+      return '<span class="fd-cell-media"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'img-fail\');"></span>';
+    }
+    return '<span class="fd-cell-media fd-cell-poster" style="background:' + calPosterBg(it) + '">'
+      + '<span class="fd-cell-top">' + esc(calShortDate(it.date)) + (it.platform ? ' · ' + esc(it.platform) : '') + '</span>'
+      + '<span class="fd-cell-title">' + esc(it.title) + '</span>'
+      + '<span class="fd-cell-foot">' + esc(it.brand || it.region || it.status || '캠페인') + '</span>'
+      + '</span>';
+  }
+  function feedCellHTML(c) {
     if (c.type === 'post') {
       var p = c.raw;
-      author = c.author; title = p.title || ''; body = p.body || ''; img = p.img || ''; tag = c.tag;
-      role = roleOf(author) || '직접 올린 결과물';
-      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
-      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
-      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>';
-      acts += '<button type="button" class="fd-act quiet" data-act="feed-delete" data-id="' + esc(p.id) + '">삭제</button>';
-      sub = fmtListTime(p.ts);
-    } else if (c.type === 'chat') {
-      var m = c.msg;
-      author = displayName(m.from); title = ''; body = m.text || ''; tag = m.status || '요청';
-      role = roleOf(author) || (author === '예나님' ? '대표 · 최종 결재' : 'AI');
-      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
-      sub = fmtListTime(m.ts);
-      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
-      if (m.status !== '결재 필요' && !m.approvalId) acts += '<button type="button" class="fd-act" data-act="chat-to-approval" data-id="' + esc(m.id) + '">✅ 결재로 올리기</button>';
-      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>';
-    } else if (c.type === 'approval') {
-      var it = c.it, st = c.st;
-      author = approvalOwner(it) || '공통'; title = it.title; body = [it.desc || '', it.rec || '', st.opinion ? '🗣️ 예나님 의견 · ' + st.opinion : ''].filter(Boolean).join('\n');
-      tag = (AP_STATUS[st.status] || AP_STATUS.todo).label;
-      role = '결재 요청 · ' + (it.group || '');
-      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
-      sub = st.updatedAt ? fmtListTime(Date.parse(st.updatedAt)) : '';
-      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
-      if (st.status !== 'approved') acts += '<button type="button" class="fd-act green" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="approved">✓ 승인</button>';
-      if (st.status !== 'rejected') acts += '<button type="button" class="fd-act red" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="rejected">✕ 거절</button>';
-      acts += '<button type="button" class="fd-act" data-act="feed-open-ap" data-id="' + esc(it.id) + '">💬 의견</button>';
-      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">DM</button>';
+      var img = String(p.img || '');
+      var media = /^https?:\/\//i.test(img)
+        ? '<span class="fd-cell-media"><img src="' + esc(img) + '" alt="' + esc(p.title || '결과물') + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'img-fail\');"></span>'
+        : '<span class="fd-cell-media fd-cell-poster" style="background:' + feedPosterBg(c.author) + '"><span class="fd-cell-top">📷 ' + esc(c.tag) + '</span><span class="fd-cell-title">' + esc(p.title || '새 결과물') + '</span><span class="fd-cell-foot">' + esc(shortName(c.author)) + '</span></span>';
+      return '<button type="button" class="fd-cell" data-act="feed-open" data-key="' + esc(c.key) + '" aria-label="' + esc(p.title || '결과물') + ' 상세 보기">'
+        + media
+        + '<span class="fd-cell-tag">' + (feedIsLiked(c.key) ? '❤️' : '📷') + ' ' + esc(c.tag) + '</span>'
+        + '</button>';
     }
-    var av = avatarOf(author);
-    var media = '';
-    if (c.type === 'post' && /^https?:\/\//i.test(img)) {
-      media = '<div class="fd-media"><img src="' + esc(img) + '" alt="' + esc(title || '결과물 이미지') + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>';
-    }
-    if (!media) {
-      var posterTop = c.type === 'approval' ? (c.it.priority === 'urgent' ? '🔥 급한 결재 요청' : '✅ 결재 요청') : (c.type === 'post' ? '📷 ' + tag : '💬 ' + tag);
-      var posterTitle = c.type === 'post' ? (p2title(c) || '새 결과물') : (c.type === 'approval' ? c.it.title : (c.msg ? String(c.msg.text || '').split('\n')[0].slice(0, 70) : title));
-      media = '<div class="fd-poster" style="background:' + feedPosterBg(author) + '"><span class="fd-poster-top">' + esc(posterTop) + '</span><span class="fd-poster-title">' + esc(posterTitle) + '</span><span class="fd-poster-who">' + esc(shortName(author)) + '</span></div>';
-    }
-    return '<article class="fd-card" data-key="' + esc(c.key) + '">'
-      + '<div class="fd-head"><span class="fd-ava" style="background:' + av.color + '">' + esc(av.ava) + '</span><span class="fd-who"><span class="fd-name">' + esc(displayName(author)) + '</span><span class="fd-sub">' + esc(sub) + (sub ? ' · ' : '') + esc(role) + '</span></span><span class="fd-tag">' + esc(tag) + '</span></div>'
-      + media
-      + '<div class="fd-acts">' + acts + '</div>'
-      + '<div class="fd-body">' + (title ? '<div class="fd-title">' + esc(title) + '</div>' : '') + (body && body !== title ? '<div class="fd-text">' + esc(body) + '</div>' : '') + '</div>'
+    var it = c.it;
+    var dday = calDdayText(it.date);
+    return '<button type="button" class="fd-cell" data-act="feed-open" data-key="' + esc(c.key) + '" aria-label="' + esc(it.title) + ' 상세 보기">'
+      + feedCalTileMediaHTML(it)
+      + '<span class="fd-cell-tag st-' + calStatusColor(it.status) + '">' + esc(it.status || '캠페인') + '</span>'
+      + '<span class="fd-cell-dday">' + esc(dday) + '</span>'
+      + '</button>';
+  }
+  function feedGridHTML(cards) {
+    if (!cards.length) return '';
+    return '<div class="fd-grid">' + cards.map(feedCellHTML).join('') + '</div>';
+  }
+  function feedCalListCardHTML(it) {
+    var dd = calDdayText(it.date);
+    var col = calStatusColor(it.status);
+    var media;
+    if (it.thumb) media = '<div class="fd-cal-media"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>';
+    else media = '<div class="fd-cal-media fd-cal-poster" style="background:' + calPosterBg(it) + '"><span>' + esc(calShortDate(it.date)) + '</span><strong>' + esc(it.title) + '</strong></div>';
+    var key = feedKeyOfCampaign(it);
+    var folder = it.folderUrl ? '<a class="fd-act" href="' + esc(it.folderUrl) + '" target="_blank" rel="noopener noreferrer">📁 폴더</a>' : '';
+    var narr = it.narration ? '<button type="button" class="fd-act" data-act="feed-open" data-key="' + esc(key) + '">🎙 내레이션</button>' : '';
+    var mapU = calMapUrl(it);
+    var mapL = mapU ? '<a class="fd-act" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer">🗺 지도</a>' : '';
+    var diff = calDayDiff(it.date);
+    var ddCls = diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : '');
+    var sub = [calShortDate(it.date) + ' (' + calDowName(it.date) + ')', it.platform, it.brand, it.region || it.place].filter(Boolean).join(' · ');
+    return '<article class="fd-card fd-card-cal" data-act="feed-open" data-key="' + esc(key) + '">'
+      + '<div class="fd-cal-row">' + media
+      + '<div class="fd-cal-main">'
+      + '<div class="fd-cal-top"><span class="cal-pill ' + col + '">' + esc(it.status || '캠페인') + '</span><span class="cal-dday ' + ddCls + '">' + esc(dd) + '</span>' + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '') + '</div>'
+      + '<div class="fd-cal-title">' + esc(it.title) + '</div>'
+      + '<div class="fd-cal-sub">' + esc(sub) + '</div>'
+      + '</div></div>'
+      + '<div class="fd-acts">' + folder + narr + mapL + '<span class="fd-act quiet">상세 보기 ›</span></div>'
       + '</article>';
   }
-  function p2title(c) { return (c.raw && c.raw.title) || ''; }
+  function feedPostListCardHTML(c) {
+    var p = c.raw, liked = feedIsLiked(c.key), author = c.author;
+    var av = avatarOf(author);
+    var mem = memberOf(author);
+    var room = (mem && mem.kind !== 'owner') ? ('dm:' + mem.name) : 'all';
+    var acts = '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>'
+      + '<button type="button" class="fd-act" data-act="feed-open" data-key="' + esc(c.key) + '">🔍 자세히</button>'
+      + '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>'
+      + '<button type="button" class="fd-act quiet" data-act="feed-delete" data-id="' + esc(p.id) + '">삭제</button>';
+    return '<article class="fd-card" data-key="' + esc(c.key) + '">'
+      + '<div class="fd-head"><span class="fd-ava" style="background:' + av.color + '">' + esc(av.ava) + '</span><span class="fd-who"><span class="fd-name">' + esc(displayName(author)) + '</span><span class="fd-sub">' + esc(fmtListTime(p.ts)) + ' · ' + esc(roleOf(author) || '직접 올린 결과물') + '</span></span><span class="fd-tag">' + esc(c.tag) + '</span></div>'
+      + feedPostMediaHTML(p, 'fd-media')
+      + '<div class="fd-acts">' + acts + '</div>'
+      + '<div class="fd-body">' + (p.title ? '<div class="fd-title">' + esc(p.title) + '</div>' : '') + (p.body ? '<div class="fd-text">' + esc(p.body) + '</div>' : '') + '</div>'
+      + '</article>';
+  }
+  function feedListHTML(cards) {
+    if (!cards.length) return '';
+    return '<div class="fd-list">' + cards.map(function (c) { return c.type === 'campaign' ? feedCalListCardHTML(c.it) : feedPostListCardHTML(c); }).join('') + '</div>';
+  }
   function feedComposeHTML() {
     var d = state.feed.draft || {};
     var authorOpts = MEMBERS.map(function (m) {
       var v = m.name;
       return '<option value="' + esc(v) + '"' + ((d.author || '예나님') === v ? ' selected' : '') + '>' + esc(m.name) + '</option>';
     }).join('');
-    var tags = ['결과물', '업데이트', '결재 요청'];
+    var tags = ['결과물', '업데이트', '캠페인'];
     var tagOpts = tags.map(function (t) { return '<option value="' + esc(t) + '"' + ((d.tag || '결과물') === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
     return '<section class="fd-compose">'
       + '<div class="fd-compose-head"><strong>새 결과물 올리기</strong><button type="button" class="link-btn" data-act="feed-compose-cancel">닫기</button></div>'
@@ -1957,19 +2166,111 @@
       + '<input type="text" data-input="feed-title" value="' + esc(d.title || '') + '" placeholder="제목 (한 줄 요약)" autocomplete="off">'
       + '<textarea data-input="feed-body" placeholder="본문 — 예나님께 보여줄 결과물·업데이트·요약">' + esc(d.body || '') + '</textarea>'
       + '<input type="url" data-input="feed-img" value="' + esc(d.img || '') + '" placeholder="이미지 주소 (선택 · https://…)" autocomplete="off">'
-      + '<p class="fd-note">🔒 공개 페이지예요. 전화번호·이메일·토큰·상세 주소 같은 민감정보는 적지 마세요. 상태를 「결재 요청」으로 고르면 결재 대기·스토리 링에도 자동으로 올라가요.</p>'
+      + '<p class="fd-note">🔒 공개 페이지예요. 전화번호·이메일·토큰·상세 주소 같은 민감정보는 적지 마세요. 결재 요청은 채팅방 결재 카드·✅ 결재 탭에서 처리해요.</p>'
       + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
       + '</section>';
   }
+  function feedSheetHTML() {
+    var key = state.ui.feedOpenId;
+    if (!key) return '';
+    var c = null;
+    var posts = state.feed.posts || [];
+    if (key.indexOf('p:') === 0) {
+      var pid = key.slice(2);
+      for (var i = 0; i < posts.length; i++) if (posts[i].id === pid) { c = { type: 'post', key: key, raw: posts[i], author: displayName(posts[i].author || '예나님'), tag: posts[i].tag || '결과물' }; break; }
+    } else {
+      var found = findCalItemByKey(key);
+      if (found) c = { type: 'campaign', key: key, it: found };
+    }
+    if (!c) return '';
+    var inner = '';
+    if (c.type === 'post') {
+      var p = c.raw; var liked = feedIsLiked(c.key);
+      var mem = memberOf(c.author);
+      var room = (mem && mem.kind !== 'owner') ? ('dm:' + mem.name) : 'all';
+      inner = '<div class="fd-sheet-head"><span class="fd-sheet-kicker">📷 ' + esc(c.tag) + '</span><button type="button" class="fd-sheet-close" data-act="feed-close" aria-label="닫기">✕</button></div>'
+        + '<div class="fd-sheet-body">'
+        + feedPostMediaHTML(p, 'fd-sheet-media')
+        + '<div class="fd-sheet-title">' + esc(p.title || '새 결과물') + '</div>'
+        + '<div class="fd-sheet-meta">' + esc(displayName(c.author)) + ' · ' + esc(fmtListTime(p.ts)) + '</div>'
+        + (p.body ? '<div class="fd-sheet-text">' + esc(p.body) + '</div>' : '')
+        + '<div class="fd-sheet-acts">'
+        + '<button type="button" class="fd-sheet-btn' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️ 확인됨' : '♡ 확인') + '</button>'
+        + '<button type="button" class="fd-sheet-btn" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>'
+        + '<button type="button" class="fd-sheet-btn quiet" data-act="feed-delete" data-id="' + esc(p.id) + '">삭제</button>'
+        + '</div></div>';
+    } else {
+      var it = c.it;
+      var dd = calDdayText(it.date);
+      var col = calStatusColor(it.status);
+      var mapU = calMapUrl(it);
+      var narr = it.narration || '';
+      var diff = calDayDiff(it.date);
+      var ddCls = diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : 'later');
+      var folderHTML = it.folderUrl
+        ? '<a class="fd-sheet-btn" href="' + esc(it.folderUrl) + '" target="_blank" rel="noopener noreferrer">📁 폴더 열기 ↗</a>'
+        : '<button type="button" class="fd-sheet-btn" disabled title="폴더 링크가 없어요">📁 폴더 열기</button>';
+      var narrHTML = narr
+        ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedNarrOpen ? ' on' : '') + '" data-act="feed-narr-toggle" aria-expanded="' + (state.ui.feedNarrOpen ? 'true' : 'false') + '">🎙 내레이션 보기</button>'
+        : '<button type="button" class="fd-sheet-btn" disabled title="내레이션·스크립트가 없어요">🎙 내레이션 보기</button>';
+      var mapHTML = mapU
+        ? '<a class="fd-sheet-btn" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도 열기 ↗</a>'
+        : '<button type="button" class="fd-sheet-btn" disabled title="주소·지역 정보가 없어요">🗺 네이버 지도 열기</button>';
+      var media = it.thumb
+        ? '<div class="fd-sheet-media"><img src="' + esc(it.thumb) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>'
+        : '<div class="fd-sheet-media fd-sheet-poster" style="background:' + calPosterBg(it) + '"><span>' + esc(calShortDate(it.date)) + (it.platform ? ' · ' + esc(it.platform) : '') + '</span><strong>' + esc(it.title) + '</strong></div>';
+      var loc = [it.region, it.place, it.address].filter(Boolean).join(' · ');
+      inner = '<div class="fd-sheet-head"><span class="fd-sheet-kicker">📅 캠페인 상세</span><button type="button" class="fd-sheet-close" data-act="feed-close" aria-label="닫기">✕</button></div>'
+        + '<div class="fd-sheet-body">'
+        + media
+        + '<div class="fd-sheet-tags">'
+        + (it.status ? '<span class="cal-pill ' + col + '">' + esc(it.status) + '</span>' : '')
+        + '<span class="cal-dday ' + ddCls + '">' + esc(dd) + '</span>'
+        + (it.platform ? '<span class="fd-sheet-tag">📱 ' + esc(it.platform) + '</span>' : '')
+        + (it.brand ? '<span class="fd-sheet-tag">🏷 ' + esc(it.brand) + '</span>' : '')
+        + (it.reward ? '<span class="fd-sheet-tag">💰 ' + esc(it.reward) + '</span>' : '')
+        + '</div>'
+        + '<div class="fd-sheet-title">' + esc(it.title) + '</div>'
+        + '<div class="fd-sheet-meta">마감 ' + esc(it.date + ' (' + calDowName(it.date) + ')') + (loc ? ' · ' + esc(loc) : '') + '</div>'
+        + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
+        + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + mapHTML + '</div>'
+        + (narr && state.ui.feedNarrOpen
+          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
+          : '')
+        + '<p class="fd-sheet-hint">회색 버튼은 현황판에 아직 해당 정보가 없을 때예요.</p>'
+        + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
+        + '</div>';
+    }
+    return '<div class="fd-sheet-wrap"><div class="fd-sheet-ov" data-act="feed-close" aria-hidden="true"></div><div class="fd-sheet" role="dialog" aria-modal="true" aria-label="피드 상세">' + inner + '</div></div>';
+  }
   function feedHTML() {
     var cards = feedCards();
-    return '<section class="page-head">'
-      + '  <div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
-      + '  <p class="ph-sub">AI들이 예나님께 보여주는 <b>결과물 · 핵심 업데이트 · 결재 요청</b>을 인스타 피드처럼 모아봐요</p>'
-      + '</section>'
-      + '<div class="fd-tools"><button type="button" class="btn btn-accent" data-act="feed-compose-toggle">➕ 새 결과물</button><span class="tiny muted">채팅·결재도 자동으로 피드 카드가 돼요</span></div>'
-      + (state.feed.open ? feedComposeHTML() : '')
-      + (cards.length ? '<div class="fd-list">' + cards.map(feedCardHTML).join('') + '</div>' : '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>');
+    var view = state.feed.view === 'list' ? 'list' : 'grid';
+    var urlOk = isSyncUrl(syncUrl());
+    var region = state.ui.regionFilter || '';
+    var calFailed = /실패/.test(state.cal.lastMsg || '');
+    var head = '<section class="page-head">'
+      + '<div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
+      + '<p class="ph-sub">예나 현황판 <b>캠페인</b>과 AI <b>결과물</b>을 인스타 프로필 그리드처럼 모아봐요</p>'
+      + '</section>';
+    var views = '<div class="fd-views" role="tablist" aria-label="피드 보기 전환">'
+      + '<button type="button" role="tab" class="fd-view-btn' + (view === 'grid' ? ' active' : '') + '" aria-selected="' + (view === 'grid') + '" data-act="feed-view" data-val="grid">⊞ 3열 그리드</button>'
+      + '<button type="button" role="tab" class="fd-view-btn' + (view === 'list' ? ' active' : '') + '" aria-selected="' + (view === 'list') + '" data-act="feed-view" data-val="list">☰ 상세 리스트</button>'
+      + '</div>';
+    var tools = '<div class="fd-tools">'
+      + '<button type="button" class="btn btn-accent" data-act="feed-compose-toggle">➕ 새 결과물</button>'
+      + '<button type="button" class="btn" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 캠페인 새로고침</button>'
+      + (region ? '<button type="button" class="btn" data-act="cal-region" data-region="">✕ ' + esc(region) + ' 필터 해제</button>' : '')
+      + '</div>';
+    var notice = '';
+    if (!urlOk) notice = '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>연동 탭에서 Apps Script URL을 연결하면 <b>예나 현황판 캠페인</b>이 이 그리드에 실시간으로 채워져요.</p><button type="button" class="btn btn-accent" data-act="goto-sync">연동 설정 바로가기</button></section>';
+    else if (!state.cal.items || !state.cal.items.length) notice = calFailed
+      ? '<section class="fd-hint"><div class="fd-hint-ic">⚠️</div><p>캠페인을 불러오지 못했어요.<br><span class="tiny muted">' + esc(state.cal.lastMsg || '') + '</span></p><button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button></section>'
+      : '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>캠페인을 불러오는 중…</p></section>';
+    else if (region && !cards.length) notice = '<div class="empty">「' + esc(region) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>';
+    var body = view === 'grid' ? feedGridHTML(cards) : feedListHTML(cards);
+    if (!cards.length && !notice) body = '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>';
+    return head + views + regionMapHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
   }
   function submitFeedPost() {
     var d = state.feed.draft || {};
@@ -1979,24 +2280,14 @@
     if (!title && !body) { toast('제목이나 본문을 적어 주세요.'); return; }
     if (img && !/^https?:\/\//i.test(img)) { toast('이미지 주소는 https:// 로 시작하는 주소만 넣어 주세요.'); return; }
     var author = memberOf(d.author) ? memberOf(d.author).name : '예나님';
-    var tag = ['결과물', '업데이트', '결재 요청'].indexOf(d.tag) >= 0 ? d.tag : '결과물';
+    var tag = ['결과물', '업데이트', '캠페인'].indexOf(d.tag) >= 0 ? d.tag : '결과물';
     var post = { id: uid('f'), ts: Date.now(), author: author, tag: tag, title: title || '새 결과물', body: body, img: img };
     state.feed.posts = state.feed.posts || [];
     state.feed.posts.unshift(post);
-    if (tag === '결재 요청') {
-      var apItem = {
-        id: uid('c'), cat: 'decide', group: '피드에서 올라온 결재', device: memberOf(author) && memberOf(author).kind !== 'owner' ? memberOf(author).device : '공통',
-        devColor: 'teal', title: String(post.title).slice(0, 60), desc: body || title, rec: '', createdAt: new Date().toISOString()
-      };
-      state.customApprovals.push(apItem);
-      state.approvals[apItem.id] = { status: 'todo', opinion: '', updatedAt: new Date().toISOString() };
-      post.approvalId = apItem.id;
-      markDirty();
-    }
     state.feed.draft = { author: author, tag: '결과물', title: '', body: '', img: '' };
     state.feed.open = false;
     saveSoon(); render();
-    toast(tag === '결재 요청' ? '✅ 피드에 올리고 결재 대기에도 올렸어!' : '📷 피드에 올렸어!');
+    toast('📷 피드에 올렸어!');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -2079,7 +2370,38 @@
       + '</section>'
       + '<div class="chips scroll">' + chips + '</div>'
       + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="apQuery" type="search" data-input="ap-query" value="' + esc(state.ui.apQuery || '') + '" placeholder="기기 이름·캠페인·사이트 검색 (예: 맥북, 4blog, 레노버)" autocomplete="off"></div>'
-      + bodyHTML;
+      + bodyHTML
+      + approvalLogHTML();
+  }
+
+  /* 결재 요청 방 로그 보존 — 수신함 목록에서 분리한 뒤에도 ✅ 결재 탭 토글에서 확인 가능 */
+  function approvalRoomLog() {
+    return (state.chat || []).filter(function (m) { return roomOf(m) === 'approval'; })
+      .slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+  }
+  function approvalLogItemHTML(m) {
+    var toLbl = m.to === '전체' ? '전체' : shortName(m.to);
+    var stLabel = m.status || '요청';
+    return '<div class="ap-log-item" data-id="' + esc(m.id) + '">'
+      + '<div class="ap-log-meta"><span class="ap-log-from">' + esc(shortName(m.from)) + '</span><span>→ ' + esc(toLbl) + '</span><span class="ap-log-time">' + esc(fmtListTime(m.ts)) + '</span><span class="tag t-gray">' + esc(stLabel) + '</span></div>'
+      + '<div class="ap-log-text">' + esc(m.text) + '</div></div>';
+  }
+  function approvalLogHTML() {
+    var logs = approvalRoomLog();
+    var open = !!state.ui.apLogOpen;
+    return '<section class="ap-log-sec' + (open ? ' open' : '') + '">'
+      + '<button type="button" class="ap-log-head" data-act="ap-log-toggle" aria-expanded="' + (open ? 'true' : 'false') + '">'
+      + '<span class="ap-log-title">💬 결재 요청 방 로그 <b>' + logs.length + '</b>건</span>'
+      + '<span class="ap-log-sub">기존 기록 보존 · ' + (open ? '접기' : '펼치기') + ' <span class="chev">⌄</span></span>'
+      + '</button>'
+      + (open
+        ? '<div class="ap-log-body">'
+          + '<p class="ap-log-note">수신함에서 결재 요청 방을 분리한 뒤에도 기존 로그는 그대로 보존됩니다. 인라인 카드에서 남긴 의견·재승인 기록도 여기에 쌓여요.</p>'
+          + (logs.length ? '<div class="ap-log-list">' + logs.map(approvalLogItemHTML).join('') + '</div>' : '<div class="empty">아직 결재 요청 방 로그가 없어요.</div>')
+          + '<button type="button" class="btn btn-full" data-act="room-open" data-room="approval">💬 결재 요청 방 전체 화면으로 열기</button>'
+          + '</div>'
+        : '')
+      + '</section>';
   }
 
   function approvalItemHTML(it) {
@@ -2139,7 +2461,10 @@
     if (status === 'approved') toast('승인 처리 ✅ · ' + it.title.slice(0, 22));
     else if (status === 'rejected') toast('거절 처리 · ' + it.title.slice(0, 22));
     else toast('대기로 되돌렸어.');
-    render();
+    chatRuntime.opinionId = null; chatRuntime.opinionText = '';
+    /* 채팅방 인라인 카드에서 누른 경우 대화방 흐름(맨 아래)을 유지 */
+    if (state.ui.tab === 'chat' && state.ui.chatView === 'room') render({ scrollBottom: true });
+    else render();
   }
 
   function apOpenOpinion(id) {
@@ -2717,17 +3042,41 @@
   }
   function normCalItems(arr) {
     var out = [];
+    var seen = {};
     (arr || []).forEach(function (x) {
       if (!x) return;
       var dt = calParseYmd(x.date);
       if (!dt || !x.title) return;
-      var item = { date: dt.key, title: String(x.title), status: String(x.status || ''), platform: String(x.platform || '') };
+      var ch = x.platform || x.channel || x.media || '';
+      var item = { date: dt.key, title: String(x.title), status: String(x.status || ''), platform: String(ch || '') };
       if (x.reward != null && String(x.reward).trim() !== '') item.reward = String(x.reward).trim();
-      /* 🖼 제출 완료 썸네일·게시물 링크(선택 필드) — Apps Script/Code.gs 수정 없이 프론트에서만 지원 */
+      var br = x.brand != null ? x.brand : x.brandName;
+      if (br != null && String(br).trim() !== '') item.brand = String(br).trim();
+      var ds = x.desc != null ? x.desc : x.description;
+      if (ds != null && String(ds).trim() !== '') item.desc = String(ds).trim();
+      /* 🖼 썸네일·게시물 링크(선택 필드) — Apps Script/Code.gs 수정 없이 프론트에서만 지원 */
       var th = x.thumb || x.thumbnail || x.thumbnailUrl || x.imageUrl;
       if (th != null && /^https?:\/\//i.test(String(th).trim())) item.thumb = String(th).trim();
       var lk = x.url || x.postUrl || x.link;
       if (lk != null && /^https?:\/\//i.test(String(lk).trim())) item.link = String(lk).trim();
+      /* 📁 폴더 · 🎙 내레이션 · 🗺 지도/주소 (v1.5.1 프론트 유연 읽기) */
+      var fd = x.folderUrl || x.driveUrl || x.folder || x.folderLink;
+      if (fd != null && /^https?:\/\//i.test(String(fd).trim())) item.folderUrl = String(fd).trim();
+      var nar = x.narration || x.script || x.caption || x.narrationText;
+      if (nar != null && String(nar).trim() !== '') item.narration = String(nar).trim();
+      var mp = x.mapUrl || x.naverMapUrl || x.mapLink;
+      if (mp != null && /^https?:\/\//i.test(String(mp).trim())) item.mapUrl = String(mp).trim();
+      var addr = x.address || x.addr;
+      if (addr != null && String(addr).trim() !== '') item.address = String(addr).trim();
+      var reg = x.region || x.area;
+      if (reg != null && String(reg).trim() !== '') item.region = String(reg).trim();
+      var plc = x.place || x.placeName;
+      if (plc != null && String(plc).trim() !== '') item.place = String(plc).trim();
+      var baseK = (x.id != null && String(x.id).trim()) ? String(x.id).trim() : (dt.key + '|' + item.title + '|' + item.platform);
+      var k = baseK, n = 1;
+      while (seen[k]) { n++; k = baseK + '~' + n; }
+      seen[k] = true;
+      item.key = k;
       out.push(item);
     });
     out.sort(function (a, b) {
@@ -2736,8 +3085,91 @@
     });
     return out;
   }
+  /* ── 🗺 수도권 지역 미니 지도 보드 — 시트 '지도(수도권 좌표 핀)' 감성 ──
+     region·place·address·제목에서 주요 존을 매칭해 핀 건수를 계산하고, 핀/지역 칩을 누르면
+     피드·달력이 그 지역 캠페인으로 필터되며 네이버 지도 링크가 이어집니다. */
+  var REGION_PINS = [
+    { key: '일산·고양', query: '일산', x: 22, y: 22, aliases: ['일산', '고양', '킨텍스', '탄현', '주엽', '백석', '화정', '원당'] },
+    { key: '홍대·마포', query: '홍대', x: 40, y: 52, aliases: ['홍대', '마포', '연남', '합정', '상수', '망원', '서교', '공덕', '신촌', '서대문'] },
+    { key: '서울·강북', query: '서울 종로', x: 52, y: 36, aliases: ['종로', '을지로', '명동', '중구', '동대문', '성북', '강북', '노원', '도봉', '중랑', '왕십리', '성동', '광화문'] },
+    { key: '용산·이태원', query: '용산', x: 54, y: 58, aliases: ['용산', '이태원', '한남', '서울역', '남영', '보광', '경리단'] },
+    { key: '성수·건대', query: '성수동', x: 68, y: 54, aliases: ['성수', '건대', '뚝섬', '광진', '화양', '자양', '구의'] },
+    { key: '강남', query: '강남역', x: 60, y: 72, aliases: ['강남', '역삼', '선릉', '삼성', '신사', '압구정', '청담', '논현', '대치', '도곡', '개포', '세곡', '일원', '수서'] },
+    { key: '잠실·송파', query: '잠실', x: 80, y: 66, aliases: ['잠실', '송파', '강동', '천호', '문정', '가락', '방이', '석촌', '위례', '하남'] },
+    { key: '여의도·영등포', query: '여의도', x: 34, y: 68, aliases: ['여의도', '영등포', '당산', '문래', '신도림', '구로', '금천'] },
+    { key: '인천·부천', query: '인천', x: 8, y: 62, aliases: ['인천', '부천', '송도', '계양', '계산', '구월', '부평', '청라', '작전'] },
+    { key: '안양·과천·광명', query: '안양', x: 42, y: 82, aliases: ['안양', '과천', '광명', '의왕', '군포', '산본', '관악', '사당', '봉천'] },
+    { key: '판교·분당', query: '판교', x: 64, y: 88, aliases: ['판교', '분당', '성남', '정자', '서현', '수내', '야탑', '기흥'] },
+    { key: '수원', query: '수원', x: 48, y: 95, aliases: ['수원', '동탄', '화성', '오산', '광교', '영통', '인계'] }
+  ];
+  function calRegionKey(it) {
+    if (!it) return '';
+    var hay = [it.region, it.place, it.address, it.title].filter(Boolean).join(' ');
+    if (!hay) return '';
+    for (var i = 0; i < REGION_PINS.length; i++) {
+      var p = REGION_PINS[i];
+      for (var j = 0; j < p.aliases.length; j++) if (hay.indexOf(p.aliases[j]) >= 0) return p.key;
+    }
+    return '';
+  }
+  function calVisibleItems() {
+    var items = state.cal.items || [];
+    var f = state.ui.regionFilter || '';
+    if (!f) return items;
+    return items.filter(function (it) { return calRegionKey(it) === f; });
+  }
+  function calRegionCounts() {
+    var counts = {}, etc = 0, total = 0;
+    (state.cal.items || []).forEach(function (it) {
+      total++;
+      var k = calRegionKey(it);
+      if (k) counts[k] = (counts[k] || 0) + 1; else etc++;
+    });
+    return { counts: counts, etc: etc, total: total };
+  }
+  function naverMapUrl(loc) {
+    var q = String(loc == null ? '' : loc).trim();
+    if (!q) return '';
+    return 'https://map.naver.com/p/search/' + encodeURIComponent(q);
+  }
+  function calMapUrl(it) {
+    if (!it) return '';
+    if (it.mapUrl && /^https?:\/\//i.test(it.mapUrl)) return it.mapUrl;
+    var loc = String(it.address || it.place || it.region || '').trim();
+    return loc ? naverMapUrl(loc) : '';
+  }
+  function regionMapHTML() {
+    var info = calRegionCounts();
+    if (!info.total) return '';
+    var active = state.ui.regionFilter || '';
+    var pins = REGION_PINS.map(function (p) {
+      var n = info.counts[p.key] || 0;
+      var on = active === p.key;
+      return '<button type="button" class="rg-pin' + (n ? ' has' : '') + (on ? ' active' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%" data-act="cal-region" data-region="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(p.key) + ' 캠페인 ' + n + '건으로 필터">'
+        + '<span class="rg-dot">' + (n ? n : '') + '</span><span class="rg-lb">' + esc(p.key) + '</span></button>';
+    }).join('');
+    var chips = '<button type="button" class="rg-chip' + (!active ? ' active' : '') + '" data-act="cal-region" data-region="all">전체 <b>' + info.total + '</b></button>'
+      + REGION_PINS.filter(function (p) { return (info.counts[p.key] || 0) > 0; }).map(function (p) {
+        return '<button type="button" class="rg-chip' + (active === p.key ? ' active' : '') + '" data-act="cal-region" data-region="' + esc(p.key) + '">' + esc(p.key) + ' <b>' + info.counts[p.key] + '</b></button>';
+      }).join('');
+    var activePin = null;
+    for (var i = 0; i < REGION_PINS.length; i++) if (REGION_PINS[i].key === active) activePin = REGION_PINS[i];
+    var mapLink = naverMapUrl(activePin ? activePin.query : '수도권');
+    return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
+      + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + (active ? '<b>' + esc(active) + '</b> 필터 중 · ' + (info.counts[active] || 0) + '건' : '핀을 누르면 지역 필터 · 네이버 지도 연결') + '</span></div>'
+      + '<div class="rg-map">'
+      + '<svg class="rg-river" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C 16 24, 30 38, 46 32 S 76 28, 100 36"/></svg>'
+      + pins
+      + '</div>'
+      + '<div class="rg-legend">' + chips + '</div>'
+      + '<div class="rg-acts">'
+      + '<a class="rg-map-link" href="' + esc(mapLink) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도에서 ' + (active ? esc(active) + ' ' : '') + '열기 ↗</a>'
+      + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">필터 해제</button>' : '')
+      + '</div>'
+      + '</section>';
+  }
   function calItemsOn(dateKey) {
-    return (state.cal.items || []).filter(function (x) { return x.date === dateKey; });
+    return calVisibleItems().filter(function (x) { return x.date === dateKey; });
   }
   function calStatusColor(status) {
     var s = String(status || '');
@@ -2793,7 +3225,7 @@
     var c = state.cal;
     var today = new Date();
     var year = c.year || 0, month = c.month || 0;
-    var items = c.items || [];
+    var items = calVisibleItems();
     if (!year || !month) {
       var tc = today.getFullYear() + '-' + pad2(today.getMonth() + 1);
       var hasThis = items.some(function (x) { return x.date.slice(0, 7) === tc; });
@@ -2842,7 +3274,7 @@
         state.cal.updatedAt = data.updatedAt || new Date().toISOString();
         state.cal.lastMsg = '달력 ' + items.length + '건 불러옴 ✅';
         saveState();
-        if (state.ui.tab === 'calendar') render();
+        if (state.ui.tab === 'calendar' || state.ui.tab === 'feed') render();
         if (manual && !quiet) toast('📅 캠페인 달력 ' + items.length + '건 불러오기 완료');
         return true;
       })
@@ -2851,7 +3283,7 @@
         calRuntime.unauthorized = unauth;
         state.cal.lastMsg = '불러오기 실패 ❌ ' + apiErrText(err, '응답 오류');
         saveState();
-        if (state.ui.tab === 'calendar') render();
+        if (state.ui.tab === 'calendar' || state.ui.tab === 'feed') render();
         if (manual && !quiet) toast(unauth ? UNAUTHORIZED_MSG : '달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
         if (unauth && manual && !quiet) focusSyncKey();
         return false;
@@ -2969,7 +3401,7 @@
       { key: 'later', label: '예정', sub: '8일 이후', cls: 'later', items: [] },
       { key: 'done', label: '완료', sub: '제출 완료 · 지난 마감', cls: 'done', items: [] }
     ];
-    (state.cal.items || []).forEach(function (it) {
+    (calVisibleItems() || []).forEach(function (it) {
       var diff = calDayDiff(it.date);
       var done = calIsDone(it);
       var idx;
@@ -3003,7 +3435,7 @@
     var ddCls = diff === 0 ? 'today' : (urgent ? 'urgent' : (done ? 'done' : 'later'));
     var media = (done || it.thumb) ? calThumbHTML(it, 'in-card') : '';
     var metaLine = calShortDate(it.date) + ' (' + calDowName(it.date) + ')' + (it.platform ? ' · ' + it.platform : '');
-    return '<article class="cal-card cal-tl-card' + (done ? ' is-done' : '') + (urgent ? ' urgent' : '') + '">'
+    return '<article class="cal-card cal-tl-card' + (done ? ' is-done' : '') + (urgent ? ' urgent' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '">'
       + '<div class="cal-card-row">'
       + '  <div class="cal-card-main">'
       + '    <div class="cal-card-top">'
@@ -3022,7 +3454,7 @@
     var strip = '<div class="cal-counts">' + buckets.map(function (b) {
       return '<span class="cal-count ' + b.cls + (b.items.length ? ' has' : '') + '"><b>' + esc(b.label) + '</b><em>' + b.items.length + '</em></span>';
     }).join('') + '</div>';
-    var upcoming = (state.cal.items || []).filter(function (it) { return !calIsDone(it) && calDayDiff(it.date) >= 0; })
+    var upcoming = (calVisibleItems() || []).filter(function (it) { return !calIsDone(it) && calDayDiff(it.date) >= 0; })
       .sort(function (a, b) { return calDayDiff(a.date) - calDayDiff(b.date); })[0];
     var hero = upcoming
       ? '<button type="button" class="cal-next" data-act="cal-jump" data-date="' + esc(upcoming.date) + '">'
@@ -3046,7 +3478,7 @@
       var done = calIsDone(it);
       var col = calStatusColor(it.status);
       var media = (done || it.thumb) ? calThumbHTML(it, 'in-card') : '';
-      return '<article class="cal-card' + (done ? ' is-done' : '') + '">'
+      return '<article class="cal-card' + (done ? ' is-done' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '">'
         + '<div class="cal-card-row">'
         + '  <div class="cal-card-main">'
         + '    <div class="cal-card-top">'
@@ -3168,13 +3600,18 @@
       + '<button type="button" role="tab" class="cal-view-btn' + (view === 'month' ? ' active' : '') + '" aria-selected="' + (view === 'month') + '" data-act="cal-view" data-val="month">📆 월간 도트 달력</button>'
       + '</div>';
     var src = '<p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>';
-    return head + views + (view === 'month' ? calMonthHTML(src) : calTimelineHTML(src));
+    var body = (state.ui.regionFilter && !calVisibleItems().length)
+      ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>'
+      : (view === 'month' ? calMonthHTML(src) : calTimelineHTML(src));
+    return head + views + regionMapHTML() + body + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
      16. 이벤트 위임
      ══════════════════════════════════════════════════════════════ */
   document.addEventListener('click', function (e) {
+    /* 카드 안의 실제 링크(게시물·폴더·지도)를 누를 때는 링크 이동을 우선한다 */
+    if (e.target && e.target.closest && e.target.closest('a[href]')) return;
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
     var act = el.getAttribute('data-act');
@@ -3187,6 +3624,7 @@
       state.ui.tab = tabKey;
       saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
+      if (tabKey === 'feed') ensureCalendar(false);
       return;
     }
     if (act === 'goto-shortcuts') {
@@ -3217,6 +3655,9 @@
     if (act === 'chat-filter') { state.ui.chatFilter = el.getAttribute('data-val'); saveSoon(); render(); return; }
     if (act === 'chat-toggle') { toggleChatStatus(el.getAttribute('data-id')); return; }
     if (act === 'chat-to-approval') { chatToApproval(el.getAttribute('data-id')); return; }
+    if (act === 'chat-opinion-open') { chatOpinionToggle(el.getAttribute('data-id')); return; }
+    if (act === 'chat-opinion-cancel') { chatRuntime.opinionId = null; chatRuntime.opinionText = ''; render(); return; }
+    if (act === 'chat-opinion-save') { chatSaveOpinion(el.getAttribute('data-id')); return; }
     if (act === 'chat-delete') {
       var cid = el.getAttribute('data-id');
       state.chat = state.chat.filter(function (x) { return x.id !== cid; });
@@ -3240,6 +3681,23 @@
     }
 
     /* 📷 피드 */
+    if (act === 'feed-view') { state.feed.view = el.getAttribute('data-val') === 'list' ? 'list' : 'grid'; saveSoon(); render(); return; }
+    if (act === 'feed-open') { state.ui.feedOpenId = el.getAttribute('data-key'); state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
+    if (act === 'feed-close') { state.ui.feedOpenId = null; state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
+    if (act === 'feed-narr-toggle') { state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); return; }
+    if (act === 'feed-copy-narr') {
+      var nk = el.getAttribute('data-key');
+      var nit = findCalItemByKey(nk);
+      if (!nit || !nit.narration) return;
+      copyText(nit.narration).then(function (ok) { toast(ok ? '🎙 내레이션을 복사했어!' : '복사가 막혔어요.'); });
+      return;
+    }
+    if (act === 'cal-region') {
+      var rg = el.getAttribute('data-region') || '';
+      if (rg === 'all') rg = '';
+      state.ui.regionFilter = (rg && rg === state.ui.regionFilter) ? '' : rg;
+      saveSoon(); render(); return;
+    }
     if (act === 'feed-compose-toggle') { state.feed.open = !state.feed.open; saveSoon(); render(); return; }
     if (act === 'feed-compose-cancel') { state.feed.open = false; saveSoon(); render(); return; }
     if (act === 'feed-like') { feedToggleLike(el.getAttribute('data-key')); return; }
@@ -3274,6 +3732,7 @@
     if (act === 'ap-opinion-cancel') { state.ui.opEditing = null; saveSoon(); render(); return; }
     if (act === 'ap-opinion-save') { apSaveOpinion(el.getAttribute('data-id')); return; }
     if (act === 'ap-reask') { apReask(el.getAttribute('data-id')); return; }
+    if (act === 'ap-log-toggle') { state.ui.apLogOpen = !state.ui.apLogOpen; saveSoon(); render(); return; }
 
     /* 카오모지 */
     if (act === 'moji-cat') { state.ui.mojiCat = el.getAttribute('data-val'); saveSoon(); render(); return; }
@@ -3390,7 +3849,7 @@
       if (nm < 1) { nm = 12; ny--; } else if (nm > 12) { nm = 1; ny++; }
       state.cal.year = ny; state.cal.month = nm;
       var prefix = ny + '-' + pad2(nm);
-      var inMonth = (state.cal.items || []).filter(function (x) { return x.date.slice(0, 7) === prefix; });
+      var inMonth = (calVisibleItems() || []).filter(function (x) { return x.date.slice(0, 7) === prefix; });
       state.cal.selected = inMonth.length ? inMonth[0].date : (prefix + '-01');
       saveSoon(); render();
       return;
@@ -3435,6 +3894,7 @@
     if (key === 'edit-title') { state.edit.titleText = el.value; saveSoon(); updateOrderOnly(); return; }
     if (key === 'edit-sub') { state.edit.subText = el.value; saveSoon(); updateOrderOnly(); return; }
     if (key === 'story-opinion') { storyRuntime.opinionText = el.value; return; }
+    if (key === 'chat-opinion') { chatRuntime.opinionText = el.value; return; }
     if (key === 'feed-title') { state.feed.draft.title = el.value; saveSoon(); return; }
     if (key === 'feed-body') { state.feed.draft.body = el.value; saveSoon(); return; }
     if (key === 'feed-img') { state.feed.draft.img = el.value; saveSoon(); return; }
@@ -3548,6 +4008,7 @@
     seedRoomSeen();
     render();
     if (state.ui.tab === 'calendar' && state.sync.url) ensureCalendar(false);
+    if (state.ui.tab === 'feed' && state.sync.url) ensureCalendar(false);
     if (state.sync.url && state.sync.auto && state.sync.dirty > 0) scheduleAutoSync();
   }
 
