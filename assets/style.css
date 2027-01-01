@@ -563,6 +563,7 @@ select.chip-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px va
 .send-btn {
   flex: 0 0 auto; height: 36px; padding: 0 16px; border: 0; border-radius: 999px;
   background: var(--accent); color: #fff; font-size: 13px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
   touch-action: manipulation;
   transition: transform 120ms ease-out, background 120ms ease-out;
 }
@@ -1012,6 +1013,14 @@ body.room-open .foot { display: none; }
   .cal-bar { flex-wrap: wrap; }
   .cal-bar-acts { margin-left: auto; }
   .reel-stage { max-width: 196px; }
+}
+@media (max-width: 380px) {
+  /* 아주 좁은 폰에서도 헤더(브랜드·배지·버튼 3개·바로가기)가 한 줄에 들어가게 */
+  .appbar-acts { gap: 4px; }
+  .hdr-btn.cal-btn, .hdr-btn.theme-btn, .appbar-acts .hdr-btn.refresh-btn { width: 34px; min-width: 34px; height: 34px; }
+  .appbar-acts .hdr-btn:not(.cal-btn):not(.refresh-btn):not(.theme-btn) { height: 34px; padding: 0 7px; }
+  .hdr-badge { font-size: 11px; padding: 4px 7px; }
+  .brand { font-size: 21px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
