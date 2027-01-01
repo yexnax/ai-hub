@@ -1481,7 +1481,7 @@
       if (isMemberDmId(r)) preview = (last.from === '예나님' ? '예나님: ' : '') + flat;
       else preview = (last.from === '예나님' ? '예나님' : shortName(last.from)) + ' · ' + flat;
     } else {
-      preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : (meta.ai ? '아직 메시지가 없어요. 예나님도 바로 끼어들어 보낼 수 있어요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요');
+      preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : '';
     }
     var unread = unreadCount(r);
     var totalBadge = unread + pendN;
@@ -1543,7 +1543,7 @@
       if (key !== prevDay) { prevDay = key; sep = '<div class="day-sep"><span>' + esc(fmtDay(m.ts)) + '</span></div>'; }
       return sep + chatMsgHTML(m);
     }).join('');
-    var listHTML = rows || '<div class="empty">조건에 맞는 메시지가 없어. 아래 입력창에 새 메시지를 남겨 봐 ˙ᵕ˙</div>';
+    var listHTML = rows || '';
 
     var side = '';
     if (meta.approval) {
