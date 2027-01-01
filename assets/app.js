@@ -4375,10 +4375,11 @@
       })).then(function(pts){
         pts = pts.filter(Boolean);
         if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
-        function seg(pt){ return pt.lng + ',' + pt.lat + ',' + encodeURIComponent(pt.name) + ',,'; }
         var dest = pts[pts.length - 1];
-        var vias = pts.slice(0, -1).map(seg).join(':');
-        var url = 'https://map.naver.com/p/directions/-/' + seg(dest) + '/' + (vias || '-') + '/car';
+        var vias = pts.slice(0, -1).slice(0, 5);
+        var url = 'nmap://route/car?dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
+          + vias.map(function(pt,i){ return '&v' + (i+1) + 'lat=' + pt.lat + '&v' + (i+1) + 'lng=' + pt.lng + '&v' + (i+1) + 'name=' + encodeURIComponent(pt.name); }).join('')
+          + '&appname=' + encodeURIComponent(location.href);
         if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
       });
       return;
