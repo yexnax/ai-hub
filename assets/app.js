@@ -12,7 +12,7 @@
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
   var MEMBERS = [
-    { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님', short: '예나님', ava: '예', color: 'linear-gradient(135deg,#F58529,#DD2A7B 55%,#8134AF)' },
+    { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님', short: '예나님', ava: '예', color: 'linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF,#515BD4)' },
     { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클', short: '폴드노트북', ava: '폴노', color: '#0095F6' },
     { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클', short: '알도큐브', ava: '알피', color: '#00A8C6' },
     { name: '아이폰14·레노버 P11 피클', kind: 'pickle', role: '영상 최종 편집 · 품질 검수', device: '아이폰14·레노버 P11 피클', short: '아이폰P11', ava: '아피', color: '#3D5AFE' },
@@ -265,7 +265,7 @@
   ];
 
   var STORE_KEY = 'yexna_ai_hub_v1';
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
 
   /* ══════════════════════════════════════════════════════════════
      5. 유틸
@@ -442,22 +442,34 @@
   }
 
   function syncUrl() { return (state.sync.url || '').trim(); }
+  function isSyncUrl(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(String(u || '').trim()); }
 
-  function getJson(url) {
-    return fetch(url, { method: 'GET', redirect: 'follow', cache: 'no-store' }).then(function (r) {
+  // 20초 타임아웃 + 캐시 무효화(no-store) — 응답이 없으면 busy가 영구히 걸리지 않게
+  function fetchJsonWithTimeout(url, init, ms) {
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = null;
+    if (ctl) timer = setTimeout(function () { try { ctl.abort(); } catch (e) { /* noop */ } }, ms || 20000);
+    if (ctl) init.signal = ctl.signal;
+    return fetch(url, init).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
+    }).then(function (data) {
+      if (timer) clearTimeout(timer);
+      return data;
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw (err && err.name === 'AbortError') ? new Error('시간 초과 — 잠시 뒤 다시 시도해 주세요') : err;
     });
   }
+  function getJson(url) {
+    return fetchJsonWithTimeout(url, { method: 'GET', redirect: 'follow', cache: 'no-store' }, 20000);
+  }
   function postJson(url, payload) {
-    return fetch(url, {
-      method: 'POST', redirect: 'follow',
+    return fetchJsonWithTimeout(url, {
+      method: 'POST', redirect: 'follow', cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    });
+    }, 20000);
   }
   function withQuery(url, q) {
     return url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
@@ -466,7 +478,7 @@
   function doPing() {
     var url = syncUrl();
     if (!url) { toast('Apps Script 웹앱 URL을 먼저 넣어 주세요.'); return Promise.resolve(false); }
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) {
+    if (!isSyncUrl(url)) {
       toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec 를 넣어 주세요.');
       return Promise.resolve(false);
     }
@@ -503,15 +515,15 @@
 
   function doSync(manual) {
     var url = syncUrl();
-    if (!url) { if (manual) toast('Apps Script 웹앱 URL을 먼저 넣어 주세요.'); return Promise.resolve(false); }
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) {
+    if (!url) { if (manual) toast('시트 연결 전이에요 — 연동 탭에서 웹앱 URL을 먼저 넣어 주세요.'); return Promise.resolve(false); }
+    if (!isSyncUrl(url)) {
       if (manual) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
       return Promise.resolve(false);
     }
-    if (syncRuntime.busy) return Promise.resolve(false);
+    if (syncRuntime.busy) { if (manual) toast('이미 동기화 중이에요… 잠깐만 ˙ᵕ˙'); return Promise.resolve(false); }
     syncRuntime.busy = true;
-    if (manual) { state.sync.lastMsg = '동기화 중…'; renderSyncOnly(); }
-    return postJson(url, {
+    if (manual) { state.sync.lastMsg = '동기화 중…'; renderSyncOnly(); setRefreshSpin(true); }
+    return postJson(withQuery(url, 't=' + Date.now()), {
       action: 'sync', client: 'ai-hub-web', appVersion: APP_VERSION,
       syncedAt: new Date().toISOString(),
       chat: state.chat,
@@ -535,6 +547,7 @@
     }).then(function (v) {
       syncRuntime.busy = false;
       renderSyncPill();
+      if (manual) setRefreshSpin(false);
       return v;
     });
   }
@@ -685,7 +698,7 @@
       var m = memberOf(roomId.slice(3));
       if (m) return { id: roomId, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
-    return { id: 'all', name: '전체 공용 방', short: '전체 공용 방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#5B51D8)', sub: '예나님 + AI 9명 · 단체톡' };
+    return { id: 'all', name: '전체 공용 방', short: '전체 공용 방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
   }
   function unreadCount(roomId) {
     var seen = (state.ui.roomSeen || {})[roomId] || 0;
@@ -906,6 +919,8 @@
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
     app.innerHTML = html;
+    // 새로고침 중에 화면이 다시 그려져도 회전 표시가 이어지게
+    if (refreshRuntime && refreshRuntime.busy) setRefreshSpin(true);
     if (opts.focusId) {
       var f = $(opts.focusId);
       if (f) {
@@ -1459,6 +1474,7 @@
       + '    <button type="button" class="btn btn-accent" data-act="sync-ping">연결 테스트</button>'
       + '    <button type="button" class="btn btn-green" data-act="sync-now">지금 동기화</button>'
       + '    <button type="button" class="btn" data-act="sync-pull">시트에서 불러오기</button>'
+      + '    <button type="button" class="btn" data-act="global-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button>'
       + '    <button type="button" class="btn btn-blue" data-act="sync-backup">JSON 백업</button>'
       + '    <button type="button" class="btn btn-blue" data-act="sync-restore">JSON 복원</button>'
       + '    <input id="restoreFile" type="file" accept="application/json,.json" data-change="restore-file" hidden>'
@@ -1659,7 +1675,7 @@
   /* ══════════════════════════════════════════════════════════════
      15-B. 📅 캠페인 달력 (예나 현황판 🔥 제작 · 🎬 상세 읽기 전용)
      ══════════════════════════════════════════════════════════════ */
-  var calRuntime = { busy: false };
+  var calRuntime = { busy: false, busySince: 0, waiter: null };
 
   function sheetUrl() {
     var first = SHORTCUTS[0] && SHORTCUTS[0].items && SHORTCUTS[0].items[0];
@@ -1724,24 +1740,28 @@
   }
   function ensureCalendar(force) {
     var url = syncUrl();
-    if (!url) return;
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) return;
+    if (!isSyncUrl(url)) return;
     var c = state.cal;
     var fresh = c.updatedAt && (Date.now() - Date.parse(c.updatedAt) < 30000);
     if (!force && fresh && c.items && c.items.length) return;
     loadCalendar(!!force);
   }
-  function loadCalendar(manual) {
+  function loadCalendar(manual, quiet) {
     var url = syncUrl();
-    if (!url) { if (manual) toast('연동 탭에서 Apps Script URL을 먼저 연결해 주세요.'); return Promise.resolve(false); }
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) {
-      if (manual) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
+    if (!url) { if (manual && !quiet) toast('연동 탭에서 Apps Script URL을 먼저 연결해 주세요.'); return Promise.resolve(false); }
+    if (!isSyncUrl(url)) {
+      if (manual && !quiet) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
       return Promise.resolve(false);
     }
-    if (calRuntime.busy) return Promise.resolve(false);
-    calRuntime.busy = true;
-    if (manual) toast('캠페인 달력을 불러오는 중…');
-    return getJson(withQuery(url, 'action=calendar&t=' + Date.now()))
+    // 25초 넘게 busy가 안 풀리면(멈춘 요청) 새 요청을 막지 않는다
+    if (calRuntime.busy && (Date.now() - calRuntime.busySince) < 25000) {
+      // 이미 불러오는 중이면 그 요청의 결과를 같이 기다린다(무반응으로 끝나지 않게)
+      if (calRuntime.waiter) return calRuntime.waiter;
+      return Promise.resolve(false);
+    }
+    calRuntime.busy = true; calRuntime.busySince = Date.now();
+    if (manual && !quiet) toast('캠페인 달력을 불러오는 중…');
+    var p = getJson(withQuery(url, 'action=calendar&t=' + Date.now()))
       .then(function (data) {
         if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
         var items = normCalItems(data.items);
@@ -1750,22 +1770,120 @@
         state.cal.lastMsg = '달력 ' + items.length + '건 불러옴 ✅';
         saveState();
         if (state.ui.tab === 'calendar') render();
-        if (manual) toast('📅 캠페인 달력 ' + items.length + '건 불러오기 완료');
+        if (manual && !quiet) toast('📅 캠페인 달력 ' + items.length + '건 불러오기 완료');
         return true;
       })
       .catch(function (err) {
         state.cal.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
         saveState();
         if (state.ui.tab === 'calendar') render();
-        if (manual) toast('달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+        if (manual && !quiet) toast('달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
         return false;
       })
-      .then(function (v) { calRuntime.busy = false; return v; });
+      .then(function (v) {
+        calRuntime.busy = false;
+        if (calRuntime.waiter === p) calRuntime.waiter = null;
+        return v;
+      });
+    calRuntime.waiter = p;
+    return p;
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     15-C. ↻ 새로고침 — 헤더·달력·연동 어느 탭에서 눌러도 반드시 반응
+        · 연동 URL 있음: 시트(pull) + 달력(calendar) 동시 재조회 (cache no-store + t=)
+        · 미연결: 로컬 상태 저장 + 현재 탭 DOM 즉시 다시 그림
+     ══════════════════════════════════════════════════════════════ */
+  var refreshRuntime = { busy: false, startedAt: 0 };
+
+  function setRefreshSpin(on) {
+    var btns = document.querySelectorAll('[data-act="global-refresh"],[data-act="cal-refresh"],[data-act="sync-pull"],[data-act="sync-now"]');
+    for (var i = 0; i < btns.length; i++) {
+      if (on) btns[i].classList.add('spinning'); else btns[i].classList.remove('spinning');
+      if (btns[i].classList.contains('refresh-btn')) btns[i].setAttribute('aria-busy', on ? 'true' : 'false');
+    }
+  }
+
+  function localRefresh() {
+    saveState();
+    render();          // 현재 탭 DOM 즉시 다시 그림 (탭·배지·동기화 표시도 render 안에서 갱신)
+    renderSyncPill();
+  }
+
+  function focusSyncUrl() {
+    if (state.ui.tab !== 'sync') return;
+    var inp = $('syncUrl');
+    if (!inp) return;
+    try { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* noop */ }
+    try { inp.focus(); } catch (e) { /* noop */ }
+    inp.classList.remove('input-flash'); void inp.offsetWidth; inp.classList.add('input-flash');
+  }
+
+  function pullFromSheet() {
+    var url = syncUrl();
+    if (!isSyncUrl(url)) return Promise.resolve(false);
+    return getJson(withQuery(url, 'action=pull&t=' + Date.now()))
+      .then(function (data) {
+        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+        if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
+        if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
+        state.sync.lastSync = new Date().toISOString();
+        state.sync.dirty = 0;
+        state.sync.lastMsg = '시트에서 불러오기 완료 ✅ 채팅 ' + state.chat.length + ' · 결재 ' + allApprovals().length + '건';
+        saveState();
+        return true;
+      })
+      .catch(function (err) {
+        state.sync.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
+        saveState();
+        return false;
+      });
+  }
+
+  function refreshAll(opts) {
+    opts = opts || {};
+    if (refreshRuntime.busy) {
+      toast('새로고침 중이에요… 잠깐만 ˙ᵕ˙');
+      return Promise.resolve(false);
+    }
+    refreshRuntime.busy = true; refreshRuntime.startedAt = Date.now();
+    setRefreshSpin(true);
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* noop */ }
+
+    var url = syncUrl();
+    var online = isSyncUrl(url);
+
+    function finish(msg) {
+      var wait = Math.max(0, 650 - (Date.now() - refreshRuntime.startedAt));
+      setTimeout(function () {
+        setRefreshSpin(false);
+        refreshRuntime.busy = false;
+        if (msg) toast(msg);
+      }, wait);
+    }
+
+    if (!online) {
+      localRefresh();
+      finish(!url ? '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙' : 'URL 형식이 아니에요 — 연동 탭에서 확인해 주세요');
+      return Promise.resolve(false);
+    }
+
+    return Promise.all([pullFromSheet(), loadCalendar(true, true)]).then(function (res) {
+      var pulled = !!res[0], cal = !!res[1];
+      localRefresh();
+      var msg;
+      if (pulled && cal) msg = '새로고침 완료 ˙ᵕ˙';
+      else if (cal) msg = '달력은 새로고침됐어요 ˙ᵕ˙ (시트 동기화는 잠시 실패)';
+      else if (pulled) msg = '시트는 새로받았어요 ˙ᵕ˙ (달력만 실패)';
+      else msg = '새로고침 실패 — 연동 탭에서 URL·배포 권한을 확인해 주세요';
+      finish(msg);
+      return pulled;
+    });
   }
 
   function calendarHTML() {
     var url = syncUrl();
-    var urlOk = !!url && /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url);
+    var urlOk = isSyncUrl(url);
     var c = state.cal;
     var head = '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">📅 캠페인 달력</h1>'
@@ -1781,6 +1899,7 @@
         + '  <div class="cal-empty-acts">'
         + '    <button type="button" class="btn btn-accent" data-act="goto-sync">연동 설정 바로가기</button>'
         + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
+        + '    <button type="button" class="btn" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button>'
         + '  </div>'
         + '  <p class="tiny muted">아직 URL이 연결되지 않아 가짜 캠페인 데이터는 표시하지 않아요.</p>'
         + '</section>';
@@ -1794,7 +1913,7 @@
           + '  <div class="cal-empty-ic">⚠️</div>'
           + '  <p class="cal-empty-msg">캠페인 달력을 불러오지 못했어요.<br><span class="tiny muted">' + esc(c.lastMsg || '') + '</span></p>'
           + '  <div class="cal-empty-acts">'
-          + '    <button type="button" class="btn btn-accent" data-act="cal-refresh">↻ 다시 불러오기</button>'
+          + '    <button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button>'
           + '    <button type="button" class="btn" data-act="goto-sync">연동 설정</button>'
           + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
           + '  </div>'
@@ -1804,7 +1923,7 @@
         + '<section class="cal-empty">'
         + '  <div class="cal-empty-ic">📅</div>'
         + '  <p class="cal-empty-msg">캠페인 달력을 불러오는 중…</p>'
-        + '  <div class="cal-empty-acts"><button type="button" class="btn btn-accent" data-act="cal-refresh">↻ 새로고침</button></div>'
+        + '  <div class="cal-empty-acts"><button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
         + '</section>';
     }
 
@@ -1856,7 +1975,7 @@
       + '    <div class="cal-month"><button type="button" class="cal-nav" data-act="cal-move" data-dir="-1" aria-label="이전 달">‹</button>'
       + '      <strong>' + v.year + '년 ' + v.month + '월</strong>'
       + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
-      + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh">↻ 새로고침</button></div>'
+      + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
       + '  </div>'
       + '  <div class="cal-grid">' + cells + '</div>'
       + legend
@@ -1898,6 +2017,7 @@
       window.scrollTo({ top: 0, behavior: 'auto' });
       return;
     }
+    if (act === 'global-refresh') { refreshAll(); return; }
     if (act === 'open-calendar') {
       state.ui.tab = 'calendar'; saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1955,21 +2075,34 @@
     }
 
     /* 연동·관리 */
-    if (act === 'sync-ping') { doPing(); return; }
-    if (act === 'sync-now') { doSync(true); return; }
+    if (act === 'sync-ping') {
+      if (!syncUrl()) { toast('시트 연결 전이에요 — 연동 탭에서 웹앱 URL을 먼저 넣어 주세요.'); focusSyncUrl(); return; }
+      doPing(); return;
+    }
+    if (act === 'sync-now') {
+      if (!syncUrl()) { localRefresh(); focusSyncUrl(); toast('시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙'); return; }
+      if (!isSyncUrl(syncUrl())) { focusSyncUrl(); toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec'); return; }
+      doSync(true); return;
+    }
     if (act === 'sync-pull') {
       var u = syncUrl();
-      if (!u) { toast('Apps Script 웹앱 URL을 먼저 넣어 주세요.'); return; }
+      if (!isSyncUrl(u)) {
+        localRefresh(); focusSyncUrl();
+        toast(u ? 'URL 형식이 아니에요 — 연동 탭에서 확인해 주세요' : '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙');
+        return;
+      }
+      if (refreshRuntime.busy) { toast('새로고침 중이에요… 잠깐만 ˙ᵕ˙'); return; }
+      refreshRuntime.busy = true; refreshRuntime.startedAt = Date.now();
+      setRefreshSpin(true);
       toast('시트에서 불러오는 중…');
-      getJson(withQuery(u, 'action=pull&t=' + Date.now())).then(function (data) {
-        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
-        if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
-        if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
-        state.sync.lastMsg = '시트에서 불러오기 완료 ✅ 채팅 ' + state.chat.length + ' · 결재 ' + allApprovals().length + '건';
-        saveState(); render(); toast('시트에서 불러왔어 ✅');
-      }).catch(function (err) {
-        state.sync.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
-        saveState(); render(); toast('불러오기 실패 — URL·배포를 확인해 주세요.');
+      pullFromSheet().then(function (ok) {
+        var wait = Math.max(0, 650 - (Date.now() - refreshRuntime.startedAt));
+        setTimeout(function () {
+          refreshRuntime.busy = false;
+          localRefresh();
+          setRefreshSpin(false);
+          toast(ok ? '시트에서 불러왔어 ✅' : '불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+        }, wait);
       });
       return;
     }
@@ -1994,7 +2127,7 @@
     }
 
     /* 📅 캠페인 달력 */
-    if (act === 'cal-refresh') { ensureCalendar(true); return; }
+    if (act === 'cal-refresh') { refreshAll(); return; }
     if (act === 'cal-move') {
       var dir = Number(el.getAttribute('data-dir')) || 1;
       var cv = calViewState();
@@ -2126,6 +2259,7 @@
     version: APP_VERSION,
     getState: function () { return state; },
     buildOrderSheet: buildOrderSheet,
-    approvalCount: function () { return allApprovals().length; }
+    approvalCount: function () { return allApprovals().length; },
+    refresh: function () { return refreshAll(); }
   };
 })();

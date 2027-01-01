@@ -8,10 +8,10 @@
 <meta name="description" content="아지트 — 예나 · AI 9명 공용 (채팅방 · 결재 대기 · 카오모지 · 견본판 · 연동)">
 <meta name="robots" content="noindex, nofollow">
 <title>아지트</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%233797F0'/><stop offset='1' stop-color='%235B51D8'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><text x='50' y='70' font-size='58' font-weight='800' text-anchor='middle' fill='white'>아</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%23F58529'/><stop offset='0.35' stop-color='%23DD2A7B'/><stop offset='0.65' stop-color='%238134AF'/><stop offset='1' stop-color='%23515BD4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><text x='50' y='70' font-size='58' font-weight='800' text-anchor='middle' fill='white'>아</text></svg>">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=2">
 </head>
 <body>
 <header class="appbar">
@@ -20,6 +20,9 @@
     <div class="appbar-acts">
       <span class="sync-pill" id="syncPill"><i></i><span class="sp-txt">시트 연동 전</span></span>
       <span class="hdr-badge" id="headBadge">완수율 0%</span>
+      <button type="button" class="hdr-btn refresh-btn" id="hdrRefresh" data-act="global-refresh" aria-label="새로고침" title="새로고침">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.2v5.6h-5.6"/></svg>
+      </button>
       <button type="button" class="hdr-btn cal-btn" data-act="open-calendar" aria-label="캠페인 달력" title="캠페인 달력"><span class="cal-emoji">📅</span></button>
       <button type="button" class="hdr-btn" data-act="goto-shortcuts" aria-label="바로가기" title="바로가기">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>
@@ -48,7 +51,7 @@
   <div class="wrap"><div class="empty">이 허브는 JavaScript가 필요해요. 브라우저 설정에서 JavaScript를 켜 주세요.</div></div>
 </noscript>
 
-<script src="design-data.js"></script>
-<script src="assets/app.js"></script>
+<script src="design-data.js?v=2"></script>
+<script src="assets/app.js?v=2"></script>
 </body>
 </html>
