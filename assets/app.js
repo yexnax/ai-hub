@@ -1266,8 +1266,7 @@
       var active = state.ui.tab === t.key ? ' active' : '';
       var badge = '';
       /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
-      if (t.key === 'chat' && pendingAp > 0) badge = '<span class="tb-badge" title="미처리 결재 ' + pendingAp + '건">' + (pendingAp > 99 ? '99+' : pendingAp) + '</span>';
-      else if (t.key === 'chat' && unread > 0) badge = '<span class="tb-dot"></span>';
+      if (t.key === 'chat' && unread > 0) badge = '<span class="tb-badge" title="안 읽음 ' + unread + '개">' + (unread > 99 ? '99+' : unread) + '</span>';
       return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
         + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
