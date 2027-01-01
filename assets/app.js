@@ -4375,9 +4375,11 @@
       })).then(function(pts){
         pts = pts.filter(Boolean);
         if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
-        var dest = pts[pts.length - 1];
-        var vias = pts.slice(0, -1).slice(0, 5);
-        var url = 'nmap://route/car?dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
+        var home = { lat: '37.4563', lng: '126.7052', name: '집 (인천)' };
+        try { var savedHome = JSON.parse(localStorage.getItem('yexna_home') || 'null'); if (savedHome && savedHome.lat) home = savedHome; } catch(e) {}
+        var dest = home;
+        var vias = pts.slice(0, 5);
+        var url = 'nmap://route/car?slat=' + home.lat + '&slng=' + home.lng + '&sname=' + encodeURIComponent(home.name) + '&dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
           + vias.map(function(pt,i){ return '&v' + (i+1) + 'lat=' + pt.lat + '&v' + (i+1) + 'lng=' + pt.lng + '&v' + (i+1) + 'name=' + encodeURIComponent(pt.name); }).join('')
           + '&appname=' + encodeURIComponent(location.href);
         if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
