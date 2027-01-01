@@ -978,6 +978,7 @@
     return state.chat.filter(function (m) { return m.status === '완수 ✅'; }).length;
   }
   function apPendingCount() {
+    return 0;
     return allApprovals().filter(function (it) {
       var st = getApState(it.id).status;
       return it.cat !== 'waiting' && (st === 'todo' || st === 'opinion' || st === 'reask');
@@ -1683,6 +1684,7 @@
     if (changed) { saveSoon(); markDirty(); }
   }
   function inlineApprovalCardHTML(it, opts) {
+    return '';
     opts = opts || {};
     var st = getApState(it.id);
     var info = AP_STATUS[st.status] || AP_STATUS.todo;
@@ -1758,6 +1760,7 @@
       + '</div></article>';
   }
   function roomLedgerHTML(roomId, msgs) {
+    return '';
     if (!isMemberDmId(roomId)) return '';
     var peer = roomId.slice(3);
     var referenced = {};
