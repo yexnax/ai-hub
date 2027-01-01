@@ -831,7 +831,7 @@
     var raw = String(roomId == null ? '' : roomId).trim();
     if (!raw) return 'all';
     var low = raw.toLowerCase();
-    if (low === 'all' || raw === '전체' || raw === '전체 톡방' || raw === '공용') return 'all';
+    if (low === 'all' || raw === '전체' || raw === '전체 채팅방' || raw === '공용') return 'all';
     if (low === 'approval' || low === 'approvals' || raw === '결재' || raw === '결재 요청 방' || raw === '결재요청') return 'approval';
     if (low.indexOf('dm:') === 0) {
       var inner = raw.slice(3).trim();
@@ -949,7 +949,7 @@
       return { id: r, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
     if (isAiRoomId(r)) return aiRoomMeta(r);
-    return { id: 'all', name: '전체 톡방', short: '전체 톡방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
+    return { id: 'all', name: '전체 채팅방', short: '전체 채팅방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
   }
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
@@ -1433,7 +1433,7 @@
     /* 결재 요청 방은 수신함에서 분리 — 각 결재 건은 담당 AI의 원래 1:1 DM 방 인라인 카드·스토리 뷰어에서 처리하고,
        기존 결재 요청 방 로그 데이터는 그대로 보존합니다. */
     var commonRows = '<div class="room-list">' + roomRowHTML('all') + '</div>';
-    /* 1:1 DM 수신함 — 실제 메시지 또는 approvals[] 미처리 결재가 있는 AI 방을 전체 톡방 바로 아래 맨 위로 정렬 */
+    /* 1:1 DM 수신함 — 실제 메시지 또는 approvals[] 미처리 결재가 있는 AI 방을 전체 채팅방 바로 아래 맨 위로 정렬 */
     var dmMembers = AI_MEMBERS.map(function (m, idx) {
       var rid = 'dm:' + m.name;
       var msgs = roomMessages(rid).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
@@ -1461,7 +1461,7 @@
 
     return ''
       + notesTray
-      + '<div class="inbox-sec">전체 톡방</div>'
+      + '<div class="inbox-sec">전체 채팅방</div>'
       + commonRows
       + '<div class="inbox-sec">1:1 DM <span>예나님 ↔ AI ' + AI_MEMBERS.length + '명</span></div>'
       + dmRows
@@ -1632,7 +1632,7 @@
   }
   /* ══════════════════════════════════════════════════════════════
      11-A-2. 💳 채팅방 인라인 결재 카드 (v1.5.1)
-        · 원래 채팅방(전체 톡방 · 1:1 DM · AI 대화방) 안에서 결재 요청 메시지를
+        · 원래 채팅방(전체 채팅방 · 1:1 DM · AI 대화방) 안에서 결재 요청 메시지를
           컬러 강조 카드로 렌더하고 ✓ 승인 · ✕ 거절 · 💬 의견 남기기를 바로 처리
         · ✅ 결재 탭 · 스토리 뷰어 · 피드 탭 · 스토리 링 모두 같은 state.approvals 를 읽어 즉시 동기화
         · approvalId 없는 '결재 필요' 메시지도 즉시 결재 항목을 만들어 연결
@@ -2173,7 +2173,7 @@
     }
 
     var roomForDm = mem.key === 'owner' ? 'all' : ('dm:' + mem.key);
-    var actions = '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 ' + (mem.key === 'owner' ? '전체 톡방 열기' : '1:1 DM 열기') + '</button>';
+    var actions = '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 ' + (mem.key === 'owner' ? '전체 채팅방 열기' : '1:1 DM 열기') + '</button>';
 
     box.hidden = false;
     box.innerHTML = '<div class="sv-overlay" data-act="story-close" aria-hidden="true"></div>'
@@ -3229,7 +3229,7 @@
     var m = addChat('예나님', '전체', o.full, '요청', 'all');
     if (!m) { toast('주문서가 비어 있어.'); return; }
     render();
-    toast('💬 전체 톡방에 주문서를 올렸어! (상태: 요청)');
+    toast('💬 전체 채팅방에 주문서를 올렸어! (상태: 요청)');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -4779,7 +4779,7 @@
       markRoomSeen(roomId);
       state.draft.chatText = '';
       saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
-      var roomLabel = roomId === 'all' ? '전체 톡방' : (roomId === 'approval' ? '결재 요청 방' : (isAiRoomId(roomId) ? 'AI 대화방' : '1:1 DM'));
+      var roomLabel = roomId === 'all' ? '전체 채팅방' : (roomId === 'approval' ? '결재 요청 방' : (isAiRoomId(roomId) ? 'AI 대화방' : '1:1 DM'));
       toast(roomLabel + '에 보냈어! ' + (status === '완수 ✅' ? '' : '˙ᵕ˙'));
     }
     if (act === 'feed-post') { submitFeedPost(); }
