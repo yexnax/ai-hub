@@ -2429,11 +2429,11 @@
         + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
         + '</dl>'
         + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
-        + (cap
-          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>✍️ 캡션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
-          : '')
-        + (narr
+        + (narr && state.ui.feedNarrOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
+          : '')
+        + (cap && state.ui.feedCapOpen
+          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>✍️ 캡션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
           : '')
         + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
         + '</div>';
@@ -4330,8 +4330,8 @@
     if (act === 'feed-view') { state.feed.view = el.getAttribute('data-val') === 'list' ? 'list' : 'grid'; saveSoon(); render(); return; }
     if (act === 'feed-open') { state.ui.feedOpenId = el.getAttribute('data-key'); state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
     if (act === 'feed-close') { state.ui.feedOpenId = null; state.ui.feedNarrOpen = false; saveSoon(); render(); return; }
-    if (act === 'feed-narr-toggle') { state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); return; }
-    if (act === 'feed-cap-toggle') { state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); return; }
+    if (act === 'feed-narr-toggle') { var sc1 = document.querySelector('.fd-sheet'); var y1 = sc1 ? sc1.scrollTop : 0; state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); var ns1 = document.querySelector('.fd-sheet'); if (ns1) ns1.scrollTop = y1; return; }
+    if (act === 'feed-cap-toggle') { var sc2 = document.querySelector('.fd-sheet'); var y2 = sc2 ? sc2.scrollTop : 0; state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); var ns2 = document.querySelector('.fd-sheet'); if (ns2) ns2.scrollTop = y2; return; }
     if (act === 'feed-copy-cap') { var cit = findCalItemByKey(el.getAttribute('data-key')); if (cit && cit.caption) copyText(cit.caption).then(function (ok) { toast(ok ? '캡션을 복사했어!' : '복사가 막혔어요.'); }); return; }
     if (act === 'feed-copy-narr') {
       var nk = el.getAttribute('data-key');
