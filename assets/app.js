@@ -314,8 +314,7 @@
     { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
-    { key: 'posted', label: '피드', short: '피드', icon: 'calendar' },
-    { key: 'shorts', label: '숏폼', short: '숏폼', icon: 'film' },
+    { key: 'posted', label: '게시', short: '게시', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
@@ -1321,8 +1320,7 @@
     else if (tab === 'sync') html = syncHTML();
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
-    else if (tab === 'posted') html = postedHTML('feed');
-    else if (tab === 'shorts') html = postedHTML('shorts');
+    else if (tab === 'posted') html = postedHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
     if (noteRuntime.open) renderNoteSheet();
@@ -4108,12 +4106,13 @@
       + '</section>'
       + src;
   }
-  function postedHTML(kind) {
-    var items = (state.cal.items || []).filter(function (it) { if (!/제출 완료|완료/.test(it.status || '')) return false; var short = /릴스|쇼츠|틱톡|샤오홍슈|숏폼|클립/.test((it.platform || '') + ' ' + (it.channel || '')); return kind === 'shorts' ? short : !short; })
+  function postedHTML() {
+    var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); })
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
     return '<section class="posted-grid">' + items.map(function (it) {
-      var inner = (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
+      var fmt = /릴스/.test(it.platform||'') ? '릴스' : /쇼츠/.test(it.platform||'') ? '쇼츠' : /틱톡/.test(it.platform||'') ? '틱톡' : /샤오홍슈/.test(it.platform||'') ? '샤오홍슈' : /블로그/.test(it.platform||'') ? '블로그' : /스레드/.test(it.platform||'') ? '스레드' : /피드/.test(it.platform||'') ? '피드' : '';
+      var inner = (fmt ? '<span class="posted-fmt">' + fmt + '</span>' : '') + (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
         + '<span class="posted-date">' + esc(it.date.slice(5).replace('-', '/')) + '</span>'
         + '<span class="posted-name">' + esc(it.title) + '</span>';
       return it.submitUrl
