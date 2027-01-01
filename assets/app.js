@@ -2423,7 +2423,7 @@
   }
   function feedHTML() {
     var cards = feedCards();
-    var view = state.feed.view === 'list' ? 'list' : 'grid';
+    var view = 'photo';
     var urlOk = isSyncUrl(syncUrl());
     var region = state.ui.regionFilter || '';
     var calFailed = /실패/.test(state.cal.lastMsg || '');
@@ -2431,10 +2431,7 @@
       + '<div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
       + '<p class="ph-sub">예나 현황판 <b>캠페인</b>과 AI <b>결과물</b>을 인스타 프로필 그리드처럼 모아봐요</p>'
       + '</section>';
-    var views = '<div class="fd-views" role="tablist" aria-label="피드 보기 전환">'
-      + '<button type="button" role="tab" class="fd-view-btn' + (view === 'grid' ? ' active' : '') + '" aria-selected="' + (view === 'grid') + '" data-act="feed-view" data-val="grid">⊞ 3열 그리드</button>'
-      + '<button type="button" role="tab" class="fd-view-btn' + (view === 'list' ? ' active' : '') + '" aria-selected="' + (view === 'list') + '" data-act="feed-view" data-val="list">☰ 상세 리스트</button>'
-      + '</div>';
+    var views = '';
     var tools = '<div class="fd-tools">'
       + '<button type="button" class="btn btn-accent" data-act="feed-compose-toggle">➕ 새 결과물</button>'
       + '<button type="button" class="btn" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 캠페인 새로고침</button>'
@@ -2446,7 +2443,7 @@
       ? '<section class="fd-hint"><div class="fd-hint-ic">⚠️</div><p>캠페인을 불러오지 못했어요.<br><span class="tiny muted">' + esc(state.cal.lastMsg || '') + '</span></p><button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button></section>'
       : '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>캠페인을 불러오는 중…</p></section>';
     else if (region && !cards.length) notice = '<div class="empty">「' + esc(region) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>';
-    var body = view === 'grid' ? feedGridHTML(cards) : feedListHTML(cards);
+    var body = (state.cal.items && state.cal.items.length ? calSheetHTML('') : '') + feedListHTML(cards);
     if (!cards.length && !notice) body = '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>';
     return head + views + regionMapHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
   }
@@ -3269,19 +3266,19 @@
      존/칩을 누르면 기존처럼 피드·달력 지역 필터와 연계됩니다. */
   var RG_W = 800, RG_H = 704, RG_COL = RG_W / 20, RG_ROW = RG_H / 22; /* 칸 40px × 32px */
   var REGION_ZONES = [
-    { key: '인천·계양', prov: 'incheon', query: '인천 계양', col: 0, row: 3, cs: 4, rs: 4, slots: 13, aliases: ['계양', '작전', '계산'] },
-    { key: '인천·부평', prov: 'incheon', query: '인천 부평', col: 0, row: 7, cs: 4, rs: 3, slots: 11, aliases: ['부평'] },
-    { key: '인천(기타)', prov: 'incheon', query: '인천', col: 0, row: 10, cs: 3, rs: 2, slots: 5, aliases: ['인천', '송도', '청라', '구월', '남동', '연수', '미추홀', '부천', '영종'] },
-    { key: '서울·노원', prov: 'seoul', query: '서울 노원', col: 11, row: 0, cs: 4, rs: 3, slots: 10, aliases: ['노원', '도봉', '강북', '중랑', '창동', '상계', '방학'] },
-    { key: '서울·서대문', prov: 'seoul', query: '서울 서대문', col: 7, row: 3, cs: 2, rs: 3, slots: 5, aliases: ['서대문', '은평', '종로', '광화문', '익선', '명동', '을지로', '신촌', '연희'] },
-    { key: '서울·광진', prov: 'seoul', query: '서울 광진', col: 12, row: 5, cs: 2, rs: 3, slots: 5, aliases: ['광진', '건대', '성수', '뚝섬', '화양', '자양', '구의', '군자'] },
-    { key: '서울·관악', prov: 'seoul', query: '서울 관악', col: 8, row: 7, cs: 4, rs: 3, slots: 10, aliases: ['관악', '신림', '봉천', '사당', '낙성대', '서울대입구'] },
-    { key: '서울(기타)', prov: 'seoul', query: '서울', col: 8, row: 6, cs: 4, rs: 1, slots: 4, aliases: ['서울', '홍대', '마포', '연남', '합정', '상수', '망원', '공덕', '용산', '이태원', '한남', '잠실', '송파', '강남', '역삼', '선릉', '삼성', '신사', '압구정', '청담', '논현', '영등포', '여의도', '강서', '양천', '구로', '금천', '동대문', '왕십리', '성동'] },
-    { key: '경기 북부', prov: 'gyeonggi', query: '경기 북부', col: 6, row: 0, cs: 4, rs: 2, slots: 8, aliases: ['고양', '일산', '킨텍스', '탄현', '주엽', '백석', '화정', '원당', '파주', '의정부', '양주', '포천', '동두천', '연천', '가평', '구리', '남양주'] },
-    { key: '경기 동부', prov: 'gyeonggi', query: '경기 동부', col: 15, row: 3, cs: 4, rs: 3, slots: 11, aliases: ['하남', '광주', '이천', '여주', '양평'] },
-    { key: '경기 남부', prov: 'gyeonggi', query: '경기 남부', col: 6, row: 14, cs: 4, rs: 5, slots: 18, aliases: ['수원', '화성', '안성', '오산', '용인', '평택', '동탄', '향남', '기흥', '분당', '판교', '성남', '광교', '영통'] },
-    { key: '경기 서부', prov: 'gyeonggi', query: '경기 서부', col: 4, row: 7, cs: 4, rs: 5, slots: 18, aliases: ['광명', '안양', '과천', '시흥', '안산', '군포', '의왕', '김포', '철산'] },
-    { key: '경기(기타)', prov: 'gyeonggi', query: '경기', col: 11, row: 16, cs: 3, rs: 2, slots: 6, aliases: ['경기'] }
+    { key: '인천·계양', lat: 37.54, lng: 126.74, prov: 'incheon', query: '인천 계양', col: 0, row: 3, cs: 4, rs: 4, slots: 13, aliases: ['계양', '작전', '계산'] },
+    { key: '인천·부평', lat: 37.49, lng: 126.72, prov: 'incheon', query: '인천 부평', col: 0, row: 7, cs: 4, rs: 3, slots: 11, aliases: ['부평'] },
+    { key: '인천(기타)', lat: 37.45, lng: 126.7, prov: 'incheon', query: '인천', col: 0, row: 10, cs: 3, rs: 2, slots: 5, aliases: ['인천', '송도', '청라', '구월', '남동', '연수', '미추홀', '부천', '영종'] },
+    { key: '서울·노원', lat: 37.65, lng: 127.08, prov: 'seoul', query: '서울 노원', col: 11, row: 0, cs: 4, rs: 3, slots: 10, aliases: ['노원', '도봉', '강북', '중랑', '창동', '상계', '방학'] },
+    { key: '서울·서대문', lat: 37.58, lng: 126.94, prov: 'seoul', query: '서울 서대문', col: 7, row: 3, cs: 2, rs: 3, slots: 5, aliases: ['서대문', '은평', '종로', '광화문', '익선', '명동', '을지로', '신촌', '연희'] },
+    { key: '서울·광진', lat: 37.54, lng: 127.08, prov: 'seoul', query: '서울 광진', col: 12, row: 5, cs: 2, rs: 3, slots: 5, aliases: ['광진', '건대', '성수', '뚝섬', '화양', '자양', '구의', '군자'] },
+    { key: '서울·관악', lat: 37.48, lng: 126.95, prov: 'seoul', query: '서울 관악', col: 8, row: 7, cs: 4, rs: 3, slots: 10, aliases: ['관악', '신림', '봉천', '사당', '낙성대', '서울대입구'] },
+    { key: '서울(기타)', lat: 37.56, lng: 126.99, prov: 'seoul', query: '서울', col: 8, row: 6, cs: 4, rs: 1, slots: 4, aliases: ['서울', '홍대', '마포', '연남', '합정', '상수', '망원', '공덕', '용산', '이태원', '한남', '잠실', '송파', '강남', '역삼', '선릉', '삼성', '신사', '압구정', '청담', '논현', '영등포', '여의도', '강서', '양천', '구로', '금천', '동대문', '왕십리', '성동'] },
+    { key: '경기 북부', lat: 37.75, lng: 126.85, prov: 'gyeonggi', query: '경기 북부', col: 6, row: 0, cs: 4, rs: 2, slots: 8, aliases: ['고양', '일산', '킨텍스', '탄현', '주엽', '백석', '화정', '원당', '파주', '의정부', '양주', '포천', '동두천', '연천', '가평', '구리', '남양주'] },
+    { key: '경기 동부', lat: 37.45, lng: 127.35, prov: 'gyeonggi', query: '경기 동부', col: 15, row: 3, cs: 4, rs: 3, slots: 11, aliases: ['하남', '광주', '이천', '여주', '양평'] },
+    { key: '경기 남부', lat: 37.25, lng: 127.05, prov: 'gyeonggi', query: '경기 남부', col: 6, row: 14, cs: 4, rs: 5, slots: 18, aliases: ['수원', '화성', '안성', '오산', '용인', '평택', '동탄', '향남', '기흥', '분당', '판교', '성남', '광교', '영통'] },
+    { key: '경기 서부', lat: 37.38, lng: 126.85, prov: 'gyeonggi', query: '경기 서부', col: 4, row: 7, cs: 4, rs: 5, slots: 18, aliases: ['광명', '안양', '과천', '시흥', '안산', '군포', '의왕', '김포', '철산'] },
+    { key: '경기(기타)', lat: 37.3, lng: 127.2, prov: 'gyeonggi', query: '경기', col: 11, row: 16, cs: 3, rs: 2, slots: 6, aliases: ['경기'] }
   ];
   function rgZoneByKey(reg) {
     var n = String(reg || '').replace(/\s+/g, '').replace(/[·ㆍ•・]/g, '·').replace(/（/g, '(').replace(/）/g, ')');
@@ -3389,7 +3386,27 @@
     rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2;
     rgApply();
   }
+  var leafletMap = null;
   function rgBind() {
+    var el = $('rgLeaflet');
+    if (el && window.L) {
+      if (leafletMap) { try { leafletMap.remove(); } catch(e){} leafletMap = null; }
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      leafletMap = L.map(el, { scrollWheelZoom: true }).setView([37.52, 126.98], 9);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19 }).addTo(leafletMap);
+      REGION_ZONES.forEach(function(z){
+        var its = rgZoneItems(z.key); if (!its.length) return;
+        var cluster = L.divIcon({ className:'rg-cluster-wrap', html:'<div class="rg-cluster">'+its.length+'</div>', iconSize:[38,38], iconAnchor:[19,19] });
+        L.marker([z.lat,z.lng],{icon:cluster}).addTo(leafletMap).on('click',function(){ leafletMap.flyTo([z.lat,z.lng], Math.max(leafletMap.getZoom()+2,12)); });
+        its.forEach(function(it,i){
+          var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
+          var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(it.title.slice(0,1))+'</span>')+'</button>',iconSize:[40,40],iconAnchor:[20,20]});
+          L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(leafletMap);
+        });
+      });
+      setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
+      return;
+    }
     var vp = $('rgViewport');
     if (!vp) { rgRuntime.bound = null; return; }
     var fz = rgRuntime.focusZone ? rgZoneByKey(rgRuntime.focusZone) : null;
@@ -3514,7 +3531,7 @@
     var mapLink = naverMapUrl(activeZone ? activeZone.query : '수도권');
     var sub = active
       ? '<b>' + esc(active) + '</b> 필터 중 · ' + (info.counts[active] || 0) + '건'
-      : ('20×22 시트 격자 · 13개 존' + (info.total ? ' · ' + info.total + '건' : ''));
+      : ('실제 지도 · 지역 클러스터' + (info.total ? ' · ' + info.total + '건' : ''));
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
       + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
       + '<div class="rg-toolbar">'
@@ -3523,11 +3540,9 @@
       + '<button type="button" class="rg-zb" data-act="rg-zoom-in" aria-label="확대" title="확대">+</button></div>'
       + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
-      + '<span class="rg-hint">130%+ 확대 또는 존 선택 → 캠페인명 표시</span>'
+      + '<span class="rg-hint">확대하면 캠페인 썸네일 핀이 펼쳐져요</span>'
       + '</div>'
-      + '<div class="rg-viewport" id="rgViewport" aria-label="수도권 20×22 지도 — 드래그 이동 · 휠·핀치 확대">'
-      + '<div class="rg-canvas" id="rgCanvas">' + zonesHTML + '</div>'
-      + '</div>'
+      + '<div class="rg-leaflet" id="rgLeaflet" aria-label="수도권 캠페인 실제 지도"></div>'
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
       + '<a class="rg-map-link" href="' + esc(mapLink) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도에서 ' + (active ? esc(active) + ' ' : '') + '열기 ↗</a>'
@@ -4002,7 +4017,9 @@
     var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
     return '<div class="' + cls + '">'
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
+      + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
       + '<span class="mc-num">' + d + '</span>'
+      + (its[0] ? '<span class="mc-photo-name">' + esc(its[0].title) + (its.length > 1 ? ' +' + (its.length - 1) : '') + '</span>' : '')
       + '<span class="mc-pills">' + dots + '</span>'
       + '</button>'
       + '<div class="mc-chips">' + chips + moreC + '</div>'

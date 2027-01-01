@@ -1746,3 +1746,16 @@ body.note-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* v1.6 포토 캘린더 + 실제 지도 */
+.mc-cell{position:relative;overflow:hidden;min-height:104px}
+.mc-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mc-daybtn{position:relative;z-index:2;width:100%;height:100%;min-height:104px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;background:linear-gradient(transparent 45%,rgba(0,0,0,.55));color:#fff;border:0}
+.mc-cell:not(.has) .mc-daybtn{background:none;color:inherit}
+.mc-photo-name{font-size:11px;line-height:1.2;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:4px}
+.mc-chips{display:none}
+.rg-leaflet{height:420px;width:100%;border-top:1px solid var(--line,#dbdbdb);border-bottom:1px solid var(--line,#dbdbdb);z-index:0}
+.rg-cluster{width:38px;height:38px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.rg-pin{width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid #fff;background:#111;color:#fff;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
+.rg-pin img{width:100%;height:100%;object-fit:cover;display:block}
+@media(max-width:640px){.mc-grid{grid-template-columns:repeat(3,1fr)!important}.mc-cell,.mc-daybtn{min-height:118px}.rg-leaflet{height:360px}}
