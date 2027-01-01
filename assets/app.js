@@ -879,7 +879,7 @@
   function chatMsgHTML(m) {
     var isDone = m.status === '완수 ✅';
     var statusTag = m.status === '완수 ✅' ? 't-green' : (m.status === '진행 중' ? 't-blue' : (m.status === '결재 필요' ? 't-amber' : 't-gray'));
-    var toggleLabel = isDone ? '완수 ✅' : (m.status === '진행 중' ? '진행중 ↻' : '미완 → 진행');
+    var toggleLabel = isDone ? '완수 ✅ · 되돌리기' : (m.status === '진행 중' ? '진행 중 → 완수 ✅' : '미완 → 진행 중');
     return ''
       + '<article class="msg' + (isDone ? ' done' : '') + '">'
       + '  <div class="msg-top">'
