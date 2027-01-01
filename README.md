@@ -1,6 +1,6 @@
-# 🐻 예나 AI 허브 (`yexnax/ai-hub`)
+# 🐻 아지트 (`yexnax/ai-hub`)
 
-피클 4명 · 뮤즈 5명 · 예나님 = **10명 공용 AI 허브**. 0원 GitHub Pages로 배포되는 한 페이지(`index.html`)에서 채팅·결재·카오모지·구글 시트 연동·편집 견본판을 모두 관리합니다.
+예나 · AI 9명 공용 **아지트** (피클 4명 · 뮤즈 5명 + 예나님 = 10명). 0원 GitHub Pages로 배포되는 한 페이지(`index.html`)에서 채팅·결재·카오모지·구글 시트 연동·편집 견본판을 모두 관리합니다.
 
 - 라이브: https://yexnax.github.io/ai-hub/
 - 저장소: https://github.com/yexnax/ai-hub
