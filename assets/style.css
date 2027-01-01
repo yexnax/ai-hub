@@ -1943,3 +1943,15 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 /* 동선 썸네일 최종 크기 고정 */
 .rg-pin{width:40px!important;height:40px!important;overflow:visible!important}
 .rg-pin img{width:40px!important;height:40px!important;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+/* 네이버 지도식 동선 UI */
+.naver-route{padding:6px 14px}
+.nr-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--ig-line,#dbdbdb);font-size:14px}
+.nr-row:last-of-type{border-bottom:0}
+.nr-dot{flex:none;width:12px;height:12px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #dbdbdb}
+.nr-dot.start{background:#0095f6;box-shadow:0 0 0 2px #0095f6}
+.nr-dot.via{background:#fff;box-shadow:0 0 0 2px #737373}
+.nr-dot.end{background:#ed4956;box-shadow:0 0 0 2px #ed4956}
+.nr-lb{flex:none;width:58px;color:#737373;font-size:12px;font-weight:700}
+.nr-go{display:block;margin:12px 0 6px;padding:12px;border-radius:10px;background:#03c75a;color:#fff;text-align:center;font-weight:800;text-decoration:none}
+.nr-note{display:block;color:#737373;font-size:12px;padding-bottom:8px}

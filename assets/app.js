@@ -3670,8 +3670,13 @@
     var chosen = Object.keys(sel).filter(function(k){ return sel[k]; });
     var order = (state.ui.routeOrder || []).filter(function(k){ return sel[k]; });
     if (!order.length) order = chosen;
-    var plan = (state.ui.routeMode && order.length > 1)
-      ? '<div class="route-plan-box"><strong>추천 이동 순서</strong><ol>' + order.map(function(k){ return '<li>' + esc(k) + '</li>'; }).join('') + '</ol><span>가장 짧은 순서로 자동 정렬했어요</span></div>' : '';
+    var plan = state.ui.routeMode
+      ? '<div class="route-plan-box naver-route">'
+        + '<div class="nr-row nr-start"><span class="nr-dot start"></span><span class="nr-lb">출발지</span><strong>집 (인천)</strong></div>'
+        + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
+        + '<div class="nr-row nr-end"><span class="nr-dot end"></span><span class="nr-lb">도착지</span><strong>집 (인천)</strong></div>'
+        + (order.length ? '<a class="nr-go" target="_blank" rel="noopener" href="https://map.naver.com/p/directions/-/-/-/-/transit">네이버 지도에서 길찾기</a><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
       + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
       + '</div>' + plan;
