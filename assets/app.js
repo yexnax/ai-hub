@@ -3433,6 +3433,20 @@
           (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
         });
       });
+      var sel2 = state.ui.routeSel || {};
+      var chosen2 = (state.cal.items || []).filter(function(it){ return sel2[it.title] && calRegionKey(it); });
+      if (chosen2.length > 1) {
+        var rest2 = chosen2.slice(), pts = [[37.54, 126.73]], cur2 = { lat: 37.54, lng: 126.73 };
+        while (rest2.length) {
+          var bi2 = 0, bd2 = 1e9;
+          rest2.forEach(function(it, i){ var z2 = rgZoneByKey(calRegionKey(it)) || cur2; var d2 = Math.hypot(z2.lat-cur2.lat, z2.lng-cur2.lng); if (d2 < bd2) { bd2 = d2; bi2 = i; } });
+          var nx2 = rest2.splice(bi2, 1)[0]; var zz2 = rgZoneByKey(calRegionKey(nx2)) || cur2;
+          pts.push([zz2.lat, zz2.lng]); cur2 = zz2;
+        }
+        L.polyline(pts, { color: '#111', weight: 3 }).addTo(leafletMap);
+        pts.forEach(function(pt, i){ if (i) L.circleMarker(pt, { radius: 11, color: '#111', fillColor: '#fff', fillOpacity: 1 }).addTo(leafletMap).bindTooltip(String(i), { permanent: true, direction: 'center', className: 'route-num' }); });
+        leafletMap.fitBounds(pts, { padding: [40, 40] });
+      }
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
       return;
     }
