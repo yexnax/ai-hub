@@ -1462,11 +1462,7 @@
     return ''
       + notesTray
       + '<div class="inbox-sec">전체 채팅방</div>'
-      + commonRows
-      + '<div class="inbox-sec">1:1 DM <span>예나님 ↔ AI ' + AI_MEMBERS.length + '명</span></div>'
-      + dmRows
-      + '<div class="inbox-sec">AI 대화방 <span>AI↔AI 1:1 · 그룹 ' + (aiRooms.length ? aiRooms.length + '개' : '') + ' · 예나님 열람 가능</span></div>'
-      + aiRoomHTML;
+      + commonRows;
   }
 
   function roomRowHTML(roomId) {
