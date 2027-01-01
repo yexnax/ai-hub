@@ -4166,7 +4166,7 @@
     return '<section class="profile-head"><label class="profile-ava" title="프로필 사진 바꾸기">' + (prof.photo ? '<img src="' + prof.photo + '" alt="">' : '예') + '<input type="file" accept="image/*" data-profile-photo hidden></label><div class="profile-stats">'
       + '<div><strong>' + done + '</strong><span>게시</span></div><div><strong>' + active + '</strong><span>진행 중</span></div><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
       + '<div class="profile-bio"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna').replace(/\n/g, '<br>') + '</p>'
-      + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button></div>'
+      + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button>' + (state.ui.profileEditing ? '<div class="profile-form"><label>사진<input type="file" accept="image/*" data-profile-photo></label><label>이름<input id="profName" value="' + esc(prof.name || '한예나') + '"></label><label>소개<textarea id="profBio" rows="4">' + esc(prof.bio || '') + '</textarea></label><button type="button" class="fd-sheet-btn" data-act="profile-save">저장</button></div>' : '') + '</div>'
       + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">게시</button>'
       + (state.ui.memos || []).map(function (m) { return '<article class="memo-post"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(m.text) + '</p></article>'; }).join('')
       + '</section>'
@@ -4275,11 +4275,11 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (el.hasAttribute && el.hasAttribute('data-profile-photo')) return;
-    if (act === 'profile-edit') {
-      var pr = state.ui.profile || {};
-      var nm = prompt('이름', pr.name || '한예나'); if (nm === null) return;
-      var bio = prompt('소개 (채널 핸들 등)', pr.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna');
-      state.ui.profile = Object.assign({}, pr, { name: nm, bio: bio || '' }); saveSoon(); render(); return;
+    if (act === 'profile-edit') { state.ui.profileEditing = !state.ui.profileEditing; render(); return; }
+    if (act === 'profile-save') {
+      var pr2 = state.ui.profile || {};
+      state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
+      state.ui.profileEditing = false; saveSoon(); render(); return;
     }
     if (act === 'memo-add') {
       var ta = document.getElementById('memoText'); var txt = ta ? ta.value.trim() : '';
