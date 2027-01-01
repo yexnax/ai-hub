@@ -1779,6 +1779,7 @@
       + '</section>';
   }
   function chatMsgHTML(m) {
+    if (m && (m.approvalId || m.status === '결재 필요')) return '';
     var ait = approvalForMsg(m);
     if (ait) return chatApprovalMsgHTML(m, ait);
     var fromLbl = displayName(m.from);
