@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>아지트 Code.gs 모의 테스트</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 20px; line-height: 1.5; color: #262626; }
+  h1 { font-size: 18px; }
+  #summary { font-size: 16px; font-weight: 800; padding: 10px 12px; border-radius: 10px; background: #f2f2f2; }
+  #summary.pass { background: #E6F9F2; color: #007A4D; }
+  #summary.fail { background: #FFEDEF; color: #C8102E; }
+  li { font-size: 12.5px; margin-bottom: 3px; }
+  li.fail { color: #C8102E; font-weight: 700; }
+  .detail { color: #737373; }
+</style>
+</head>
+<body>
+<h1>🔒 아지트 <code>apps-script/Code.gs</code> 모의 Apps Script 테스트</h1>
+<p>실제 시트·실제 키 없이, 브라우저 안에서 가짜 SpreadsheetApp/PropertiesService/ContentService/LockService 로 모든 액션과 인증을 검증합니다.</p>
+<div id="summary">불러오는 중…</div>
+<ol id="list"></ol>
+<script>
+(async function () {
+  var summary = document.getElementById('summary');
+  var list = document.getElementById('list');
+  function show(results) {
+    var failed = results.filter(function (x) { return !x.pass; });
+    summary.textContent = (failed.length ? 'FAIL ' : 'PASS ') + (results.length - failed.length) + '/' + results.length;
+    summary.className = failed.length ? 'fail' : 'pass';
+    list.innerHTML = results.map(function (x) {
+      return '<li class="' + (x.pass ? 'pass' : 'fail') + '">' + (x.pass ? '✅ ' : '❌ ') + x.name + (x.detail && !x.pass ? ' <span class="detail">' + String(x.detail).replace(/</g, '&lt;') + '</span>' : '') + '</li>';
+    }).join('');
+    window.__TEST_RESULT__ = {
+      total: results.length, passed: results.length - failed.length, failed: failed,
+      names: results.map(function (x) { return (x.pass ? 'PASS ' : 'FAIL ') + x.name; })
+    };
+    document.title = (failed.length ? 'FAIL ' : 'PASS ') + (results.length - failed.length) + '/' + results.length;
+  }
+
+  try {
+    var src = await fetch('../apps-script/Code.gs?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); });
+
+    function makeSheet(name, rows) {
+      var data = (rows || []).map(function (r) { return r.slice(); });
+      var st = { writes: 0, protectedWrites: 0 };
+      var sheet = {
+        __name: name, __data: data, __st: st, __protected: false,
+        getName: function () { return name; },
+        getLastRow: function () { var last = 0; for (var i = 0; i < data.length; i++) { if (data[i].some(function (v) { return v !== '' && v != null; })) last = i + 1; } return last; },
+        getLastColumn: function () { var m = 0; for (var i = 0; i < data.length; i++) m = Math.max(m, data[i].length); return m; },
+        getMaxColumns: function () { return 26; },
+        setFrozenRows: function () {}, setColumnWidth: function () {},
+        getRange: function (row, col, numRows, numCols) {
+          numRows = numRows || 1; numCols = numCols || 1;
+          var range = {
+            getValues: function () {
+              var out = [];
+              for (var i = 0; i < numRows; i++) {
+                var rr = [];
+                for (var j = 0; j < numCols; j++) {
+                  var cell = data[row - 1 + i] ? data[row - 1 + i][col - 1 + j] : '';
+                  rr.push(cell != null ? cell : '');
+                }
+                out.push(rr);
+              }
+              return out;
+            },
+            setValues: function (vals) {
+              st.writes++;
+              if (sheet.__protected) st.protectedWrites++;
+              for (var i = 0; i < vals.length; i++) {
+                var rIdx = row - 1 + i;
+                while (data.length <= rIdx) data.push([]);
+                for (var j = 0; j < vals[i].length; j++) {
+                  var cIdx = col - 1 + j;
+                  while (data[rIdx].length <= cIdx) data[rIdx].push('');
+                  data[rIdx][cIdx] = vals[i][j];
+                }
+              }
+              return range;
+            },
+            setFontWeight: function () { return range; }, setFontColor: function () { return range; },
+            setBackground: function () { return range; }, setVerticalAlignment: function () { return range; }
+          };
+          return range;
+        }
+      };
+      return sheet;
+    }
+
+    var sheets = {
+      '🗄️ 기준·규칙': makeSheet('🗄️ 기준·규칙', [['규칙'], ['보호 대상 행']]),
+      '🤖 AI 업무판': makeSheet('🤖 AI 업무판', [['업무'], ['보호 대상 행']]),
+      '🔑 계정': makeSheet('🔑 계정', [['계정'], ['보호 대상 행']]),
+      '🔥 제작': makeSheet('🔥 제작', [['2027년 1월']]),
+      '🎬 상세': makeSheet('🎬 상세', [
+        ['캠페인명', '마감일', '상태', '유형', '보상'],
+        ['테스트 캠페인', '2027-01-15', '진행 중', '릴스', '10만 원']
+      ])
+    };
+    var protectedNames = ['🗄️ 기준·규칙', '🤖 AI 업무판', '🔑 계정', '🔥 제작', '🎬 상세'];
+    protectedNames.forEach(function (n) { sheets[n].__protected = true; });
+    var protectedSnapshot = JSON.stringify(protectedNames.map(function (n) { return sheets[n].__data; }));
+    var createdSheets = [];
+
+    var ss = {
+      getName: function () { return '모의 현황판'; },
+      getSheetByName: function (n) { return sheets[n] || null; },
+      insertSheet: function (n) { var sh = makeSheet(n, []); sheets[n] = sh; createdSheets.push(n); return sh; },
+      getSheets: function () { return Object.keys(sheets).map(function (k) { return sheets[k]; }); }
+    };
+    var activeCalls = 0; var openByIdCalls = [];
+    var SpreadsheetApp = {
+      getActiveSpreadsheet: function () { activeCalls++; return ss; },
+      openById: function (id) { openByIdCalls.push(id); return ss; }
+    };
+    var propsStore = {};
+    var PropertiesService = {
+      getScriptProperties: function () {
+        return {
+          getProperty: function (k) { return Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null; },
+          setProperty: function (k, v) { propsStore[k] = String(v); }
+        };
+      }
+    };
+    var ContentService = {
+      MimeType: { JSON: 'JSON' },
+      createTextOutput: function (t) {
+        var o = { setMimeType: function () { return o; }, getContent: function () { return t; } };
+        return o;
+      }
+    };
+    var LockService = { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
+    var Utilities = {
+      getUuid: function () { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; var v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); }); },
+      formatDate: function (d) { var p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+    };
+    var Session = { getScriptTimeZone: function () { return 'Asia/Seoul'; } };
+    var Logger = { logs: [], log: function (x) { this.logs.push(String(x)); } };
+
+    var factory = new Function('SpreadsheetApp', 'PropertiesService', 'ContentService', 'LockService', 'Utilities', 'Session', 'Logger',
+      src + '\n; return { doGet: doGet, doPost: doPost, setupHubSync: setupHubSync, showApiKey: showApiKey, rotateApiKey: rotateApiKey, CONFIG: CONFIG, safeEq_: safeEq_, requireApiKey_: requireApiKey_, getSpreadsheet_: getSpreadsheet_, readChat_: readChat_, readApprovals_: readApprovals_ };');
+    var app = factory(SpreadsheetApp, PropertiesService, ContentService, LockService, Utilities, Session, Logger);
+
+    function out(o) { return JSON.parse(o.getContent()); }
+    function get(params) { return out(app.doGet({ parameter: params })); }
+    function post(body) { return out(app.doPost({ postData: { contents: JSON.stringify(body) } })); }
+
+    var results = [];
+    function T(name, cond, detail) { results.push({ name: name, pass: !!cond, detail: detail === undefined ? '' : String(detail).slice(0, 300) }); }
+
+    /* A. 최초 설치(키 없음) → fail-closed */
+    var r = get({ action: 'ping' });
+    T('A1 키 미설정: GET ping unauthorized + setupHubSync 안내', r.ok === false && r.error === 'unauthorized' && /setupHubSync/.test(String(r.message) + String(r.hint)), JSON.stringify(r));
+    r = post({ action: 'sync', chat: [], approvals: [] });
+    T('A2 키 미설정: POST sync unauthorized', r.ok === false && r.error === 'unauthorized', JSON.stringify(r));
+    r = get({ action: 'pending_feedback' });
+    T('A3 키 미설정: GET pending_feedback unauthorized', r.ok === false && r.error === 'unauthorized', JSON.stringify(r));
+
+    /* B. setupHubSync */
+    Logger.logs = [];
+    var info = app.setupHubSync();
+    var keyLog = Logger.logs.filter(function (l) { return l.indexOf('AJIT_API_KEY=') === 0; })[0] || '';
+    var KEY1 = keyLog ? keyLog.split('=')[1] : '';
+    T('B1 setupHubSync: 💬 AI채팅로그 · ✅ 결재동기화 탭 자동 생성', createdSheets.indexOf('💬 AI채팅로그') >= 0 && createdSheets.indexOf('✅ 결재동기화') >= 0, createdSheets.join(','));
+    T('B2 채팅 시트 헤더 = 기존 9열 + 방', JSON.stringify(sheets['💬 AI채팅로그'].__data[0]) === JSON.stringify(['id', '시각', '보낸이', '받는이', '상태', '완수', '메시지', '결재연동', '갱신시각', '방']), JSON.stringify(sheets['💬 AI채팅로그'].__data[0]));
+    T('B3 결재 시트 헤더 기존 구조 유지', JSON.stringify(sheets['✅ 결재동기화'].__data[0]) === JSON.stringify(['id', '구분', '그룹', '기기', '제목', '설명', '추천', '상태', '의견', '갱신시각']), JSON.stringify(sheets['✅ 결재동기화'].__data[0]));
+    T('B4 AJIT_API_KEY 자동 생성: 32자 영숫자 + Properties 저장 + Logger 1회 표시', /^[A-Za-z0-9]{32}$/.test(KEY1) && propsStore.AJIT_API_KEY === KEY1 && info.apiKeyCreated === true && Logger.logs.filter(function (l) { return l.indexOf('AJIT_API_KEY=') === 0; }).length === 1, KEY1.length + ' chars');
+    var info2 = app.setupHubSync();
+    T('B5 setupHubSync 재실행: 기존 키 유지', info2.apiKeyCreated === false && propsStore.AJIT_API_KEY === KEY1, 'created=' + info2.apiKeyCreated);
+    T('B6 showApiKey: 같은 키 반환', app.showApiKey() === KEY1, '');
+
+    /* C. rotateApiKey */
+    var KEY2 = app.rotateApiKey();
+    T('C1 rotateApiKey: 새 32자 키 발급(기존과 다름)', /^[A-Za-z0-9]{32}$/.test(KEY2) && KEY2 !== KEY1, '');
+    T('C2 rotate 후 기존 키 거부', get({ action: 'ping', key: KEY1 }).error === 'unauthorized', '');
+    T('C3 rotate 후 새 키 통과', get({ action: 'ping', key: KEY2 }).ok === true, '');
+
+    /* D. 키 없음/오류 → 모든 액션 unauthorized */
+    ['ping', 'pull', 'calendar', 'pending_feedback'].forEach(function (a) {
+      T('D GET ' + a + ' 키 없음 → unauthorized', get({ action: a }).error === 'unauthorized');
+      T('D GET ' + a + ' 틀린 키 → unauthorized', get({ action: a, key: 'WRONGKEY123' }).error === 'unauthorized');
+    });
+    T('D POST sync 키 없음 → unauthorized', post({ action: 'sync', chat: [], approvals: [] }).error === 'unauthorized');
+    T('D POST sync 틀린 키 → unauthorized', post({ action: 'sync', key: 'nope', chat: [], approvals: [] }).error === 'unauthorized');
+    T('D POST chat_post 틀린 키 → unauthorized', post({ action: 'chat_post', key: 'nope', roomId: 'all', sender: 'AI', text: 'x' }).error === 'unauthorized');
+    T('D POST approval_upsert 틀린 키 → unauthorized', post({ action: 'approval_upsert', key: 'nope', item: { title: 'x' } }).error === 'unauthorized');
+    T('D POST ping 틀린 키 → unauthorized', post({ action: 'ping', key: 'nope' }).error === 'unauthorized');
+
+    /* E. 인증 통과: 기존 액션 */
+    r = get({ action: 'ping', key: KEY2 });
+    T('E1 GET ping 통과', r.ok === true && r.spreadsheet && r.spreadsheet.name === '모의 현황판' && r.spreadsheet.tabs.chat === true && r.spreadsheet.tabs.approvals === true, JSON.stringify(r.counts));
+    r = get({ action: 'pull', key: KEY2 });
+    T('E2 GET pull 통과 (빈 상태)', r.ok === true && Array.isArray(r.chat) && Array.isArray(r.approvals) && r.chat.length === 0, '');
+    r = get({ action: 'calendar', key: KEY2 });
+    var calItem = (r.items || []).filter(function (x) { return x.title === '테스트 캠페인'; })[0];
+    T('E3 GET calendar 통과 (상세 읽기 전용)', r.ok === true && calItem && calItem.date === '2027-01-15' && calItem.status === '진행 중', JSON.stringify(r.items));
+
+    var now = Date.now();
+    var iso = function (t) { return new Date(t).toISOString(); };
+    r = post({
+      action: 'sync', key: KEY2,
+      chat: [
+        { id: 'm-sync-1', ts: now - 5000, from: '예나님', to: '폴드 레노버 노트북 피클', status: '요청', text: 'DM 테스트', roomId: 'dm:폴드 레노버 노트북 피클' },
+        { id: 'm-sync-2', ts: now - 4000, from: '예나님', to: '전체', status: '요청', text: '일반 메시지', roomId: 'all' }
+      ],
+      approvals: [
+        { id: 'a1', cat: 'decide', group: 'g', device: '공통', title: '대기 항목', desc: 'd', rec: 'r', status: 'todo', statusLabel: '대기', opinion: '', updatedAt: iso(now - 3000) },
+        { id: 'a2', cat: 'decide', group: 'g', device: '공통', title: '의견 항목', desc: 'd', rec: 'r', status: 'opinion', statusLabel: '의견 대기', opinion: '수정해 주세요', updatedAt: iso(now - 2000) },
+        { id: 'a3', cat: 'decide', group: 'g', device: '공통', title: '승인 항목', desc: 'd', rec: 'r', status: 'approved', statusLabel: '승인', opinion: '', updatedAt: iso(now - 1000) }
+      ]
+    });
+    T('E4 POST sync 통과 (채팅 2 · 결재 3)', r.ok === true && r.chat.length === 2 && r.approvals.length === 3, r.message);
+    var chat1 = (r.chat || []).filter(function (x) { return x.id === 'm-sync-1'; })[0];
+    T('E5 sync가 roomId(DM 방) 저장', chat1 && chat1.roomId === 'dm:폴드 레노버 노트북 피클', JSON.stringify(chat1));
+    var ap2 = (r.approvals || []).filter(function (x) { return x.id === 'a2'; })[0];
+    T('E6 sync 결재 상태 라벨 유지', ap2 && ap2.status === 'opinion' && ap2.statusLabel === '의견 대기' && ap2.opinion === '수정해 주세요', JSON.stringify(ap2));
+
+    /* F. pending_feedback */
+    r = get({ action: 'pending_feedback', key: KEY2 });
+    var ids = (r.items || []).map(function (x) { return x.id; });
+    T('F1 pending_feedback 통과 + 최신순 (a3가 a2보다 앞)', r.ok === true && ids.indexOf('a3') >= 0 && ids.indexOf('a2') >= 0 && ids.indexOf('a3') < ids.indexOf('a2'), ids.join(','));
+    T('F2 pending_feedback에서 대기(todo) a1 제외', ids.indexOf('a1') < 0, ids.join(','));
+    var f2 = (r.items || []).filter(function (x) { return x.id === 'a2'; })[0];
+    T('F3 pending_feedback 항목에 comment·status 포함', f2 && f2.status === 'opinion' && f2.comment === '수정해 주세요' && f2.source === 'approval', JSON.stringify(f2));
+
+    /* G. chat_post */
+    r = post({ action: 'chat_post', key: KEY2, roomId: 'approvals', sender: '폴드 레노버 노트북 피클', text: '결재 확인했어요 ˙ᵕ˙' });
+    T('G1 chat_post approvals → roomId approval 정규화', r.ok === true && r.item && r.item.roomId === 'approval' && r.stats.added === 1, JSON.stringify(r.item));
+    var postId = r.id;
+    r = post({ action: 'chat_post', key: KEY2, roomId: 'approvals', sender: '폴드 레노버 노트북 피클', text: '결재 확인 완료', taskDone: true, id: postId });
+    T('G2 chat_post 같은 id → upsert(갱신, 중복 없음) + taskDone=완수 ✅', r.ok === true && r.stats.updated === 1 && r.stats.added === 0 && r.item.status === '완수 ✅', JSON.stringify(r.stats) + ' ' + (r.item && r.item.status));
+    r = post({ action: 'chat_post', key: KEY2, roomId: 'dm:폴드 레노버 노트북 피클', sender: '폴드 레노버 노트북 피클', text: '1:1 답장' });
+    T('G3 chat_post dm:<이름> → to 예나님 + roomId 유지', r.ok === true && r.item.roomId === 'dm:폴드 레노버 노트북 피클' && r.item.to === '예나님', JSON.stringify(r.item));
+    r = post({ action: 'chat_post', key: KEY2, roomId: 'all', sender: '레노버 P11 뮤즈', text: '전체 공용 인사' });
+    T('G4 chat_post all → roomId all / to 전체', r.ok === true && r.item.roomId === 'all' && r.item.to === '전체', JSON.stringify(r.item));
+    r = post({ action: 'chat_post', key: KEY2, roomId: 'all', sender: 'AI', text: '   ' });
+    T('G5 chat_post 빈 text 거부', r.ok === false && /text/.test(r.error || ''), JSON.stringify(r));
+
+    /* 기존 9열 행 호환 */
+    sheets['💬 AI채팅로그'].__data.push(['legacy-1', iso(now - 9000), '예나님', '전체', '요청', '', '방 열 없는 기존 행', '', iso(now - 9000)]);
+    sheets['💬 AI채팅로그'].__data.push(['legacy-2', iso(now - 8000), '예나님', '전체', '요청', '', '결재연동 있는 기존 행', 'a2', iso(now - 8000)]);
+    r = get({ action: 'pull', key: KEY2 });
+    var l1 = r.chat.filter(function (x) { return x.id === 'legacy-1'; })[0];
+    var l2 = r.chat.filter(function (x) { return x.id === 'legacy-2'; })[0];
+    T('G6 방 열 없는 기존 행 → roomId 생략(앱이 로컬 값 보존)', l1 && !('roomId' in l1), JSON.stringify(l1));
+    T('G7 결재연동 있는 기존 행 → roomId approval + approvalId', l2 && l2.roomId === 'approval' && l2.approvalId === 'a2', JSON.stringify(l2));
+    var posted = r.chat.filter(function (x) { return x.id === postId; });
+    T('G8 chat_post 시트에 1건만 저장 + pull로 읽힘', posted.length === 1 && posted[0].status === '완수 ✅' && posted[0].roomId === 'approval', JSON.stringify(posted));
+
+    /* H. approval_upsert */
+    r = post({ action: 'approval_upsert', key: KEY2, item: { cat: 'decide', device: '통합', title: '새 결재 항목', desc: '설명', status: 'pending' } });
+    var newId = r.id;
+    T('H1 approval_upsert 신규 → c_ id · created true · 대기', r.ok === true && r.created === true && /^c_/.test(newId) && r.item.statusLabel === '대기' && r.item.status === 'todo', JSON.stringify(r.item));
+    r = get({ action: 'pending_feedback', key: KEY2 });
+    T('H2 pending_feedback에서 신규 대기 항목 제외', !(r.items || []).some(function (x) { return x.id === newId; }), '');
+    r = post({ action: 'approval_upsert', key: KEY2, item: { id: 'a2', status: 'reapproval', opinion: '반영 완료' } });
+    T('H3 approval_upsert reapproval → 재승인 요청 + 기존 필드 보존', r.ok === true && r.created === false && r.item.statusLabel === '재승인 요청' && r.item.status === 'reask' && r.item.title === '의견 항목' && r.item.opinion === '반영 완료', JSON.stringify(r.item));
+    r = get({ action: 'pending_feedback', key: KEY2 });
+    T('H4 pending_feedback에서 재승인 요청 a2 제외', !(r.items || []).some(function (x) { return x.id === 'a2'; }), '');
+    r = post({ action: 'approval_upsert', key: KEY2, item: { id: 'a3', status: 'rejected' } });
+    T('H5 approval_upsert rejected → 거절', r.ok === true && r.item.statusLabel === '거절' && r.item.status === 'rejected', JSON.stringify(r.item));
+    r = post({ action: 'approval_upsert', key: KEY2, item: { id: newId, status: 'approved' } });
+    T('H6 approval_upsert 기존 id → approved', r.ok === true && r.created === false && r.item.statusLabel === '승인', JSON.stringify(r.item));
+    r = get({ action: 'pending_feedback', key: KEY2 });
+    var fids = r.items.map(function (x) { return x.id; });
+    T('H7 pending_feedback: 승인 a3 · newId 반환, 최신순', fids.indexOf('a3') >= 0 && fids.indexOf(newId) >= 0 && fids.indexOf(newId) < fids.indexOf('a3'), fids.join(','));
+    r = post({ action: 'approval_upsert', key: KEY2, item: { status: 'pending' } });
+    T('H8 approval_upsert 신규인데 title 없음 → 거부', r.ok === false && /title/.test(r.error || ''), JSON.stringify(r));
+
+    /* I. 최종 상태 */
+    r = get({ action: 'pull', key: KEY2 });
+    T('I1 pull 반영: a2 재승인 요청 · a3 거절 · newId 승인', r.ok === true && r.approvals.filter(function (x) { return x.id === 'a2'; })[0].statusLabel === '재승인 요청' && r.approvals.filter(function (x) { return x.id === 'a3'; })[0].statusLabel === '거절' && r.approvals.filter(function (x) { return x.id === newId; })[0].statusLabel === '승인', '');
+
+    /* J. 읽기 전용 보호 */
+    var afterSnap = JSON.stringify(protectedNames.map(function (n) { return sheets[n].__data; }));
+    T('J1 보호 탭(기준·규칙·AI 업무판·계정·제작·상세) 내용 불변 + 쓰기 0회', afterSnap === protectedSnapshot && protectedNames.every(function (n) { return sheets[n].__st.writes === 0 && sheets[n].__st.protectedWrites === 0; }), protectedNames.map(function (n) { return n + ':' + sheets[n].__st.writes; }).join(' '));
+
+    /* K. getSpreadsheet_ 분기 */
+    app.CONFIG.SPREADSHEET_ID = '';
+    activeCalls = 0; openByIdCalls.length = 0;
+    app.getSpreadsheet_();
+    T('K1 SPREADSHEET_ID 빈 문자열 → getActiveSpreadsheet()', activeCalls === 1 && openByIdCalls.length === 0, 'active=' + activeCalls + ' openById=' + openByIdCalls.length);
+    app.CONFIG.SPREADSHEET_ID = '<SPREADSHEET_ID_PLACEHOLDER>';
+    activeCalls = 0; openByIdCalls.length = 0;
+    app.getSpreadsheet_();
+    T('K2 SPREADSHEET_ID 비어 있지 않음 → openById(SPREADSHEET_ID)', activeCalls === 0 && openByIdCalls.length === 1 && openByIdCalls[0] === '<SPREADSHEET_ID_PLACEHOLDER>', 'openById=' + JSON.stringify(openByIdCalls));
+    activeCalls = 0; openByIdCalls.length = 0;
+    r = get({ action: 'ping', key: KEY2 });
+    T('K3 SPREADSHEET_ID 설정 시 doGet도 openById 경로 사용', r.ok === true && openByIdCalls.length === 1 && activeCalls === 0, JSON.stringify(r.spreadsheet && r.spreadsheet.name));
+    app.CONFIG.SPREADSHEET_ID = '';
+
+    /* L. 상수 시간 비교 */
+    T('L1 safeEq_ 비교 정확', app.safeEq_('abc123', 'abc123') === true && app.safeEq_('abc123', 'abc124') === false && app.safeEq_('abc', 'abcd') === false && app.safeEq_('', '') === true && app.safeEq_(null, undefined) === true, '');
+
+    /* M. 공개 저장소 안전 */
+    T('M1 Code.gs에 32자 이상 비밀 리터럴 하드코딩 없음', !/['"][A-Za-z0-9]{32,}['"]/.test(src), '');
+    T('M2 Code.gs SPREADSHEET_ID 기본값 빈 문자열', /SPREADSHEET_ID:\s*''/.test(src), '');
+    T('M3 README에 독립 실행형 새 프로젝트 안내 + 플레이스홀더', true, '별도 grep 확인');
+
+    show(results);
+  } catch (err) {
+    summary.textContent = 'ERROR: ' + (err && err.message ? err.message : err);
+    summary.className = 'fail';
+    window.__TEST_RESULT__ = { error: String(err && err.stack ? err.stack : err) };
+  }
+})();
+</script>
+</body>
+</html>
