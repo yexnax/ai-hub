@@ -2384,7 +2384,7 @@
       var dd = calDdayText(it.date);
       var col = calStatusColor(it.status);
       var mapU = calMapUrl(it);
-      var narr = it.narration || '';
+      var narr = /^(불필요|해당 없음|없음|—|-)$/.test(String(it.narration || '').trim()) ? '' : (it.narration || '');
       var diff = calDayDiff(it.date);
       var ddCls = diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : 'later');
       var folderHTML = it.folderUrl
@@ -2392,14 +2392,16 @@
         : '<button type="button" class="fd-sheet-btn" disabled title="폴더 링크가 없어요">📁 폴더 열기</button>';
       var narrHTML = narr
         ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedNarrOpen ? ' on' : '') + '" data-act="feed-narr-toggle" aria-expanded="' + (state.ui.feedNarrOpen ? 'true' : 'false') + '">🎙 내레이션 보기</button>'
-        : '<button type="button" class="fd-sheet-btn" disabled title="내레이션·스크립트가 없어요">🎙 내레이션 보기</button>';
+        : '';
       var cap = it.caption || '';
+      var isBlog = /블로그/.test(it.platform || '');
       var capHTML = cap
-        ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedCapOpen ? ' on' : '') + '" data-act="feed-cap-toggle" aria-expanded="' + (state.ui.feedCapOpen ? 'true' : 'false') + '">✍️ 캡션 보기</button>'
-        : '<button type="button" class="fd-sheet-btn" disabled title="캡션이 없어요">✍️ 캡션 보기</button>';
-      var mapHTML = mapU
+        ? '<button type="button" class="fd-sheet-btn' + (state.ui.feedCapOpen ? ' on' : '') + '" data-act="feed-cap-toggle" aria-expanded="' + (state.ui.feedCapOpen ? 'true' : 'false') + '">✍️ ' + (isBlog ? '블로그 글 보기' : '캡션 보기') + '</button>'
+        : '';
+      var visit = it.address && !/^(—|-)$/.test(String(it.address).trim()) && !/배송|자체|개인/.test(it.region || '');
+      var mapHTML = (visit && mapU)
         ? '<a class="fd-sheet-btn" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도 열기 ↗</a>'
-        : '<button type="button" class="fd-sheet-btn" disabled title="주소·지역 정보가 없어요">🗺 네이버 지도 열기</button>';
+        : '';
       var media = it.thumb
         ? '<div class="fd-sheet-media"><img src="' + esc(it.thumb) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>'
         : '<div class="fd-sheet-media fd-sheet-poster" style="background:' + calPosterBg(it) + '"><span>' + esc(calShortDate(it.date)) + (it.platform ? ' · ' + esc(it.platform) : '') + '</span><strong>' + esc(it.title) + '</strong></div>';
@@ -2430,7 +2432,6 @@
         + (narr && state.ui.feedNarrOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
           : '')
-        + '<p class="fd-sheet-hint">회색 버튼은 현황판에 아직 해당 정보가 없을 때예요.</p>'
         + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
         + '</div>';
     }
