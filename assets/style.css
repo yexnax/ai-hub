@@ -1894,3 +1894,7 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .cal-daylist-head span,.cc-meta,.cc-brand{color:var(--ig-sub)}
 .cc-card{background:var(--bg);border-color:var(--ig-line);border-radius:12px}
 @media(max-width:760px){.mc-cell,.mc-blank{min-height:88px}.mc-chip-title{font-size:9.5px}}
+
+/* 지도 핀 썸네일: 중앙 기준으로 확대해 동그라미에 딱 맞춤 */
+.rg-pin{position:relative;overflow:hidden}
+.rg-pin img{position:absolute;left:50%;top:50%;width:64px;height:64px;max-width:none;object-fit:cover;object-position:50% 50%;transform:translate(-50%,-50%)}
