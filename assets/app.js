@@ -3400,14 +3400,13 @@
       var dark = document.documentElement.getAttribute('data-theme') === 'dark';
       leafletMap = L.map(el, { scrollWheelZoom: true }).setView([37.52, 126.98], 9);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
+      var pinLayer = L.layerGroup().addTo(leafletMap);
       REGION_ZONES.forEach(function(z){
         var its = rgZoneItems(z.key); if (!its.length) return;
-        var cluster = L.divIcon({ className:'rg-cluster-wrap', html:'<div class="rg-cluster" title="이 지역 캠페인 '+its.length+'건 — 누르면 확대">'+its.length+'건</div>', iconSize:[52,34], iconAnchor:[26,17] });
-        L.marker([z.lat,z.lng],{icon:cluster}).addTo(leafletMap).on('click',function(){ leafletMap.flyTo([z.lat,z.lng], Math.max(leafletMap.getZoom()+2,12)); });
         its.forEach(function(it,i){
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(it.title.slice(0,1))+'</span>')+'</button>',iconSize:[40,40],iconAnchor:[20,20]});
-          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(leafletMap).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
+          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
         });
       });
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
@@ -3529,15 +3528,13 @@
           : '<span class="rg-none">—</span>')
         + '</div></div>';
     }).join('');
-    var chips = '<button type="button" class="rg-chip' + (!active ? ' active' : '') + '" data-act="cal-region" data-region="all">전체 <b>' + info.total + '</b></button>'
+    var chips =  '<button type="button" class="rg-chip' + (!active ? ' active' : '') + '" data-act="cal-region" data-region="all">전체</button>'
       + REGION_ZONES.filter(function (z) { return (info.counts[z.key] || 0) > 0; }).map(function (z) {
-        return '<button type="button" class="rg-chip' + (active === z.key ? ' active' : '') + '" data-act="cal-region" data-region="' + esc(z.key) + '">' + esc(z.key) + ' <b>' + info.counts[z.key] + '</b></button>';
+        return '<button type="button" class="rg-chip' + (active === z.key ? ' active' : '') + '" data-act="cal-region" data-region="' + esc(z.key) + '">' + esc(z.key) + '</button>';
       }).join('');
     var activeZone = rgZoneByKey(active);
     var mapLink = naverMapUrl(activeZone ? activeZone.query : '수도권');
-    var sub = active
-      ? '<b>' + esc(active) + '</b> 필터 중 · ' + (info.counts[active] || 0) + '건'
-      : ('실제 지도 · 지역 클러스터' + (info.total ? ' · ' + info.total + '건' : ''));
+    var sub = active ? '<b>' + esc(active) + '</b> 필터 중' : '핀을 누르면 캠페인 상세가 열려요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
       + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
       + '<div class="rg-toolbar">'
@@ -3546,7 +3543,7 @@
       + '<button type="button" class="rg-zb" data-act="rg-zoom-in" aria-label="확대" title="확대">+</button></div>'
       + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
-      + '<span class="rg-hint">확대하면 캠페인 썸네일 핀이 펼쳐져요</span>'
+      +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
       + '<div class="rg-leaflet" id="rgLeaflet" aria-label="수도권 캠페인 실제 지도"></div>'
       + '<div class="rg-legend">' + chips + '</div>'
