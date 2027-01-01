@@ -3451,7 +3451,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=[z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin=L.divIcon({className:'rg-pin-wrap'+(checked?' checked':''),html:'<button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:state.ui.routeMode?[56,56]:[40,40],iconAnchor:state.ui.routeMode?[28,28]:[20,20]});
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin=L.divIcon({className:'rg-pin-wrap'+(checked?' checked':''),html:'<button type="button" class="rg-pin'+(checked?' checked':'')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[44,44],iconAnchor:[22,22]});
           (function(it,latlng){
             var marker=L.marker(latlng,{icon:pin}).addTo(pinLayer);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -3668,9 +3668,13 @@
   function routePlannerHTML() {
     var sel = state.ui.routeSel || {};
     var chosen = Object.keys(sel).filter(function(k){ return sel[k]; });
+    var order = (state.ui.routeOrder || []).filter(function(k){ return sel[k]; });
+    if (!order.length) order = chosen;
+    var plan = (state.ui.routeMode && order.length > 1)
+      ? '<div class="route-plan-box"><strong>추천 이동 순서</strong><ol>' + order.map(function(k){ return '<li>' + esc(k) + '</li>'; }).join('') + '</ol><span>가장 짧은 순서로 자동 정렬했어요</span></div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
-      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>핀을 눌러 꽂거나, 꾹 눌러 드래그해 옆 핀과 이으세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
-      + '</div>';
+      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
+      + '</div>' + plan;
   }
   function calItemsOn(dateKey) {
     return calVisibleItems().filter(function (x) { return x.date === dateKey; });
