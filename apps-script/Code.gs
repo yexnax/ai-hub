@@ -651,9 +651,11 @@ function addCalItem_(items, seen, it) {
   seen[key] = true;
   var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
   if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
+  ['region','place','address','folderUrl','narration','thumb','guideline'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
   items.push(out);
 }
 
+function extractUrl_(v) { var m = /https?:\/\/[^\s"'<>]+/.exec(String(v || '')); return m ? m[0] : ''; }
 function calDedupeKey_(it) {
   return String(it.date || '') + '|' + String(it.title || '').replace(/\s+/g, '');
 }
@@ -708,6 +710,12 @@ function readDetailCalendar_(ss) {
       if (map.status == null && h.indexOf('상태') === 0) map.status = c;
       if (map.platform == null && h.indexOf('유형') === 0) map.platform = c;
       if (map.reward == null && h.indexOf('보상') === 0) map.reward = c;
+      if (map.thumb == null && h.indexOf('썸네일') === 0) map.thumb = c;
+      if (map.region == null && h.indexOf('지역') === 0) map.region = c;
+      if (map.address == null && h === '주소') map.address = c;
+      if (map.narration == null && h.indexOf('내레이션(제미나이)') === 0) map.narration = c;
+      if (map.guideline == null && h.indexOf('상세 가이드라인') === 0) map.guideline = c;
+      if (map.folderUrl == null && h.indexOf('폴더') >= 0) map.folderUrl = c;
     }
     if (map.title != null && map.date != null) { headerRow = r; col = map; }
   }
@@ -725,7 +733,14 @@ function readDetailCalendar_(ss) {
       title: title,
       status: col.status != null ? String(row[col.status] || '').trim() : '',
       platform: col.platform != null ? String(row[col.platform] || '').trim() : '',
-      reward: col.reward != null ? String(row[col.reward] || '').trim() : ''
+      reward: col.reward != null ? String(row[col.reward] || '').trim() : '',
+      region: col.region != null ? String(row[col.region] || '').trim() : '',
+      place: title,
+      address: col.address != null ? String(row[col.address] || '').trim() : '',
+      narration: col.narration != null ? String(row[col.narration] || '').trim() : '',
+      guideline: col.guideline != null ? String(row[col.guideline] || '').trim() : '',
+      folderUrl: col.folderUrl != null ? extractUrl_(row[col.folderUrl]) : '',
+      thumb: col.thumb != null ? extractUrl_(row[col.thumb]) : ''
     });
   }
   return out;
