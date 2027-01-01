@@ -1301,6 +1301,14 @@
     el.className = 'hdr-badge' + (warn ? ' warn' : '');
   }
 
+  document.addEventListener('change', function (e) {
+    var inp = e.target;
+    if (inp && inp.hasAttribute && inp.hasAttribute('data-profile-photo') && inp.files && inp.files[0]) {
+      var rd = new FileReader();
+      rd.onload = function () { state.ui.profile = Object.assign({}, state.ui.profile || {}, { photo: rd.result }); saveSoon(); render(); };
+      rd.readAsDataURL(inp.files[0]);
+    }
+  });
   window.addEventListener('popstate', function (e) {
     var t = (e.state && e.state.tab) || (location.hash || '').replace('#', '');
     if (t && TABS.some(function (x) { return x.key === t; })) { state.ui.tab = t; render(); }
@@ -4155,9 +4163,14 @@
     var items = state.cal.items || [];
     var done = items.filter(function (it) { return /제출 완료|완료/.test(it.status || ''); }).length;
     var active = items.filter(function (it) { return !/제출 완료|완료|취소/.test(it.status || ''); }).length;
-    return '<section class="profile-head"><div class="profile-ava">예</div><div class="profile-stats">'
+    var prof = state.ui.profile || {};
+    return '<section class="profile-head"><label class="profile-ava" title="프로필 사진 바꾸기">' + (prof.photo ? '<img src="' + prof.photo + '" alt="">' : '예') + '<input type="file" accept="image/*" data-profile-photo hidden></label><div class="profile-stats">'
       + '<div><strong>' + done + '</strong><span>게시</span></div><div><strong>' + active + '</strong><span>진행 중</span></div><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
-      + '<div class="profile-bio"><strong>한예나</strong><p>Instagram @yetable · @yexna<br>네이버 블로그·클립 @yexnax<br>YouTube @Yexna<br>TikTok · 샤오홍슈 · 스레드</p></div>'
+      + '<div class="profile-bio"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna').replace(/\n/g, '<br>') + '</p>'
+      + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button></div>'
+      + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">게시</button>'
+      + (state.ui.memos || []).map(function (m) { return '<article class="memo-post"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(m.text) + '</p></article>'; }).join('')
+      + '</section>'
       + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>';
   }
   function calendarHTML() {
@@ -4259,15 +4272,27 @@
   document.addEventListener('click', function (e) {
     /* 카드 안의 실제 링크(게시물·폴더·지도)를 누를 때는 링크 이동을 우선한다 */
     if (e.target && e.target.closest && e.target.closest('a[href]')) return;
-    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    var el = e.target.closest ? (e.target.closest('[data-act]') || e.target.closest('[data-route]')) : null;
     if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (el.hasAttribute && el.hasAttribute('data-profile-photo')) return;
+    if (act === 'profile-edit') {
+      var pr = state.ui.profile || {};
+      var nm = prompt('이름', pr.name || '한예나'); if (nm === null) return;
+      var bio = prompt('소개 (채널 핸들 등)', pr.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna');
+      state.ui.profile = Object.assign({}, pr, { name: nm, bio: bio || '' }); saveSoon(); render(); return;
+    }
+    if (act === 'memo-add') {
+      var ta = document.getElementById('memoText'); var txt = ta ? ta.value.trim() : '';
+      if (!txt) return;
+      state.ui.memos = [{ text: txt, ts: Date.now() }].concat(state.ui.memos || []);
+      saveSoon(); render(); return;
+    }
     if (el.hasAttribute && el.hasAttribute('data-route')) {
       state.ui.routeSel = state.ui.routeSel || {};
       state.ui.routeSel[el.getAttribute('data-route')] = el.checked;
       saveSoon(); render(); return;
     }
-    var act = el.getAttribute('data-act');
-
     /* 탭 */
     if (act === 'tab') {
       var tabKey = el.getAttribute('data-key');
