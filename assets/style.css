@@ -1844,3 +1844,10 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .profile-stats span{font-size:12px;color:var(--quiet)}
 .profile-bio{padding:0 4px 14px;font-size:14px}
 .profile-bio p{margin:4px 0 0;color:var(--text);line-height:1.5}
+
+.route-box{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:14px}
+.route-box h2{font-size:16px;margin:0 0 4px}
+.route-item{display:block;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.route-item span{color:var(--quiet);font-size:12px}
+.route-plan{padding-left:20px;line-height:1.9}
+.route-note{color:var(--quiet);font-size:12px}

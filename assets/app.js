@@ -3571,6 +3571,29 @@
       + '</div>'
       + '</section>';
   }
+  function routePlannerHTML() {
+    var items = (state.cal.items || []).filter(function (it) { return !isCancelledCampaign(it) && calRegionKey(it); });
+    var sel = state.ui.routeSel || {};
+    var chosen = items.filter(function (it) { return sel[it.title]; });
+    var plan = '';
+    if (chosen.length > 1) {
+      var rest = chosen.slice(), order = [], cur = { lat: 37.54, lng: 126.73 };
+      while (rest.length) {
+        var bi = 0, bd = 1e9;
+        rest.forEach(function (it, i) { var z = rgZoneByKey(calRegionKey(it)) || cur; var d = Math.hypot(z.lat - cur.lat, z.lng - cur.lng); if (d < bd) { bd = d; bi = i; } });
+        var next = rest.splice(bi, 1)[0]; order.push(next); cur = rgZoneByKey(calRegionKey(next)) || cur;
+      }
+      var t = 11 * 60;
+      plan = '<ol class="route-plan">' + order.map(function (it) {
+        var hh = String(Math.floor(t / 60)).padStart(2, '0'), mm = String(t % 60).padStart(2, '0'); t += 150;
+        return '<li><strong>' + hh + ':' + mm + '</strong> ' + esc(it.title) + ' <span>' + esc(it.address || it.region || '') + '</span></li>';
+      }).join('') + '</ol><p class="route-note">인천 계산역 출발 기준, 촬영 1시간 30분 + 이동 1시간으로 잡은 간단 스케줄이에요.</p>';
+    }
+    return '<section class="route-box"><h2>동선 짜기</h2><p>한 번에 갈 캠페인을 선택하면 최적 순서와 간단한 스케줄을 알려드려요.</p>'
+      + items.map(function (it) {
+        return '<label class="route-item"><input type="checkbox" data-route="' + esc(it.title) + '"' + (sel[it.title] ? ' checked' : '') + '> ' + esc(it.title) + ' <span>' + esc(calRegionKey(it)) + '</span></label>';
+      }).join('') + plan + '</section>';
+  }
   function calItemsOn(dateKey) {
     return calVisibleItems().filter(function (x) { return x.date === dateKey; });
   }
@@ -4240,6 +4263,11 @@
     if (e.target && e.target.closest && e.target.closest('a[href]')) return;
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
+    if (el.hasAttribute && el.hasAttribute('data-route')) {
+      state.ui.routeSel = state.ui.routeSel || {};
+      state.ui.routeSel[el.getAttribute('data-route')] = el.checked;
+      saveSoon(); render(); return;
+    }
     var act = el.getAttribute('data-act');
 
     /* 탭 */
