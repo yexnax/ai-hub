@@ -311,7 +311,7 @@
   /* 하단 탭은 5개만 — 결재(approvals)는 채팅 인라인 카드·스토리 뷰어에서 처리하고,
      카오모지(moji)는 채팅 입력창 안의 작은 버튼 토글로 유지합니다. (approvals[] 데이터·동기화는 그대로 보존) */
   var TABS = [
-    { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
+    { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
@@ -2454,7 +2454,7 @@
     var region = state.ui.regionFilter || '';
     var calFailed = /실패/.test(state.cal.lastMsg || '');
     var head = '<section class="page-head">'
-      + '<div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
+      + '<div class="ph-top"><h1 class="ph-title">지도</h1><span class="ph-badge">' + cards.length + '장</span></div>'
       + '</section>';
     var views = '';
     var tools = '<div class="fd-tools">'
@@ -4182,7 +4182,7 @@
       + '<div class="profile-bio"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna').replace(/\n/g, '<br>') + '</p>'
       + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button>' + (state.ui.profileEditing ? '<div class="profile-form"><label>사진<input type="file" accept="image/*" data-profile-photo></label><label>이름<input id="profName" value="' + esc(prof.name || '한예나') + '"></label><label>소개<textarea id="profBio" rows="4">' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna') + '</textarea></label><button type="button" class="fd-sheet-btn" data-act="profile-save">저장</button></div>' : '') + '</div>'
       + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">게시</button>'
-      + (state.ui.memos || []).map(function (m) { return '<article class="memo-post"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(m.text) + '</p></article>'; }).join('')
+      + (state.ui.memos || []).map(function (m) { return '<article class="memo-post"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(m.text) + '</p><button type="button" data-act="memo-edit" data-ts="' + m.ts + '">수정</button> <button type="button" data-act="memo-del" data-ts="' + m.ts + '">삭제</button></article>'; }).join('')
       + '</section>'
       + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>';
   }
@@ -4294,6 +4294,12 @@
       var pr2 = state.ui.profile || {};
       state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
       state.ui.profileEditing = false; saveSoon(); render(); return;
+    }
+    if (act === 'memo-del') { state.ui.memos = (state.ui.memos || []).filter(function(m){ return String(m.ts) !== el.getAttribute('data-ts'); }); saveSoon(); render(); return; }
+    if (act === 'memo-edit') {
+      var mm = (state.ui.memos || []).find(function(m){ return String(m.ts) === el.getAttribute('data-ts'); });
+      if (mm) { var nt = prompt('메모 수정', mm.text); if (nt !== null) mm.text = nt; saveSoon(); render(); }
+      return;
     }
     if (act === 'memo-add') {
       var ta = document.getElementById('memoText'); var txt = ta ? ta.value.trim() : '';
