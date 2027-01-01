@@ -1371,7 +1371,7 @@
         + '<span class="ap-ib-ic">✅</span><span class="ap-ib-txt"><b>미처리 결재 ' + pendAll + '건</b><span>1:1 DM 인라인 카드에서 바로 승인/거절</span></span><span class="ap-ib-go">›</span></button>'
       : '';
 
-    var stories = '<div class="stories" aria-label="인스타 스토리 — 누르면 결재 요청·최근 메시지 미리보기">'
+    var stories = '<div class="stories" aria-label="인스타 스토리 — 누르면 오늘 한 일·현재 상태·최근 결과물 요약">'
       + storyHTML('owner', '예나님', memberOf('예나님'))
       + AI_MEMBERS.map(function (m) { return storyHTML(m.name, shortName(m.name), m); }).join('')
       + '</div>';
