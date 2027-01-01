@@ -314,6 +314,7 @@
     { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
+    { key: 'posted', label: '완료', short: '완료', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
@@ -1319,6 +1320,7 @@
     else if (tab === 'sync') html = syncHTML();
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
+    else if (tab === 'posted') html = postedHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
     if (noteRuntime.open) renderNoteSheet();
@@ -3243,7 +3245,8 @@
       /* 📁 폴더 · 🎙 내레이션 · 🗺 지도/주소 (v1.5.1 프론트 유연 읽기) */
       var fd = x.folderUrl || x.driveUrl || x.folder || x.folderLink;
       if (fd != null && /^https?:\/\//i.test(String(fd).trim())) item.folderUrl = String(fd).trim();
-      var nar = x.narration || x.script || x.caption || x.narrationText;
+      ['provision','caption','guideline','channel','submitUrl'].forEach(function(k){ if (x[k] != null && String(x[k]).trim() !== '') item[k] = String(x[k]).trim(); });
+      var nar = x.narration || x.script || x.narrationText;
       if (nar != null && String(nar).trim() !== '') item.narration = String(nar).trim();
       var mp = x.mapUrl || x.naverMapUrl || x.mapLink;
       if (mp != null && /^https?:\/\//i.test(String(mp).trim())) item.mapUrl = String(mp).trim();
@@ -3319,7 +3322,7 @@
     if (!f) return items;
     return items.filter(function (it) { return calRegionKey(it) === f; });
   }
-  function isCancelledCampaign(it) { return /취소/.test(String((it && it.status) || '')); }
+  function isCancelledCampaign(it) { return /취소|제출 완료|완료|종료/.test(String((it && it.status) || '')); }
   function rgZoneItems(zoneKey) {
     var out = [];
     (state.cal.items || []).forEach(function (it) { if (!isCancelledCampaign(it) && calRegionKey(it) === zoneKey) out.push(it); });
@@ -3991,10 +3994,10 @@
     var thumb = it.thumb
       ? '<span class="cc-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'fail\');this.remove();"></span>'
       : '';
-    return '<article class="cc-card" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 보기') + '">'
+    return '<article class="cc-card' + (done ? ' is-done' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 보기') + '">'
       + '<div class="cc-top">'
-      + (it.status ? '<span class="cc-st tone-' + tone + '"><i></i>' + esc(it.status) + '</span>' : '')
-      + '<span class="cal-dday ' + ddCls + '">' + esc(calDdayText(it.date)) + '</span>'
+      + (it.status && !done ? '<span class="cc-st tone-' + tone + '"><i></i>' + esc(it.status) + '</span>' : (done ? '<span class="cc-st-done">제출 완료</span>' : ''))
+      + (done ? '' : '<span class="cal-dday ' + ddCls + '">' + esc(calDdayText(it.date)) + '</span>')
       + (it.brand ? '<span class="cc-brand">' + esc(it.brand) + '</span>' : '')
       + (it.reward ? '<span class="cc-reward">💰 ' + esc(it.reward) + '</span>' : '')
       + '</div>'
@@ -4024,7 +4027,7 @@
     var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
     return '<div class="' + cls + '">'
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
-      + (its[0] && /제출 완료|완료/.test(its[0].status || '') ? '<span class="mc-done-check">✓ 제출 완료</span>' : '') + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
+      + (its[0] && /제출 완료|완료/.test(its[0].status || '') ? '<span class="mc-done-check">제출 완료</span>' : '') + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
       + '<span class="mc-num">' + d + '</span>' + (key === todayKey ? '<span class="mc-today-lb">오늘</span>' : '')
       + (its[0] ? '<span class="mc-photo-name">' + esc(its[0].title) + (its.length > 1 ? ' +' + (its.length - 1) : '') + '</span>' : '')
       + '<span class="mc-pills">' + dots + '</span>'
@@ -4035,7 +4038,7 @@
   function calMonthListHTML(v) {
     var all = (calVisibleItems() || []).filter(function (x) { return x.date.slice(0, 7) === v.monthPrefix; });
     if (v.selected) {
-      var selItems = calItemsOn(v.selected).slice();
+      var selItems = calItemsOn(v.selected).slice().sort(function(a,b){return (/제출 완료|완료|취소/.test(a.status||'')?1:0)-(/제출 완료|완료|취소/.test(b.status||'')?1:0);});
       var sd = calParseYmd(v.selected);
       return '<section class="cal-daylist" aria-label="선택한 날짜 캠페인">'
         + '<div class="cal-daylist-head"><strong>' + (sd ? sd.m + '월 ' + sd.d + '일 (' + calDowName(v.selected) + ')' : esc(v.selected)) + '</strong><span>' + selItems.length + '건</span>'
@@ -4052,6 +4055,9 @@
         + '</div>';
     }
     var sorted = all.slice().sort(function (a, b) {
+      var ad = /제출 완료|완료|취소/.test(a.status || '') ? 1 : 0;
+      var bd = /제출 완료|완료|취소/.test(b.status || '') ? 1 : 0;
+      if (ad !== bd) return ad - bd;
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       return a.title < b.title ? -1 : (a.title > b.title ? 1 : 0);
     });
@@ -4099,6 +4105,19 @@
       + '  <p class="cs-hint">날짜를 누르면 그날 캠페인 카드가 아래에 펼쳐지고, 카드나 달력 칩을 누르면 폴더·내레이션·네이버 지도 상세 시트가 열려요.</p>'
       + '</section>'
       + src;
+  }
+  function postedHTML() {
+    var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); })
+      .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
+    return '<section class="posted-grid">' + items.map(function (it) {
+      var inner = (it.thumb ? '<img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
+        + '<span class="posted-date">' + esc(it.date.slice(5).replace('-', '/')) + '</span>'
+        + '<span class="posted-name">' + esc(it.title) + '</span>';
+      return it.submitUrl
+        ? '<a class="posted-cell" href="' + esc(it.submitUrl) + '" target="_blank" rel="noopener">' + inner + '</a>'
+        : '<div class="posted-cell">' + inner + '</div>';
+    }).join('') + '</section>';
   }
   function calendarHTML() {
     var url = syncUrl();

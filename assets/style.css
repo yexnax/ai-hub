@@ -1786,3 +1786,16 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 .mc-num{position:relative;z-index:1}
 .mc-done-check{position:absolute;z-index:2;top:3px;right:3px;font-size:8.5px;font-weight:900;background:#111;color:#fff;border-radius:999px;padding:2px 5px}
 @media(max-width:760px){.mc-chips{display:none}.mc-cell,.mc-blank{min-height:76px}.mc-wd{font-size:12px;color:var(--text)}}
+
+.cc-card.is-done{opacity:.38;filter:grayscale(1)}
+.cc-st-done{font-size:10px;font-weight:600;color:var(--faint)}
+.mc-done-check{background:transparent;color:var(--faint);font-weight:600}
+
+.mc-photo,.cc-thumb img{object-fit:cover!important;object-position:center center!important}
+.mc-cell .mc-daybtn{align-items:center;justify-content:center}
+
+.posted-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.posted-cell{position:relative;aspect-ratio:1;background:var(--fill);overflow:hidden;display:block;color:var(--text);text-decoration:none}
+.posted-cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.posted-date{position:absolute;top:6px;left:6px;z-index:1;font-size:11px;font-weight:800;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:6px;padding:2px 5px}
+.posted-name{position:absolute;left:6px;right:6px;bottom:6px;z-index:1;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:6px;padding:2px 5px}
