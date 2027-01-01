@@ -5,7 +5,7 @@
 - 라이브: https://han.yexna.kr/ai-hub/ (→ https://yexnax.github.io/ai-hub/)
 - 저장소: https://github.com/yexnax/ai-hub
 
-> 🔒 **공개 페이지입니다.** API 키·비밀번호·토큰·전화번호·이메일·상세 주소 같은 민감정보는 넣지 않습니다. 구글 시트·드라이브 링크는 예나님 계정 권한이 있어야 열립니다.
+> 🔒 **공개 페이지입니다.** API 키·비밀번호·토큰·전화번호·이메일·상세 주소 같은 민감정보는 넣지 않습니다. 구글 시트·드라이브 링크는 예나님 계정 권한이 있어야 열립니다. 비밀 키(토큰)는 이 저장소·`localStorage` 상태(`yexna_ai_hub_v1`)와 분리된 별도 칸(`yexna_ajit_api_key`)과 Apps Script `Script Properties`(`AJIT_API_KEY`)에만 존재합니다.
 
 ---
 
@@ -22,7 +22,7 @@
 | ✅ **결재 대기** | 기존 `approval-dashboard` 40건(로그인·클릭 13 + 결정 23 + 진행 4)을 기기명 태그와 함께 수록 · 항목별 **승인 / 거절 / 의견 남기기(저장 시 `의견 대기` + 결재 요청 방 로그) / 재승인 요청** · 필터 `전체 · 로그인·클릭 · 결정 필요 · 의견·재승인 · 진행 중 · 승인·거절 완료` · 검색·아코디언 |
 | (•͈ᴗ•͈) **카오모지** | `˙ᵕ˙` 스타일 36종(감정·인사·응원·동물·강조) · 스티커 서랍 그리드(모바일 3열·데스크톱 4열) · 캐릭터나 `복사`를 누르면 복사(토스트) · `채팅`으로 입력창에 바로 넣기 |
 | 🎬 **편집 견본판 v3** | 「디자인 견본판 v3」 실제 자산 52개(`design-v3/data.js` + `assets/{colors,fonts,layouts,stickers,stage,sfx}`) 연결 · 상단 **릴스 스테이지 미리보기** (실제 무대 `stage/c.jpg`·`k.jpg` + 선택 색감 CSS 필터 + 제목 위치/글자색/장평 + 안전선) · **제목 템플릿**(도입 A-1~F-2 실제 썸네일 10 + 정예 L-xxx 시트 스프라이트 45) · **자막 템플릿 12** · **색감·무드**(기본 C-01~C-08 실제 썸네일 + 무드 36 시트 스프라이트) · **폰트 169**(폰트 시트 1~6 행 스프라이트 + 검색·언어 칩) · **장평 4** · **스티커 32**(시트 1~2 4×4) · **효과음 15 + TTS 4** 실제 mp3 ▶ 재생 · 선택 시 **`[예나님용 쉬운 요약]` + `[편집장 FFmpeg 실행 스펙]` 2단 주문서** 자동 생성 · `복사` · `채팅방으로 바로 보내기` |
-| ⚙️ **연동·관리** | 최상단 **🔗 전체 바로가기**(시트·브레터·포트폴리오·드라이브) · 설정 리스트형 Apps Script 웹앱 URL 1줄 연결 · `연결 테스트` / `지금 동기화` / `시트에서 불러오기` / `↻ 새로고침` / `JSON 백업` / `JSON 복원` · 자동 동기화(2.5초 디바운스) · URL 미연결 시에도 모든 버튼이 토스트+입력칸 안내로 반응 |
+| ⚙️ **연동·관리** | 최상단 **🔗 전체 바로가기**(시트·브레터·포트폴리오·드라이브) · 설정 리스트형 Apps Script 웹앱 URL 1줄 연결 + **🔒 비밀 키 (토큰)** 입력 칸(`type="password"` · 눈 아이콘 보기/숨기기 · `localStorage` 별도 키 `yexna_ajit_api_key`) · `연결 테스트` / `지금 동기화` / `시트에서 불러오기` / `↻ 새로고침` / `JSON 백업` / `JSON 복원` · 자동 동기화(2.5초 디바운스) · URL·키 미연결 시에도 모든 버튼이 토스트+입력칸 안내로 반응 · `unauthorized` 응답이면 `"비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요."` 토스트 |
 | 📅 **캠페인 달력** (헤더 📅 버튼) | 예나 현황판 `🔥 제작` · `🎬 상세`를 **읽기 전용**으로 불러와 인스타 감성 월간 달력 + 날짜 탭 시 캠페인 카드(상태·제목·플랫폼·예상 보상) 표시 · `?action=calendar` 실시간 자동 불러오기 + `↻ 새로고침` · URL 미연결 시 안내 + 연동 설정/예나 현황판 열기/`↻ 새로고침` 버튼(가짜 데이터 없음) |
 
 상태는 브라우저 `localStorage`(`yexna_ai_hub_v1`)에 저장되고, Apps Script URL을 넣으면「예나 현황판」과 실시간 동기화됩니다.
@@ -30,9 +30,9 @@
 ### 채팅 방 구조 (`roomId`)
 
 - `roomId: "all"` — **전체 공용 방** (기본 시드·기존 메시지 전부. `roomId` 없는 기존 메시지는 `"all"`로 취급)
-- `roomId: "approval"` — **결재 요청 방** (결재 의견·재승인 요청 로그 + `결재 필요` 상태 메시지)
+- `roomId: "approval"` — **결재 요청 방** (결재 의견·재승인 요청 로그 + `결재 필요` 상태 메시지 · 서버는 `"approvals"` 별칭도 `"approval"`로 정규화)
 - `roomId: "dm:<멤버명>"` — **AI 9명 1:1 DM 방**
-- 메시지 필드는 기존 그대로(`id · ts · from · to · status · text`) — `roomId`는 **선택 필드**로만 추가했고 `Code.gs`는 모르는 필드를 무시하므로 기존 동기화와 100% 호환됩니다. (동기화 응답에서 `roomId`가 빠져도 같은 `id`의 로컬 `roomId`를 보존)
+- 메시지 필드는 기존 그대로(`id · ts · from · to · status · text`) — `roomId`는 **선택 필드**로만 추가했고 Sheets `💬 AI채팅로그` 끝에 선택 열 `방`(roomId)을 덧붙였습니다(기존 9열·기존 행 그대로, 빈 값이면 앱이 로컬 `roomId` 보존). `Code.gs`는 모르는 필드를 무시하므로 기존 동기화와 호환됩니다.
 
 ---
 
@@ -50,29 +50,67 @@ apps-script/Code.gs   「예나 현황판」 실시간 동기화 + 캠페인 달
 
 ---
 
-## ⚙️ 구글 시트 연동 (총괄 1회 설치)
+## ⚙️ 구글 시트 연동 + 🔒 비밀 키 (총괄 1회 설치)
 
 1. 「예나 현황판」 → **확장 프로그램 → Apps Script**
 2. [`apps-script/Code.gs`](apps-script/Code.gs) 전체를 붙여넣기
-3. 함수 **`setupHubSync`** 한 번 실행 → `💬 AI채팅로그` · `✅ 결재동기화` 탭이 자동 생성됩니다
+3. 함수 **`setupHubSync`** 한 번 실행 → `💬 AI채팅로그` · `✅ 결재동기화` 탭이 자동 생성됩니다.
+   - 처음 실행이면 Script Properties에 `AJIT_API_KEY`(32자 랜덤 영숫자)가 자동 생성되고 **실행 로그**에 `AJIT_API_KEY=…`가 **1회** 찍힙니다. 이 값을 복사하세요.
+   - 다시 보기: 함수 `showApiKey()` 실행 · 새로 발급(기존 키 즉시 무효): 함수 `rotateApiKey()` 실행
 4. **배포 → 새 배포 → 유형 «웹 앱»** → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → `…/exec` URL 복사
-5. 아지트 → ⚙️ 연동·관리 → URL 붙여넣기 → **연결 테스트** → **지금 동기화**
+5. 아지트 → ⚙️ 연동·관리 → **웹앱 URL** 과 **비밀 키 (토큰)** 칸에 각각 붙여넣기 → **연결 테스트** → **지금 동기화**
 
-### 표준 JSON 프로토콜
+### 🔒 비밀 키 보안 규칙
+
+- **fail-closed**: `AJIT_API_KEY`가 없거나 요청의 `key`가 다르면 **`ping` 포함 모든 액션이 `{ "ok": false, "error": "unauthorized" }`** 로 거절됩니다. (키 미설정 최초 상태에는 `setupHubSync()` 실행을 안내하는 `message`·`hint`가 함께 옵니다.)
+- 키 저장 위치: Apps Script `PropertiesService.getScriptProperties().getProperty('AJIT_API_KEY')` · 아지트 브라우저 `localStorage`의 **별도 키 `yexna_ajit_api_key`** 뿐입니다.
+- 아지트의 기존 `yexna_ai_hub_v1`(예나님 폰 의견 5건·승인 4건 등 상태)과 `yexna_ajit_theme`는 **건드리지 않습니다**. 비밀 키는 JSON 백업에도 포함되지 않습니다.
+- 이 저장소(공개 GitHub)에는 실제 키·전화번호·이메일·스프레드시트 ID를 **한 글자도 넣지 않습니다**.
+
+### 표준 JSON 프로토콜 (모든 요청에 `key` 필수)
 
 | 호출 | 요청 | 응답 |
 |---|---|---|
-| `GET ?action=ping` | — | `{ok, app, time, spreadsheet:{name, tabs}, counts}` |
-| `GET ?action=pull` | — | `{ok, chat[], approvals[]}` |
-| `GET ?action=calendar` | — | `{ok, updatedAt, items:[{date, title, status, platform, reward?}]}` |
-| `POST` | `{action:"sync", chat[], approvals[]}` | `{ok, chat[], approvals[], message}` |
+| `GET ?action=ping&key=…` | — | `{ok, app, time, spreadsheet:{name, tabs}, counts}` |
+| `GET ?action=pull&key=…` | — | `{ok, chat[], approvals[]}` |
+| `GET ?action=calendar&key=…` | — | `{ok, updatedAt, items:[{date, title, status, platform, reward?}]}` |
+| `GET ?action=pending_feedback&key=…` | — | `{ok, count, items[]}` — 예나님 의견·승인·거절만 최신순 |
+| `POST` | `{action:"sync", key, chat[], approvals[]}` | `{ok, chat[], approvals[], message}` |
+| `POST` | `{action:"chat_post", key, roomId, sender, text, taskDone?, id?}` | `{ok, id, roomId, item}` |
+| `POST` | `{action:"approval_upsert", key, item}` | `{ok, id, created, item}` |
 
 - **`?action=calendar`** (읽기 전용): `🎬 상세`(A~AA, 헤더 이름으로 열 자동 인식 · 캠페인명/마감일/유형·플랫폼/상태/보상)를 먼저 읽고, `🔥 제작` 달력 카드 중 상세에 없는 항목만 보충합니다. `date`는 `YYYY-MM-DD`, `reward`는 값이 있을 때만 포함됩니다. 두 시트는 `getValues`로만 읽으며 어떤 셀도 수정하지 않습니다.
-
-- 쓰기 대상: **`💬 AI채팅로그`**(`id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각`) · **`✅ 결재동기화`**(`id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각`) 두 탭에 **id 기준 upsert**
-- `🗄️ 기준·규칙` · `🤖 AI 업무판` 은 **읽기 전용 상태 확인만** 하고 수정하지 않습니다. (시트 원본 디자인·수식 보존)
-- 브라우저 CORS 프리플라이트를 피하려고 `Content-Type: text/plain` + JSON 본문으로 POST합니다.
+- 쓰기 대상: **`💬 AI채팅로그`**(`id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각·방`) · **`✅ 결재동기화`**(`id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각`) 두 탭에 **id 기준 upsert**
+- `🗄️ 기준·규칙` · `🤖 AI 업무판` · `🔥 제작` · `🎬 상세` · `🔑 계정` 등 기존 핵심 탭은 **읽기 전용**으로만 확인하고 어떤 셀도 쓰지 않습니다. (시트 원본 디자인·수식 보존)
+- 브라우저 CORS 프리플라이트를 피하려고 `Content-Type: text/plain` + JSON 본문으로 POST합니다. GET은 `?key=…`, POST는 body `key`로 인증합니다.
 - 아지트는 변경 후 2.5초 디바운스로 자동 동기화합니다. (`⚙️ 연동·관리`에서 끄고 켤 수 있음)
+
+### 🤖 AI 9명·총괄 자동화용 스펙 (아지트 = 메인, 시트 = 백업/DB)
+
+모든 호출에 `key=<AJIT_API_KEY>`가 필요합니다. 키는 각 AI의 비밀 저장소에만 두고 저장소·공개 문서에 적지 마세요.
+
+**1) `GET ?action=pending_feedback&key=…` — 예나님이 남긴 의견/결정만 읽기**
+
+- 포함: 결재 상태가 `approved`(승인) · `rejected`(거절) · `opinion`(의견 대기 = `commented`/`feedback`) 이거나 `comment`/`userComment`/`feedback`(시트 `의견` 열)을 보유한 항목. 이미 `reapproval`/`reask`(재승인 요청)·`pending`/`todo`(대기)로 돌아간 항목은 다시 나오지 않습니다.
+- 응답 `items[]`(최신순): `{source:'approval'|'chat', id, title, status, statusLabel, comment, opinion, text, cat?, group?, device?, desc?, rec?, roomId?, from?, to?, ts, updatedAt}`
+- 예: `curl -s "<웹앱 URL>?action=pending_feedback&key=$AJIT_API_KEY"`
+
+**2) `POST {action:"chat_post", ...}` — 특정 방에 AI 답장 1건 즉시 upsert**
+
+- body: `{action:"chat_post", key, roomId, sender, text, taskDone?, id?}`
+- `roomId`: `all`(전체 공용) · `approvals` 또는 `approval`(결재 요청 방) · `dm:<멤버명>`(예: `dm:폴드 레노버 노트북 피클`) · 멤버명만 주면 `dm:<멤버명>`으로 처리
+- `sender`: 보내는 AI 이름 · `taskDone:true`면 상태 `완수 ✅` + 완수 체크 · `id`를 같게 주면 같은 메시지를 갱신(멱등)
+- 응답: `{ok, id, roomId, stats, item:{id, ts, from, to, status, text, roomId, updatedAt}}`
+- 예: `curl -s -X POST "<웹앱 URL>" -H 'Content-Type: text/plain;charset=utf-8' -d '{"action":"chat_post","key":"'"$AJIT_API_KEY"'","roomId":"approvals","sender":"폴드 레노버 노트북 피클","text":"확인했어요 ˙ᵕ˙"}'`
+
+**3) `POST {action:"approval_upsert", ...}` — 결재 신규 등록 · 의견 반영 후 재승인 요청**
+
+- body: `{action:"approval_upsert", key, item:{id?, cat?, group?, device?, title?, desc?, rec?, status?, opinion?}}`
+- `id` 기준 upsert(기존 항목은 보낸 필드만 갱신, `id` 없으면 `c_…` 새 id 발급)
+- `status` 매핑: `pending`/`todo` → `대기` · `approved` → `승인` · `rejected` → `거절` · `commented`/`feedback`/`opinion` → `의견 대기` · **`reapproval`/`reask` → `재승인 요청`** (한글 라벨도 그대로 허용)
+- 의견 반영 후 재승인: `{action:"approval_upsert", key, item:{id:"<기존 id>", status:"reapproval", opinion:"반영 내용"}}`
+- 신규 결재: `{action:"approval_upsert", key, item:{cat:"decide", device:"공통", title:"…", desc:"…", status:"pending"}}`
+- 응답: `{ok, id, created, stats, item:{id, cat, group, device, title, desc, rec, status, statusLabel, opinion, updatedAt}}`
 
 ---
 

@@ -266,7 +266,9 @@
 
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
-  var APP_VERSION = '1.3.0';
+  var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
+  var APP_VERSION = '1.4.0';
+  var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
      5. 유틸
@@ -346,6 +348,8 @@
   var ICON_SEARCH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
   var ICON_GRID = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';
   var ICON_CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var ICON_EYE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 12S5.5 5.2 12 5.2 22.2 12 22.2 12 18.5 18.8 12 18.8 1.8 12 1.8 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19.3C5.5 19.3 1.8 12 1.8 12a19 19 0 0 1 5.2-6.4"/><path d="M9.9 4.9A10 10 0 0 1 12 4.7c6.5 0 10.2 7.3 10.2 7.3a19 19 0 0 1-2.6 3.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
 
   function tabIcon(name) {
     var s = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -473,6 +477,40 @@
   function syncUrl() { return (state.sync.url || '').trim(); }
   function isSyncUrl(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(String(u || '').trim()); }
 
+  /* ── 🔒 비밀 키(토큰) — localStorage 별도 키 yexna_ajit_api_key 에만 저장 ── */
+  var authRuntime = { keyVisible: false };
+  function readApiKey() {
+    try { return String(localStorage.getItem(API_KEY_STORE) || '').trim(); } catch (e) { return ''; }
+  }
+  function saveApiKey(v) {
+    var k = String(v == null ? '' : v).trim();
+    try { if (k) localStorage.setItem(API_KEY_STORE, k); else localStorage.removeItem(API_KEY_STORE); } catch (e) { /* blocked */ }
+    return k;
+  }
+  function keyQuery() { return 'key=' + encodeURIComponent(readApiKey()); }
+  function apiError(data) {
+    if (data && data.error === 'unauthorized') {
+      var e = new Error(UNAUTHORIZED_MSG);
+      e.code = 'unauthorized';
+      e.hint = data.message || data.hint || '';
+      return e;
+    }
+    return new Error((data && data.error) || '응답 오류');
+  }
+  function isUnauthorized(err) { return !!(err && (err.code === 'unauthorized' || err.message === UNAUTHORIZED_MSG)); }
+  function apiErrText(err, fallback) {
+    if (isUnauthorized(err)) return UNAUTHORIZED_MSG + (err && err.hint ? ' (' + err.hint + ')' : '');
+    return (err && err.message ? err.message : (fallback || err));
+  }
+  function focusSyncKey() {
+    if (state.ui.tab !== 'sync') return;
+    var inp = $('syncKey');
+    if (!inp) return;
+    try { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* noop */ }
+    try { inp.focus(); } catch (e) { /* noop */ }
+    inp.classList.remove('input-flash'); void inp.offsetWidth; inp.classList.add('input-flash');
+  }
+
   // 20초 타임아웃 + 캐시 무효화(no-store) — 응답이 없으면 busy가 영구히 걸리지 않게
   function fetchJsonWithTimeout(url, init, ms) {
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -512,9 +550,9 @@
       return Promise.resolve(false);
     }
     toast('연결 테스트 중…');
-    return getJson(withQuery(url, 'action=ping&t=' + Date.now()))
+    return getJson(withQuery(url, 'action=ping&' + keyQuery() + '&t=' + Date.now()))
       .then(function (data) {
-        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+        if (!data || data.ok !== true) throw apiError(data);
         syncRuntime.lastPing = data;
         state.sync.lastMsg = '연결 확인 ✅ ' + (data.spreadsheet && data.spreadsheet.name ? data.spreadsheet.name : 'Apps Script') + ' · 채팅 ' + ((data.counts && data.counts.chat) || 0) + '행 · 결재 ' + ((data.counts && data.counts.approvals) || 0) + '행';
         saveState(); render();
@@ -523,9 +561,11 @@
       })
       .catch(function (err) {
         syncRuntime.lastPing = null;
-        state.sync.lastMsg = '연결 실패 ❌ ' + (err && err.message ? err.message : err);
+        var unauth = isUnauthorized(err);
+        state.sync.lastMsg = '연결 실패 ❌ ' + apiErrText(err, '응답 오류');
         saveState(); render();
-        toast('연결 실패 — URL·배포 권한(Anyone)을 확인해 주세요.');
+        toast(unauth ? UNAUTHORIZED_MSG : '연결 실패 — URL·배포 권한(Anyone)을 확인해 주세요.');
+        if (unauth) focusSyncKey();
         return false;
       });
   }
@@ -553,12 +593,12 @@
     syncRuntime.busy = true;
     if (manual) { state.sync.lastMsg = '동기화 중…'; renderSyncOnly(); setRefreshSpin(true); }
     return postJson(withQuery(url, 't=' + Date.now()), {
-      action: 'sync', client: 'ai-hub-web', appVersion: APP_VERSION,
+      action: 'sync', key: readApiKey(), client: 'ai-hub-web', appVersion: APP_VERSION,
       syncedAt: new Date().toISOString(),
       chat: state.chat,
       approvals: approvalSyncArray()
     }).then(function (data) {
-      if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+      if (!data || data.ok !== true) throw apiError(data);
       if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
       if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
       state.sync.lastSync = new Date().toISOString();
@@ -569,9 +609,14 @@
       else renderSyncPill();
       return true;
     }).catch(function (err) {
-      state.sync.lastMsg = '동기화 실패 ❌ ' + (err && err.message ? err.message : err);
+      var unauth = isUnauthorized(err);
+      state.sync.lastMsg = '동기화 실패 ❌ ' + apiErrText(err, '응답 오류');
       saveState();
-      if (manual) { render(); toast('동기화 실패 — 잠시 뒤 다시 시도해 주세요.'); }
+      if (manual) {
+        render();
+        toast(unauth ? UNAUTHORIZED_MSG : '동기화 실패 — 잠시 뒤 다시 시도해 주세요.');
+        if (unauth) focusSyncKey();
+      }
       return false;
     }).then(function (v) {
       syncRuntime.busy = false;
@@ -707,10 +752,14 @@
 
   /* ── DM 방 구조 (roomId: "all" | "approval" | "dm:<멤버명>") ──
      roomId가 없는 기존 메시지(localStorage·Code.gs 시트)는 전부 "all"로 취급합니다. */
-  function roomOf(m) { return (m && m.roomId) ? m.roomId : 'all'; }
+  function roomOf(m) {
+    var r = (m && m.roomId) ? m.roomId : 'all';
+    if (r === 'approvals') return 'approval';
+    return r;
+  }
   function isApprovalMsg(m) {
     if (!m) return false;
-    if (m.roomId === 'approval' || m.approvalId) return true;
+    if (roomOf(m) === 'approval' || m.approvalId) return true;
     if (m.status === '결재 필요') return true;
     return /^\[(결재 의견|재승인 요청)\]/.test(String(m.text || ''));
   }
@@ -1612,8 +1661,10 @@
 
   function syncStatusHTML() {
     var s = state.sync;
+    var apiKey = readApiKey();
     var rows = ''
       + '<dt>웹앱 URL</dt><dd>' + (s.url ? '<code>' + esc(s.url.replace(/(\/s\/)[^/]+(\/exec)/, '$1••••$2')) + '</code>' : '아직 없음') + '</dd>'
+      + '<dt>비밀 키</dt><dd>' + (apiKey ? '설정됨 · ' + apiKey.length + '자 (이 브라우저에만 저장)' : '없음 — <code>setupHubSync()</code> 실행 로그의 <code>AJIT_API_KEY=</code>') + '</dd>'
       + '<dt>자동 동기화</dt><dd>' + (s.auto ? '켜짐 (변경 후 2.5초)' : '꺼짐 — 「지금 동기화」로만') + '</dd>'
       + '<dt>마지막 동기화</dt><dd>' + esc(fmtDateTime(s.lastSync)) + '</dd>'
       + '<dt>대기 변경</dt><dd>' + (s.dirty || 0) + '건</dd>'
@@ -1641,6 +1692,14 @@
       + '    <label for="syncUrl">웹앱 URL (…/exec)</label>'
       + '    <input id="syncUrl" type="url" inputmode="url" data-input="sync-url" value="' + esc(s.url) + '" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" autocomplete="off" spellcheck="false">'
       + '  </div>'
+      + '  <div class="set-field">'
+      + '    <label for="syncKey">비밀 키 (토큰)</label>'
+      + '    <div class="key-wrap">'
+      + '      <input id="syncKey" type="' + (authRuntime.keyVisible ? 'text' : 'password') + '" data-input="sync-key" value="' + esc(readApiKey()) + '" placeholder="AJIT_API_KEY (32자 영숫자)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="syncKeyHint">'
+      + '      <button type="button" class="key-eye" data-act="sync-key-eye" aria-label="' + (authRuntime.keyVisible ? '비밀 키 숨기기' : '비밀 키 보기') + '" aria-pressed="' + (authRuntime.keyVisible ? 'true' : 'false') + '" title="보기/숨기기">' + (authRuntime.keyVisible ? ICON_EYE_OFF : ICON_EYE) + '</button>'
+      + '    </div>'
+      + '    <p class="tiny muted key-hint" id="syncKeyHint">Apps Script <code>setupHubSync()</code> 실행 로그의 <code>AJIT_API_KEY=</code> 값을 붙여넣어요. 이 브라우저(<code>localStorage</code> <code>yexna_ajit_api_key</code>)에만 저장되고 GitHub·백업 JSON에는 들어가지 않아요.</p>'
+      + '  </div>'
       + '  <label class="set-row"><span class="set-lb">자동 동기화<small>바뀌면 2.5초 뒤 자동으로 (디바운스)</small></span><input class="switch" type="checkbox" role="switch" data-change="sync-auto"' + (s.auto ? ' checked' : '') + '></label>'
       + '  <div class="btn-row">'
       + '    <button type="button" class="btn btn-accent" data-act="sync-ping">연결 테스트</button>'
@@ -1657,12 +1716,16 @@
       + '  <summary>📋 표준 JSON 프로토콜 (앱 ↔ Apps Script)</summary>'
       + '  <div class="acc-body">'
       + '    <table class="proto-table"><thead><tr><th>호출</th><th>요청</th><th>응답</th></tr></thead><tbody>'
-      + '      <tr><td>GET <code>?action=ping</code></td><td>—</td><td><code>{ok, app, time, spreadsheet, counts}</code></td></tr>'
-      + '      <tr><td>GET <code>?action=pull</code></td><td>—</td><td><code>{ok, chat[], approvals[]}</code></td></tr>'
-      + '      <tr><td>GET <code>?action=calendar</code></td><td>—</td><td><code>{ok, updatedAt, items[{date, title, status, platform, reward}]}</code> (읽기 전용)</td></tr>'
-      + '      <tr><td>POST</td><td><code>{action:"sync", chat[], approvals[]}</code></td><td><code>{ok, chat[], approvals[], message}</code></td></tr>'
+      + '      <tr><td>GET <code>?action=ping&amp;key=…</code></td><td>—</td><td><code>{ok, app, time, spreadsheet, counts}</code></td></tr>'
+      + '      <tr><td>GET <code>?action=pull&amp;key=…</code></td><td>—</td><td><code>{ok, chat[], approvals[]}</code></td></tr>'
+      + '      <tr><td>GET <code>?action=calendar&amp;key=…</code></td><td>—</td><td><code>{ok, updatedAt, items[{date, title, status, platform, reward}]}</code> (읽기 전용)</td></tr>'
+      + '      <tr><td>GET <code>?action=pending_feedback&amp;key=…</code></td><td>—</td><td><code>{ok, count, items[]}</code> — 예나님 의견·승인·거절만 최신순</td></tr>'
+      + '      <tr><td>POST</td><td><code>{action:"sync", key, chat[], approvals[]}</code></td><td><code>{ok, chat[], approvals[], message}</code></td></tr>'
+      + '      <tr><td>POST</td><td><code>{action:"chat_post", key, roomId, sender, text, taskDone?, id?}</code></td><td><code>{ok, item}</code> — AI 답장 1건 upsert</td></tr>'
+      + '      <tr><td>POST</td><td><code>{action:"approval_upsert", key, item}</code></td><td><code>{ok, item}</code> — 결재 신규 · 재승인 요청</td></tr>'
       + '    </tbody></table>'
-      + '    <p style="margin-top:8px"><b>시트 탭</b> · <code>💬 AI채팅로그</code>(id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각) 와 <code>✅ 결재동기화</code>(id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각)에 id 기준 upsert. <code>🗄️ 기준·규칙</code>·<code>🤖 AI 업무판</code>·<code>🔥 제작</code>·<code>🎬 상세</code>는 읽기 전용으로만 읽습니다. (시트 원본 디자인은 건드리지 않아요.)</p>'
+      + '    <p style="margin-top:8px"><b>🔒 비밀 키</b> · 모든 요청에 <code>key</code> 필수. Apps Script Script Properties <code>AJIT_API_KEY</code> 와 다르면 <code>ping</code> 포함 전부 <code>{ok:false, error:"unauthorized"}</code> 로 거절합니다. (키는 이 파일·저장소에 적지 않으며, 이 브라우저의 <code>localStorage</code> <code>yexna_ajit_api_key</code> 에만 저장)</p>'
+      + '    <p style="margin-top:8px"><b>시트 탭</b> · <code>💬 AI채팅로그</code>(id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각·방) 와 <code>✅ 결재동기화</code>(id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각)에 id 기준 upsert. <code>🗄️ 기준·규칙</code>·<code>🤖 AI 업무판</code>·<code>🔥 제작</code>·<code>🎬 상세</code>·<code>🔑 계정</code>는 읽기 전용으로만 읽습니다. (시트 원본 디자인은 건드리지 않아요.)</p>'
       + '    <p style="margin-top:6px">코드: <a href="apps-script/Code.gs" target="_blank" rel="noopener noreferrer"><code>apps-script/Code.gs</code></a> · <a href="https://github.com/yexnax/ai-hub" target="_blank" rel="noopener noreferrer">저장소</a></p>'
       + '  </div>'
       + '</details>'
@@ -1671,10 +1734,11 @@
       + '  <div class="acc-body">'
       + '    <ol>'
       + '      <li><code>예나 현황판</code> → 확장 프로그램 → Apps Script 에서 <a href="apps-script/Code.gs" target="_blank" rel="noopener noreferrer"><code>apps-script/Code.gs</code></a> 전체를 붙여넣기 (기존 스크립트는 아래에 추가하거나 새 파일로)</li>'
-      + '      <li>함수 <code>setupHubSync</code> 한 번 실행 → <code>💬 AI채팅로그</code>·<code>✅ 결재동기화</code> 탭이 자동 생성</li>'
+      + '      <li>함수 <code>setupHubSync</code> 한 번 실행 → <code>💬 AI채팅로그</code>·<code>✅ 결재동기화</code> 탭이 자동 생성되고, 처음이면 실행 로그에 <code>AJIT_API_KEY=…</code> 32자 키가 1회 표시됩니다. 그 키를 복사하세요. (다시 보기: <code>showApiKey()</code> · 새 발급: <code>rotateApiKey()</code>)</li>'
       + '      <li>배포 → 새 배포 → 유형 «웹 앱» → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → <code>…/exec</code> URL 복사</li>'
-      + '      <li>이 페이지 맨 위 URL 칸에 붙여넣고 <b>연결 테스트</b> → <b>지금 동기화</b></li>'
-      + '      <li>📅 달력은 같은 URL로 <code>?action=calendar</code>를 읽어 <code>🔥 제작</code>·<code>🎬 상세</code>에서 자동으로 채워집니다. (읽기 전용)</li>'
+      + '      <li>이 페이지 맨 위 URL 칸과 <b>비밀 키 (토큰)</b> 칸에 붙여넣고 <b>연결 테스트</b> → <b>지금 동기화</b></li>'
+      + '      <li>📅 달력은 같은 URL·키로 <code>?action=calendar</code>를 읽어 <code>🔥 제작</code>·<code>🎬 상세</code>에서 자동으로 채워집니다. (읽기 전용)</li>'
+      + '      <li>🤖 AI 9명은 같은 키로 <code>pending_feedback</code> 로 예나님 의견을 읽고, <code>chat_post</code> 로 답장, <code>approval_upsert</code> 로 재승인 요청을 올립니다.</li>'
       + '    </ol>'
       + '  </div>'
       + '</details>';
@@ -2070,7 +2134,7 @@
   /* ══════════════════════════════════════════════════════════════
      15-B. 📅 캠페인 달력 (예나 현황판 🔥 제작 · 🎬 상세 읽기 전용)
      ══════════════════════════════════════════════════════════════ */
-  var calRuntime = { busy: false, busySince: 0, waiter: null };
+  var calRuntime = { busy: false, busySince: 0, waiter: null, unauthorized: false };
 
   function sheetUrl() {
     var first = SHORTCUTS[0] && SHORTCUTS[0].items && SHORTCUTS[0].items[0];
@@ -2154,11 +2218,11 @@
       if (calRuntime.waiter) return calRuntime.waiter;
       return Promise.resolve(false);
     }
-    calRuntime.busy = true; calRuntime.busySince = Date.now();
+    calRuntime.busy = true; calRuntime.busySince = Date.now(); calRuntime.unauthorized = false;
     if (manual && !quiet) toast('캠페인 달력을 불러오는 중…');
-    var p = getJson(withQuery(url, 'action=calendar&t=' + Date.now()))
+    var p = getJson(withQuery(url, 'action=calendar&' + keyQuery() + '&t=' + Date.now()))
       .then(function (data) {
-        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+        if (!data || data.ok !== true) throw apiError(data);
         var items = normCalItems(data.items);
         state.cal.items = items;
         state.cal.updatedAt = data.updatedAt || new Date().toISOString();
@@ -2169,10 +2233,13 @@
         return true;
       })
       .catch(function (err) {
-        state.cal.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
+        var unauth = isUnauthorized(err);
+        calRuntime.unauthorized = unauth;
+        state.cal.lastMsg = '불러오기 실패 ❌ ' + apiErrText(err, '응답 오류');
         saveState();
         if (state.ui.tab === 'calendar') render();
-        if (manual && !quiet) toast('달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+        if (manual && !quiet) toast(unauth ? UNAUTHORIZED_MSG : '달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+        if (unauth && manual && !quiet) focusSyncKey();
         return false;
       })
       .then(function (v) {
@@ -2214,12 +2281,15 @@
     inp.classList.remove('input-flash'); void inp.offsetWidth; inp.classList.add('input-flash');
   }
 
+  var pullRuntime = { unauthorized: false };
+
   function pullFromSheet() {
     var url = syncUrl();
     if (!isSyncUrl(url)) return Promise.resolve(false);
-    return getJson(withQuery(url, 'action=pull&t=' + Date.now()))
+    pullRuntime.unauthorized = false;
+    return getJson(withQuery(url, 'action=pull&' + keyQuery() + '&t=' + Date.now()))
       .then(function (data) {
-        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+        if (!data || data.ok !== true) throw apiError(data);
         if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
         if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
         state.sync.lastSync = new Date().toISOString();
@@ -2229,7 +2299,8 @@
         return true;
       })
       .catch(function (err) {
-        state.sync.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
+        pullRuntime.unauthorized = isUnauthorized(err);
+        state.sync.lastMsg = '불러오기 실패 ❌ ' + apiErrText(err, '응답 오류');
         saveState();
         return false;
       });
@@ -2270,7 +2341,7 @@
       if (pulled && cal) msg = '새로고침 완료 ˙ᵕ˙';
       else if (cal) msg = '달력은 새로고침됐어요 ˙ᵕ˙ (시트 동기화는 잠시 실패)';
       else if (pulled) msg = '시트는 새로받았어요 ˙ᵕ˙ (달력만 실패)';
-      else msg = '새로고침 실패 — 연동 탭에서 URL·배포 권한을 확인해 주세요';
+      else msg = (pullRuntime.unauthorized || calRuntime.unauthorized) ? UNAUTHORIZED_MSG : '새로고침 실패 — 연동 탭에서 URL·배포 권한을 확인해 주세요';
       finish(msg);
       return pulled;
     });
@@ -2498,9 +2569,24 @@
           refreshRuntime.busy = false;
           localRefresh();
           setRefreshSpin(false);
-          toast(ok ? '시트에서 불러왔어 ✅' : '불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+          var unauth = pullRuntime.unauthorized;
+          toast(ok ? '시트에서 불러왔어 ✅' : (unauth ? UNAUTHORIZED_MSG : '불러오기 실패 — 연동 URL·배포를 확인해 주세요.'));
+          if (unauth) focusSyncKey();
         }, wait);
       });
+      return;
+    }
+    if (act === 'sync-key-eye') {
+      authRuntime.keyVisible = !authRuntime.keyVisible;
+      var kinp = $('syncKey');
+      if (kinp) {
+        kinp.type = authRuntime.keyVisible ? 'text' : 'password';
+        try { kinp.focus(); } catch (e) { /* noop */ }
+      }
+      el.innerHTML = authRuntime.keyVisible ? ICON_EYE_OFF : ICON_EYE;
+      el.setAttribute('aria-pressed', authRuntime.keyVisible ? 'true' : 'false');
+      el.setAttribute('aria-label', authRuntime.keyVisible ? '비밀 키 숨기기' : '비밀 키 보기');
+      el.setAttribute('title', authRuntime.keyVisible ? '비밀 키 숨기기' : '비밀 키 보기');
       return;
     }
     if (act === 'sync-backup') { backupState(); return; }
@@ -2581,6 +2667,11 @@
     if (key === 'moji-query') { state.ui.mojiQuery = el.value; saveSoon(); render({ focusId: 'mojiQuery' }); return; }
     if (key === 'font-query') { state.ui.fontQuery = el.value; saveSoon(); render({ focusId: 'fontQuery' }); return; }
     if (key === 'sync-url') { state.sync.url = el.value.trim(); saveSoon(); renderSyncPill(); return; }
+    if (key === 'sync-key') {
+      saveApiKey(el.value);
+      var sbox = $('syncStatusBox'); if (sbox) sbox.innerHTML = syncStatusHTML();
+      return;
+    }
     if (key === 'edit-title') { state.edit.titleText = el.value; saveSoon(); updateOrderOnly(); return; }
     if (key === 'edit-sub') { state.edit.subText = el.value; saveSoon(); updateOrderOnly(); return; }
   });
@@ -2677,6 +2768,7 @@
     version: APP_VERSION,
     getState: function () { return state; },
     getTheme: function () { return readTheme(); },
+    hasApiKey: function () { return !!readApiKey(); },
     buildOrderSheet: buildOrderSheet,
     approvalCount: function () { return allApprovals().length; },
     refresh: function () { return refreshAll(); }

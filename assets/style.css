@@ -356,7 +356,7 @@ code { background: var(--fill); padding: 1px 5px; border-radius: 5px; }
 /* ── 입력 ───────────────────────────────────── */
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field label { font-size: 11.5px; font-weight: 700; color: var(--quiet); }
-select, textarea, input[type="text"], input[type="url"] {
+select, textarea, input[type="text"], input[type="url"], input[type="password"] {
   width: 100%; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface); color: var(--text);
   padding: 10px 12px; font-size: 13.5px; outline: none;
 }
@@ -666,6 +666,25 @@ select.chip-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px va
 .set-sub { font-size: 11px; color: var(--quiet); font-weight: 600; }
 .set-field { padding: 12px 0 4px; display: flex; flex-direction: column; gap: 6px; }
 .set-field label { font-size: 11.5px; font-weight: 700; color: var(--quiet); }
+/* 🔒 비밀 키 (토큰) 입력 칸 + 눈 아이콘 보기/숨기기 — 라이트/다크 공통 변수만 사용 */
+.key-wrap { position: relative; display: flex; align-items: center; }
+.key-wrap input[type="password"], .key-wrap input[type="text"] {
+  padding-right: 46px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px; letter-spacing: 0.02em;
+}
+.key-eye {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border: 0; border-radius: 10px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--quiet);
+  transition: background 120ms ease-out, color 120ms ease-out;
+}
+.key-eye:hover, .key-eye:focus-visible { background: var(--fill); color: var(--text); }
+.key-eye:active { transform: translateY(-50%) scale(0.94); }
+.key-eye[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.key-hint { margin: 0; line-height: 1.5; font-size: 11px; color: var(--quiet); }
+.key-hint code { font-size: 10.5px; word-break: break-all; }
 .set-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 13px 0; border-top: 1px solid var(--hairline); cursor: pointer;

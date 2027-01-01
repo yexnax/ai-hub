@@ -5,22 +5,33 @@
  * 사용법 (총괄 1회 설치)
  *   1) 「예나 현황판」 스프레드시트 → 확장 프로그램 → Apps Script
  *   2) 이 파일 전체를 붙여넣기 (새 파일 이름 예: Code.gs)
- *   3) 함수 `setupHubSync` 를 한 번 실행 → `💬 AI채팅로그` · `✅ 결재동기화` 탭 자동 생성
+ *   3) 함수 `setupHubSync` 를 한 번 실행
+ *        → `💬 AI채팅로그` · `✅ 결재동기화` 탭 자동 생성
+ *        → Script Properties `AJIT_API_KEY` 가 없으면 32자 랜덤 영숫자 키를 자동 생성
+ *        → 실행 로그에 `AJIT_API_KEY=…` 1회 표시 (다시 보기: `showApiKey()`, 새 발급: `rotateApiKey()`)
  *   4) 배포 → 새 배포 → 유형 «웹 앱»
  *        · 다음 사용자로 실행: 나
  *        · 액세스 권한: 모든 사용자 (Anyone)   ← 아지트가 fetch 로 부를 수 있게
- *   5) 배포 URL(https://script.google.com/macros/s/…/exec)을
- *      아지트의 ⚙️ 연동·관리 → Apps Script 웹앱 URL 칸에 붙여넣기
+ *   5) 배포 URL(https://script.google.com/macros/s/…/exec)과 위 비밀 키를
+ *      아지트의 ⚙️ 연동·관리 → Apps Script 웹앱 URL · 비밀 키 (토큰) 칸에 붙여넣기
  *
- * 표준 JSON 프로토콜
- *   GET  ?action=ping     → { ok, app, time, spreadsheet:{name, tabs}, counts }   연결 테스트
- *   GET  ?action=pull     → { ok, chat:[…], approvals:[…] }                    시트 → 아지트
- *   GET  ?action=calendar → { ok, updatedAt, items:[{date,title,status,platform,reward}] }  달력(읽기 전용)
- *   POST { action:"sync", chat:[…], approvals:[…] }  → { ok, chat, approvals, message }  아지트 → 시트
+ * 🔒 인증 (fail-closed)
+ *   · 모든 GET/POST 요청에 `key` 가 필수입니다. (GET `?key=…` · POST body `key`)
+ *   · `AJIT_API_KEY` 가 없거나 key가 다르면 ping 포함 전부 `{ ok:false, error:'unauthorized' }`.
+ *   · 비밀 키는 Script Properties 에만 저장하며 이 파일(공개 저장소)에는 절대 적지 않습니다.
+ *
+ * 표준 JSON 프로토콜 (모두 key 필수)
+ *   GET  ?action=ping&key=…            → { ok, app, time, spreadsheet:{name, tabs}, counts }   연결 테스트
+ *   GET  ?action=pull&key=…            → { ok, chat:[…], approvals:[…] }                    시트 → 아지트
+ *   GET  ?action=calendar&key=…        → { ok, updatedAt, items:[{date,title,status,platform,reward}] }  달력(읽기 전용)
+ *   GET  ?action=pending_feedback&key=…→ { ok, count, items:[…] }  예나님 의견·승인·거절만 최신순
+ *   POST { action:"sync", key, chat:[…], approvals:[…] }  → { ok, chat, approvals, message }  아지트 → 시트
+ *   POST { action:"chat_post", key, roomId, sender, text, taskDone?, id? } → { ok, item }  AI 답장 1건 upsert
+ *   POST { action:"approval_upsert", key, item:{id?, cat?, …, status?, opinion?} } → { ok, item }  결재 등록/재승인 요청
  *
  * 시트 쓰기 범위
  *   · 쓰기: `💬 AI채팅로그` · `✅ 결재동기화` 두 탭만 (id 기준 upsert, 디자인 보존)
- *   · 읽기 전용: `🗄️ 기준·규칙` · `🤖 AI 업무판` · `🔥 제작` · `🎬 상세` 는 절대 수정하지 않습니다.
+ *   · 읽기 전용: `🗄️ 기준·규칙` · `🤖 AI 업무판` · `🔥 제작` · `🎬 상세` · `🔑 계정` 는 절대 수정하지 않습니다.
  *   · 개인 전화번호·이메일·토큰은 저장하지 마세요. (아지트는 공개 GitHub Pages 입니다)
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -39,9 +50,11 @@ var CONFIG = {
   RULES_TABS: ['🗄️ 기준·규칙', '🗄️ 규칙'],
   BOARD_TABS: ['🤖 AI 업무판'],
   ACCENT: '#1F5F4A',
-  CHAT_HEADERS: ['id', '시각', '보낸이', '받는이', '상태', '완수', '메시지', '결재연동', '갱신시각'],
+  API_KEY_PROP: 'AJIT_API_KEY',
+  API_KEY_LENGTH: 32,
+  CHAT_HEADERS: ['id', '시각', '보낸이', '받는이', '상태', '완수', '메시지', '결재연동', '갱신시각', '방'],
   AP_HEADERS: ['id', '구분', '그룹', '기기', '제목', '설명', '추천', '상태', '의견', '갱신시각'],
-  CHAT_WIDTHS: [190, 150, 150, 110, 90, 60, 420, 120, 150],
+  CHAT_WIDTHS: [190, 150, 150, 110, 90, 60, 420, 120, 150, 150],
   AP_WIDTHS: [190, 80, 200, 140, 300, 360, 220, 110, 320, 150]
 };
 
@@ -49,10 +62,18 @@ var CONFIG = {
 
 function doGet(e) {
   try {
-    var action = (e && e.parameter && e.parameter.action) || 'ping';
+    var p = (e && e.parameter) || {};
+    var action = p.action || 'ping';
+
+    // 🔒 fail-closed — 키가 없거나 틀리면 ping 포함 모든 액션 거부
+    var denied = requireApiKey_(p.key);
+    if (denied) return json_(denied);
+
+    if (action === 'ping') return json_(ping_());
     if (action === 'pull') return json_(pullAll_());
     if (action === 'calendar') return json_(calendar_());
-    return json_(ping_());
+    if (action === 'pending_feedback') return json_(pendingFeedback_());
+    return json_({ ok: false, error: 'unknown action: ' + action });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
   }
@@ -68,14 +89,21 @@ function doPost(e) {
       body = JSON.parse(e.parameter.payload);
     }
     var action = body.action || 'sync';
+    var key = body.key != null ? body.key : ((e && e.parameter && e.parameter.key) || '');
+
+    // 🔒 fail-closed — 본문 key 검증을 모든 액션 앞에서
+    var denied = requireApiKey_(key);
+    if (denied) return json_(denied);
+
     if (action === 'ping') return json_(ping_());
     if (action === 'pull') return json_(pullAll_());
     if (action === 'calendar') return json_(calendar_());
-    if (action !== 'sync') return json_({ ok: false, error: 'unknown action: ' + action });
+    if (action === 'pending_feedback') return json_(pendingFeedback_());
 
-    lock.waitLock(25000);
-    var result = syncAll_(body);
-    return json_(result);
+    if (action === 'sync') { lock.waitLock(25000); return json_(syncAll_(body)); }
+    if (action === 'chat_post') { lock.waitLock(25000); return json_(chatPost_(body)); }
+    if (action === 'approval_upsert') { lock.waitLock(25000); return json_(approvalUpsert_(body)); }
+    return json_({ ok: false, error: 'unknown action: ' + action });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
@@ -85,15 +113,114 @@ function doPost(e) {
 
 /**
  * 1회 설치용 — 두 동기화 탭을 만들고 서식을 잡습니다.
+ * AJIT_API_KEY 가 없으면 32자 랜덤 영숫자 키를 만들어 Script Properties 에 저장하고
+ * 실행 로그에 1회 표시합니다. (다시 보기: showApiKey() · 새 발급: rotateApiKey())
  * Apps Script 편집기에서 이 함수를 선택해 실행하세요.
  */
 function setupHubSync() {
   var ss = getSS_();
   ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
   ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
+
+  var key = getApiKey_();
+  var created = false;
+  if (!key) {
+    key = generateApiKey_();
+    PropertiesService.getScriptProperties().setProperty(CONFIG.API_KEY_PROP, key);
+    created = true;
+    Logger.log('AJIT_API_KEY=' + key);
+    Logger.log('🔒 위 키를 아지트 ⚙️ 연동 → 「비밀 키 (토큰)」 칸에 붙여넣으세요. 다시 보려면 showApiKey(), 새로 발급은 rotateApiKey()를 실행합니다.');
+  } else {
+    Logger.log('🔒 AJIT_API_KEY 는 이미 설정돼 있어요. 확인은 showApiKey(), 새 발급은 rotateApiKey().');
+  }
+
   var info = ping_();
+  info.apiKeyReady = true;
+  info.apiKeyCreated = created;
   Logger.log(JSON.stringify(info));
   return info;
+}
+
+/** 비밀 키를 실행 로그에 다시 표시합니다. (복사용) */
+function showApiKey() {
+  var key = getApiKey_();
+  if (!key) {
+    Logger.log('AJIT_API_KEY 가 없습니다 — setupHubSync() 를 먼저 실행하세요.');
+    return '';
+  }
+  Logger.log('AJIT_API_KEY=' + key);
+  return key;
+}
+
+/** 새 비밀 키를 발급해 교체합니다. 기존 키는 즉시 무효화됩니다. */
+function rotateApiKey() {
+  var key = generateApiKey_();
+  PropertiesService.getScriptProperties().setProperty(CONFIG.API_KEY_PROP, key);
+  Logger.log('AJIT_API_KEY=' + key);
+  Logger.log('🔁 새 키를 발급했어요. 기존 키는 즉시 무효화되니 아지트 ⚙️ 연동 → 비밀 키 칸도 새 키로 바꿔 주세요.');
+  return key;
+}
+
+/* ───────────────────────── 🔒 비밀 키 인증 헬퍼 ───────────────────────── */
+
+function getApiKey_() {
+  try {
+    var v = PropertiesService.getScriptProperties().getProperty(CONFIG.API_KEY_PROP);
+    return v ? String(v) : '';
+  } catch (e) { return ''; }
+}
+
+/** 상수 시간 비교 — 키 길이·문자 차이로 응답 시간이 새지 않게 */
+function safeEq_(a, b) {
+  a = String(a == null ? '' : a);
+  b = String(b == null ? '' : b);
+  var diff = a.length ^ b.length;
+  var n = Math.max(a.length, b.length);
+  for (var i = 0; i < n; i++) {
+    var ca = i < a.length ? a.charCodeAt(i) : 0;
+    var cb = i < b.length ? b.charCodeAt(i) : 0;
+    diff = diff | (ca ^ cb);
+  }
+  return diff === 0;
+}
+
+/** 통과면 null, 거부면 { ok:false, error:'unauthorized', … } 를 돌려줍니다. */
+function requireApiKey_(key) {
+  var stored = getApiKey_();
+  if (!stored) {
+    return {
+      ok: false,
+      error: 'unauthorized',
+      message: '비밀 키가 아직 설정되지 않았어요. Apps Script에서 setupHubSync()를 한 번 실행해 주세요.',
+      hint: 'setupHubSync() 실행 → 실행 로그의 AJIT_API_KEY= 값을 아지트 ⚙️ 연동 → 비밀 키 (토큰) 칸에 입력'
+    };
+  }
+  if (!safeEq_(key, stored)) {
+    return { ok: false, error: 'unauthorized', message: '비밀 키가 맞지 않아요.' };
+  }
+  return null;
+}
+
+function generateApiKey_() {
+  var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  var seed = '';
+  try {
+    for (var u = 0; u < 4; u++) seed += String(Utilities.getUuid()).replace(/-/g, '');
+  } catch (e) { seed = ''; }
+  var out = '';
+  for (var i = 0; i < CONFIG.API_KEY_LENGTH; i++) {
+    var r = Math.floor(Math.random() * chars.length);
+    if (seed.length) r = (r + seed.charCodeAt(i % seed.length)) % chars.length;
+    out += chars.charAt(r);
+  }
+  return out;
+}
+
+function genId_(prefix) {
+  var rand = '';
+  try { rand = String(Utilities.getUuid()).replace(/-/g, '').slice(0, 8); }
+  catch (e) { rand = Math.floor(Math.random() * 0x100000000).toString(36); }
+  return String(prefix || 'id') + '-' + Date.now().toString(36) + '-' + rand;
 }
 
 /* ───────────────────────── 핸들러 내부 ───────────────────────── */
@@ -131,6 +258,7 @@ function syncAll_(body) {
   var nowIso = new Date().toISOString();
 
   var chatRows = chat.map(function (m) {
+    var room = normalizeRoomId_(m.roomId);
     return {
       'id': String(m.id || ''),
       '시각': m.ts ? new Date(m.ts).toISOString() : nowIso,
@@ -140,7 +268,8 @@ function syncAll_(body) {
       '완수': m.status === '완수 ✅' ? '✅' : '',
       '메시지': m.text || '',
       '결재연동': m.approvalId || '',
-      '갱신시각': m.updatedAt || nowIso
+      '갱신시각': m.updatedAt || nowIso,
+      '방': room
     };
   });
   var apRows = approvals.map(function (a) {
@@ -152,7 +281,7 @@ function syncAll_(body) {
       '제목': a.title || '',
       '설명': a.desc || '',
       '추천': a.rec || '',
-      '상태': a.statusLabel || a.status || '대기',
+      '상태': apStatusLabel_(a.statusLabel || a.status || '대기'),
       '의견': a.opinion || '',
       '갱신시각': a.updatedAt || nowIso
     };
@@ -177,14 +306,18 @@ function readChat_() {
   var ss = getSS_();
   var sh = ss.getSheetByName(CONFIG.CHAT_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
-  var values = sh.getRange(2, 1, sh.getLastRow() - 1, CONFIG.CHAT_HEADERS.length).getValues();
+  var cols = Math.min(CONFIG.CHAT_HEADERS.length, sh.getMaxColumns());
+  var values = sh.getRange(2, 1, sh.getLastRow() - 1, cols).getValues();
   var out = [];
   values.forEach(function (r) {
     var id = String(r[0] || '').trim();
     if (!id) return;
     var ts = r[1] ? new Date(r[1]).getTime() : Date.now();
     if (isNaN(ts)) ts = Date.now();
-    out.push({
+    var approvalId = String(r[7] || '').trim();
+    var room = normalizeRoomId_(r[9]);
+    if (!room && approvalId) room = 'approval';
+    var item = {
       id: id,
       ts: ts,
       from: String(r[2] || '예나님'),
@@ -192,7 +325,11 @@ function readChat_() {
       status: String(r[4] || '요청'),
       text: String(r[6] || ''),
       updatedAt: r[8] ? new Date(r[8]).toISOString() : null
-    });
+    };
+    if (approvalId) item.approvalId = approvalId;
+    // 방 열이 비어 있는 기존 행은 roomId 를 생략 — 앱이 로컬 roomId 를 그대로 보존합니다.
+    if (room) item.roomId = room;
+    out.push(item);
   });
   return out;
 }
@@ -202,7 +339,6 @@ function readApprovals_() {
   var sh = ss.getSheetByName(CONFIG.AP_SHEET);
   if (!sh || sh.getLastRow() < 2) return [];
   var values = sh.getRange(2, 1, sh.getLastRow() - 1, CONFIG.AP_HEADERS.length).getValues();
-  var labelToCode = { '대기': 'todo', '승인': 'approved', '거절': 'rejected', '의견 대기': 'opinion', '재승인 요청': 'reask' };
   var out = [];
   values.forEach(function (r) {
     var id = String(r[0] || '').trim();
@@ -216,13 +352,232 @@ function readApprovals_() {
       title: String(r[4] || ''),
       desc: String(r[5] || ''),
       rec: String(r[6] || ''),
-      status: labelToCode[raw] || raw || 'todo',
+      status: apStatusCode_(raw),
       statusLabel: raw,
       opinion: String(r[8] || ''),
       updatedAt: r[9] ? new Date(r[9]).toISOString() : null
     });
   });
   return out;
+}
+
+/* ───────────────────────── 상태·방 정규화 ───────────────────────── */
+
+/** 앱(AP_STATUS)과 시트 라벨·영문 상태를 모두 하나의 코드로. */
+function apStatusCode_(raw) {
+  var s = String(raw == null ? '' : raw).trim();
+  var k = s.toLowerCase();
+  var map = {
+    'todo': 'todo', 'pending': 'todo', '대기': 'todo',
+    'approved': 'approved', 'approve': 'approved', '승인': 'approved',
+    'rejected': 'rejected', 'reject': 'rejected', '거절': 'rejected',
+    'opinion': 'opinion', '의견 대기': 'opinion', '의견': 'opinion', 'commented': 'opinion', 'feedback': 'opinion',
+    'reask': 'reask', 'reapproval': 'reask', '재승인 요청': 'reask', '재승인': 'reask'
+  };
+  return map[k] || map[s] || s;
+}
+
+function apStatusLabel_(raw) {
+  var code = apStatusCode_(raw);
+  if (code === 'approved') return '승인';
+  if (code === 'rejected') return '거절';
+  if (code === 'opinion') return '의견 대기';
+  if (code === 'reask') return '재승인 요청';
+  if (code === 'todo') return '대기';
+  return String(raw == null ? '' : raw).trim() || '대기';
+}
+
+/** roomId: 'all' | 'approval'(=approvals 별칭) | 'dm:<멤버명>' */
+function normalizeRoomId_(roomId) {
+  var r = String(roomId == null ? '' : roomId).trim();
+  if (!r) return '';
+  var low = r.toLowerCase();
+  if (low === 'all' || r === '전체' || r === '전체 공용 방' || r === '공용') return 'all';
+  if (low === 'approval' || low === 'approvals' || r === '결재' || r === '결재 요청 방' || r === '결재요청') return 'approval';
+  if (low.indexOf('dm:') === 0) return 'dm:' + r.slice(3).trim();
+  return 'dm:' + r;
+}
+
+/* ───────────────────────── 📥 pending_feedback ───────────────────────── */
+
+/** 예나님이 의견을 남겼거나 승인/거절한 상태만 (commented·feedback·approved·rejected) */
+function isFeedbackStatus_(code) {
+  var c = String(code || '').toLowerCase();
+  return c === 'approved' || c === 'rejected' || c === 'opinion' || c === 'commented' || c === 'feedback';
+}
+
+function pendingFeedback_() {
+  var out = [];
+
+  // 1) 결재 — 의견·승인·거절 (재승인 요청·대기로 돌아간 항목은 빠짐)
+  readApprovals_().forEach(function (a) {
+    var code = apStatusCode_(a.status);
+    var comment = String(a.opinion || '').trim();
+    if (!isFeedbackStatus_(code)) {
+      // 상태가 특수값이어도 코멘트를 보유하면 포함하되, 이미 AI가 재승인 요청한 항목은 제외
+      if (!comment || code === 'reask' || code === 'todo') return;
+    }
+    var ts = a.updatedAt ? Date.parse(a.updatedAt) : NaN;
+    out.push({
+      source: 'approval', kind: 'approval', id: a.id, title: a.title,
+      status: code, statusLabel: a.statusLabel || apStatusLabel_(code),
+      comment: comment, opinion: comment, text: comment,
+      cat: a.cat, group: a.group, device: a.device, desc: a.desc, rec: a.rec,
+      ts: isNaN(ts) ? 0 : ts, updatedAt: a.updatedAt || null
+    });
+  });
+
+  // 2) 채팅 — 상태가 코멘트/승인/거절로 표시된 메시지
+  readChat_().forEach(function (m) {
+    var code = apStatusCode_(m.status);
+    if (!isFeedbackStatus_(code)) return;
+    var first = String(m.text || '').split('\n')[0].trim();
+    out.push({
+      source: 'chat', kind: 'chat', id: m.id,
+      title: first.length > 80 ? first.slice(0, 80) + '…' : first,
+      status: code, statusLabel: String(m.status || ''),
+      comment: String(m.text || ''), opinion: String(m.text || ''), text: String(m.text || ''),
+      roomId: m.roomId || 'all', from: m.from, to: m.to,
+      ts: m.ts || 0, updatedAt: m.updatedAt || null
+    });
+  });
+
+  out.sort(function (x, y) {
+    var tx = x.ts || (x.updatedAt ? Date.parse(x.updatedAt) : 0) || 0;
+    var ty = y.ts || (y.updatedAt ? Date.parse(y.updatedAt) : 0) || 0;
+    if (ty !== tx) return ty - tx;
+    return String(y.id).localeCompare(String(x.id));
+  });
+
+  return { ok: true, app: CONFIG.APP_ID, time: new Date().toISOString(), count: out.length, items: out };
+}
+
+/* ───────────────────────── 💬 chat_post · ✅ approval_upsert ───────────────────────── */
+
+function chatPost_(body) {
+  var sender = String(body.sender == null ? '' : body.sender).trim() || 'AI';
+  var text = String(body.text == null ? '' : body.text).trim();
+  if (!text) return { ok: false, error: 'text is required' };
+
+  var room = normalizeRoomId_(body.roomId) || 'all';
+  var id = String(body.id == null ? '' : body.id).trim() || genId_('m');
+  var nowIso = new Date().toISOString();
+  var when = body.ts ? new Date(body.ts) : new Date();
+  if (isNaN(when.getTime())) when = new Date();
+
+  var done = body.taskDone === true || body.taskDone === 'true' || body.taskDone === '✅';
+  var status = body.status != null ? String(body.status) : (done ? '완수 ✅' : '요청');
+  if (done) status = '완수 ✅';
+
+  var to = body.to != null ? String(body.to) : roomToLabel_(room, sender);
+
+  var ss = getSS_();
+  var sh = ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
+  var row = {
+    'id': id,
+    '시각': when.toISOString(),
+    '보낸이': sender,
+    '받는이': to,
+    '상태': status,
+    '완수': status === '완수 ✅' ? '✅' : '',
+    '메시지': text,
+    '결재연동': String(body.approvalId || ''),
+    '갱신시각': nowIso,
+    '방': room
+  };
+  var stats = upsertRows_(sh, CONFIG.CHAT_HEADERS, [row]);
+
+  var item = {
+    id: id, ts: when.getTime(), from: sender, to: to, status: status,
+    text: text, roomId: room, updatedAt: nowIso
+  };
+  if (row['결재연동']) item.approvalId = row['결재연동'];
+  return { ok: true, app: CONFIG.APP_ID, time: nowIso, id: id, roomId: room, stats: stats, item: item };
+}
+
+function roomToLabel_(room, sender) {
+  if (room === 'all' || !room) return '전체';
+  if (room === 'approval') return '결재 요청 방';
+  if (room.indexOf('dm:') === 0) {
+    var peer = room.slice(3);
+    return sender === peer ? '예나님' : peer;
+  }
+  return '전체';
+}
+
+function approvalUpsert_(body) {
+  var raw = (body && (body.item || body.approval)) || {};
+  var id = String(raw.id == null ? '' : raw.id).trim();
+  if (!id) id = 'c_' + Date.now().toString(36) + '_' + genId_('x').slice(-8);
+
+  var ss = getSS_();
+  var sh = ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
+  var existing = readApprovalRow_(sh, id);
+  var nowIso = new Date().toISOString();
+
+  var statusIn = raw.status != null ? raw.status : (raw.statusLabel != null ? raw.statusLabel : (existing ? existing.statusLabel : 'todo'));
+  var statusLabel = apStatusLabel_(statusIn);
+
+  var opinionIn = null;
+  if (raw.opinion != null) opinionIn = String(raw.opinion);
+  else if (raw.comment != null) opinionIn = String(raw.comment);
+  else if (raw.userComment != null) opinionIn = String(raw.userComment);
+  else if (raw.feedback != null) opinionIn = String(raw.feedback);
+  var opinion = opinionIn != null ? opinionIn : (existing ? existing.opinion : '');
+
+  var title = pick_(raw.title, existing && existing.title, '');
+  if (!existing && !String(title).trim()) return { ok: false, error: 'item.title is required for a new approval' };
+
+  var row = {
+    'id': id,
+    '구분': pick_(raw.cat, existing && existing.cat, 'decide') || 'decide',
+    '그룹': pick_(raw.group, existing && existing.group, '아지트 결재') || '아지트 결재',
+    '기기': pick_(raw.device, existing && existing.device, '공통') || '공통',
+    '제목': title,
+    '설명': pick_(raw.desc, existing && existing.desc, ''),
+    '추천': pick_(raw.rec, existing && existing.rec, ''),
+    '상태': statusLabel,
+    '의견': opinion,
+    '갱신시각': raw.updatedAt ? String(raw.updatedAt) : nowIso
+  };
+  var stats = upsertRows_(sh, CONFIG.AP_HEADERS, [row]);
+
+  return {
+    ok: true, app: CONFIG.APP_ID, time: nowIso, id: id, created: !existing, stats: stats,
+    item: {
+      id: id, cat: row['구분'], group: row['그룹'], device: row['기기'], title: row['제목'],
+      desc: row['설명'], rec: row['추천'], status: apStatusCode_(row['상태']), statusLabel: row['상태'],
+      opinion: row['의견'], updatedAt: row['갱신시각']
+    }
+  };
+}
+
+function pick_() {
+  for (var i = 0; i < arguments.length; i++) {
+    if (arguments[i] !== undefined && arguments[i] !== null) return arguments[i];
+  }
+  return '';
+}
+
+function findRowById_(sh, id) {
+  if (!sh || sh.getLastRow() < 2) return -1;
+  var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || '').trim() === id) return i + 2;
+  }
+  return -1;
+}
+
+function readApprovalRow_(sh, id) {
+  var r = findRowById_(sh, id);
+  if (r < 0) return null;
+  var v = sh.getRange(r, 1, 1, CONFIG.AP_HEADERS.length).getValues()[0];
+  return {
+    id: String(v[0] || ''), cat: String(v[1] || ''), group: String(v[2] || ''), device: String(v[3] || ''),
+    title: String(v[4] || ''), desc: String(v[5] || ''), rec: String(v[6] || ''),
+    statusLabel: String(v[7] || '대기'), opinion: String(v[8] || ''),
+    updatedAt: v[9] ? new Date(v[9]).toISOString() : null
+  };
 }
 
 /* ───────────────────────── 시트 쓰기 (upsert) ───────────────────────── */
