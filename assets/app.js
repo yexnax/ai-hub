@@ -1745,7 +1745,7 @@
     var mem = memberOf(m.from);
     var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
     var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
-    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
+    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span></div>';
     var card = inlineApprovalCardHTML(it, { msg: m });
     var line = card;
     return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + ' apcard-row" data-id="' + esc(m.id) + '" data-approval="' + esc(it.id) + '">'
@@ -1794,9 +1794,9 @@
     else if (m.status === '결재 필요') { chipCls = 'wait'; chipTxt = '결재 필요'; }
     var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
     var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
-    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
+    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span></div>';
     var bubble = '<div class="dm-bubble"' + (isOwner ? ' data-own-msg="' + esc(m.id) + '"' : '') + '>' + esc(m.text) + '</div>';
-    var line = bubble;
+    var line = bubble + time;
 
     return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + (isDone ? ' done' : '') + '" data-id="' + esc(m.id) + '">'
       + ava
