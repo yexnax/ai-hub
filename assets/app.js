@@ -315,7 +315,7 @@
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
-    { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' },
+    { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
     { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
 
@@ -413,6 +413,7 @@
     /* v1.5.3 — 하단 5탭 아이콘 모두 같은 22px · stroke 1.8 인스타 순정 아웃라인 (활성 시 2.2) */
     var s = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
     if (name === 'chat') return s + '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.2-.6L4 21l1.3-4.1A8 8 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
+    if (name === 'profile') return s + '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>';
     if (name === 'calendar') return s + '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/></svg>';
     if (name === 'feed') return s + '<path d="M3 10.6 12 3l9 7.6V20a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.1H9.8v6.1H4.2A1.2 1.2 0 0 1 3 20z"/><circle cx="12" cy="10.6" r="1.4" fill="currentColor" stroke="none"/></svg>';
     if (name === 'check') return s + '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>';
@@ -4209,7 +4210,7 @@
     var body = (state.ui.regionFilter && !calVisibleItems().length)
       ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 존을 누르거나 필터를 해제해 보세요 ˙ᵕ˙</div>'
       : calSheetHTML(src);
-    return head + calSummaryHTML() + body + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>' + feedSheetHTML();
+    return head + calSummaryHTML() + body + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
