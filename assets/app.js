@@ -1,6 +1,7 @@
 /*!
  * 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
- * 인스타그램 감성 UI · 하단 탭 바(피드 · 채팅 · 결재 · 카오모지 · 견본판 · 연동) + 헤더 📅 달력
+ * v1.5.2 · 하단 탭 바 5개(피드 · 채팅 · 달력 · 견본판 · 연동) — 결재는 채팅 인라인 카드·스토리에서, 카오모지는 채팅 입력창 토글
+ * 📅 달력: 예나 현황판 '🔥 제작 현황' 엑셀 시트형 7열 카드 달력(기본) + D-day 리스트 + 20×22 수도권 지도(줌/팬)
  * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방) + 🎞 풀스크린 스토리 뷰어 + 📷 피드
  * roomId = "all" | "approval" | "dm:<멤버명>" | "pair:<AI1>|<AI2>" | "group:<그룹명>" (Code.gs 는 모르는 방을 dm:<roomId> 로 보존)
  * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화(?action=calendar 포함)
@@ -307,11 +308,12 @@
     }
   ];
 
+  /* 하단 탭은 5개만 — 결재(approvals)는 채팅 인라인 카드·스토리 뷰어에서 처리하고,
+     카오모지(moji)는 채팅 입력창 안의 작은 버튼 토글로 유지합니다. (approvals[] 데이터·동기화는 그대로 보존) */
   var TABS = [
     { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
-    { key: 'approvals', label: '✅ 결재 대기', short: '결재', icon: 'check' },
-    { key: 'moji', label: '(•͈ᴗ•͈) 카오모지', short: '카오모지', icon: 'smile' },
+    { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
@@ -319,7 +321,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '1.5.1';
+  var APP_VERSION = '1.5.2';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -406,6 +408,7 @@
   function tabIcon(name) {
     var s = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
     if (name === 'chat') return s + '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.2-.6L4 21l1.3-4.1A8 8 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
+    if (name === 'calendar') return s + '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 3v3M16 3v3"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/></svg>';
     if (name === 'feed') return s + '<path d="M3 10.6 12 3l9 7.6V20a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.1H9.8v6.1H4.2A1.2 1.2 0 0 1 3 20z"/><circle cx="12" cy="10.6" r="1.4" fill="currentColor" stroke="none"/></svg>';
     if (name === 'check') return s + '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>';
     if (name === 'smile') return s + '<circle cx="12" cy="12" r="9"/><path d="M8.4 14.2s1.4 1.9 3.6 1.9 3.6-1.9 3.6-1.9"/><circle cx="9" cy="9.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="0.9" fill="currentColor" stroke="none"/></svg>';
@@ -459,7 +462,7 @@
       customApprovals: [],
       draft: { chatFrom: '예나님', chatTo: '전체', chatStatus: '요청', chatText: '' },
       sync: { url: '', auto: true, lastSync: null, lastMsg: '', dirty: 0 },
-      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'timeline' },
+      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'sheet' },
       feed: {
         posts: [], likes: {}, open: false, view: 'grid',
         draft: { author: '예나님', tag: '결과물', title: '', body: '', img: '' }
@@ -472,7 +475,7 @@
       ui: {
         tab: 'chat', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
         roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
-        apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '',
+        apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '', chatMojiOpen: false,
         fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic', apLogOpen: false,
         feedOpenId: null, feedNarrOpen: false, regionFilter: ''
       }
@@ -496,7 +499,8 @@
       merged.ui = Object.assign(base.ui, s.ui || {});
       merged.cal = Object.assign(base.cal, s.cal || {});
       if (!Array.isArray(merged.cal.items)) merged.cal.items = [];
-      if (merged.cal.view !== 'month' && merged.cal.view !== 'timeline') merged.cal.view = 'timeline';
+      /* v1.5.2 — 기본 보기 시트형 달력. 예전 저장값(month·timeline)은 새 기본(sheet)으로 옮기고, 명시적 list만 유지 */
+      if (merged.cal.view !== 'list') merged.cal.view = 'sheet';
       merged.feed = Object.assign(base.feed, s.feed || {});
       merged.feed.draft = Object.assign(base.feed.draft, (s.feed && s.feed.draft) || {});
       if (!Array.isArray(merged.feed.posts)) merged.feed.posts = [];
@@ -754,6 +758,7 @@
       state.edit = Object.assign(defaultState().edit, s.edit || {});
       state.cal = Object.assign(defaultState().cal, s.cal || {});
       if (!Array.isArray(state.cal.items)) state.cal.items = [];
+      if (state.cal.view !== 'list') state.cal.view = 'sheet';
       state.feed = Object.assign(defaultState().feed, s.feed || {});
       state.feed.draft = Object.assign(defaultState().feed.draft, (s.feed && s.feed.draft) || {});
       if (!Array.isArray(state.feed.posts)) state.feed.posts = [];
@@ -1248,7 +1253,8 @@
     var html = TABS.map(function (t) {
       var active = state.ui.tab === t.key ? ' active' : '';
       var badge = '';
-      if (t.key === 'approvals' && pendingAp > 0) badge = '<span class="tb-badge">' + (pendingAp > 99 ? '99+' : pendingAp) + '</span>';
+      /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
+      if (t.key === 'chat' && pendingAp > 0) badge = '<span class="tb-badge" title="미처리 결재 ' + pendingAp + '건">' + (pendingAp > 99 ? '99+' : pendingAp) + '</span>';
       else if (t.key === 'chat' && unread > 0) badge = '<span class="tb-dot"></span>';
       return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '" title="' + esc(t.label) + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
@@ -1273,7 +1279,8 @@
     var pct = total ? Math.round((done / total) * 100) : 0;
     var txt = '완수율 ' + pct + '%';
     var warn = false;
-    if (state.ui.tab === 'approvals') { var n = apPendingCount(); txt = '대기 ' + n; warn = n > 0; }
+    if (state.ui.tab === 'chat') { var n = apPendingCount(); if (n > 0) { txt = '결재 대기 ' + n; warn = true; } }
+    else if (state.ui.tab === 'approvals') { var n2 = apPendingCount(); txt = '대기 ' + n2; warn = n2 > 0; }
     else if (state.ui.tab === 'moji') txt = KAOMOJI.length + '종';
     else if (state.ui.tab === 'edit') txt = 'v3';
     else if (state.ui.tab === 'sync') txt = state.sync.url && state.sync.lastSync ? '연동됨' : '연동 전';
@@ -1303,6 +1310,7 @@
     else if (tab === 'calendar') html = calendarHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
+    rgBind(); /* 🗺 수도권 지도 — 새 DOM에 줌/팬 이벤트 다시 연결 */
     // 새로고침 중에 화면이 다시 그려져도 회전 표시가 이어지게
     if (refreshRuntime && refreshRuntime.busy) setRefreshSpin(true);
     if (opts.focusId) {
@@ -1338,17 +1346,12 @@
   /* ── 🎞 인스타 스토리 링 — 누르면 풀스크린 스토리 뷰어가 열림 (DM 점프 아님) ──
      미처리 결재가 있는 멤버 = 인스타 그라데이션 링 / 없으면 차분한 회색 링 */
   function storyHTML(memberKey, label, m) {
-    var pend = memberKey === 'owner' ? apPendingCount() : memberPendingApprovals(memberKey).length;
-    var roomId = memberKey === 'owner' ? 'all' : ('dm:' + memberKey);
-    var unread = unreadCount(roomId) > 0;
+    /* v1.5.2 — 진짜 인스타 스토리 링: 결재 숫자·빨간 배지 없이 깔끔한 그라데이션 링만 */
     var ava = m
       ? '<i style="background:' + m.color + '">' + esc(m.ava || m.name.slice(0, 1)) + '</i>'
       : '<i style="background:var(--fill);color:var(--quiet)">' + ICON_GRID + '</i>';
-    var badge = pend > 0
-      ? '<span class="st-pend">' + (pend > 99 ? '99+' : pend) + '</span>'
-      : (unread ? '<span class="st-dot"></span>' : '');
-    return '<button type="button" class="story' + (pend > 0 ? ' has-pend' : ' no-pend') + '" data-act="story-open" data-member="' + esc(memberKey) + '" aria-label="' + esc((m ? m.name : '예나님') + ' 스토리 보기' + (pend > 0 ? ' · 미처리 결재 ' + pend + '건' : '')) + '">'
-      + '<span class="ring"><span class="ava">' + ava + '</span>' + badge + '</span>'
+    return '<button type="button" class="story has-story" data-act="story-open" data-member="' + esc(memberKey) + '" aria-label="' + esc((m ? m.name : '예나님') + ' 스토리 보기') + '">'
+      + '<span class="ring"><span class="ava">' + ava + '</span></span>'
       + '<span class="lb">' + esc(label) + '</span></button>';
   }
 
@@ -1356,16 +1359,42 @@
     var total = state.chat.length;
     var done = chatDoneCount();
     var pct = total ? Math.round((done / total) * 100) : 0;
+    var pendAll = apPendingCount();
+
+    /* 결재 전용 탭 대신 — 수신함 맨 위 배너 + 1:1 DM 줄 배지로 미처리 결재 건수를 항상 노출.
+       배너를 누르면 가장 최근 미처리 결재가 있는 담당 AI의 1:1 DM 방을 바로 엽니다. */
+    var pendTop = latestPendingApproval(pendingApprovalsAll());
+    var pendOwner = pendTop ? approvalOwner(pendTop) : null;
+    var pendRoom = (pendOwner && pendOwner !== '예나님') ? ('dm:' + pendOwner) : 'all';
+    var pendBanner = pendAll > 0
+      ? '<button type="button" class="ap-inbox-banner" data-act="room-open" data-room="' + esc(pendRoom) + '" aria-label="미처리 결재 ' + pendAll + '건 — 담당 1:1 DM 열기">'
+        + '<span class="ap-ib-ic">✅</span><span class="ap-ib-txt"><b>미처리 결재 ' + pendAll + '건</b><span>1:1 DM 인라인 카드에서 바로 승인/거절</span></span><span class="ap-ib-go">›</span></button>'
+      : '';
 
     var stories = '<div class="stories" aria-label="인스타 스토리 — 누르면 결재 요청·최근 메시지 미리보기">'
       + storyHTML('owner', '예나님', memberOf('예나님'))
       + AI_MEMBERS.map(function (m) { return storyHTML(m.name, shortName(m.name), m); }).join('')
       + '</div>';
 
-    /* 결재 요청 방은 수신함에서 분리 — ✅ 결재 탭(요약·필터 보드 + 로그 토글)에서 모아 보고,
-       각 결재 건은 담당 AI의 원래 1:1 DM 방 인라인 카드로 보입니다. (기존 로그 데이터는 보존) */
+    /* 결재 요청 방은 수신함에서 분리 — 각 결재 건은 담당 AI의 원래 1:1 DM 방 인라인 카드·스토리 뷰어에서 처리하고,
+       기존 결재 요청 방 로그 데이터는 그대로 보존합니다. */
     var commonRows = '<div class="room-list">' + roomRowHTML('all') + '</div>';
-    var dmRows = '<div class="room-list">' + AI_MEMBERS.map(function (m) { return roomRowHTML('dm:' + m.name); }).join('') + '</div>';
+    /* 1:1 DM 수신함 — 실제 메시지 또는 approvals[] 미처리 결재가 있는 AI 방을 전체 공용 방 바로 아래 맨 위로 정렬 */
+    var dmMembers = AI_MEMBERS.map(function (m, idx) {
+      var rid = 'dm:' + m.name;
+      var msgs = roomMessages(rid).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      var last = msgs[0];
+      var pends = memberPendingApprovals(m.name);
+      var lp = latestPendingApproval(pends);
+      var act = Math.max(last ? (last.ts || 0) : 0, lp && lp.createdAt ? (Date.parse(lp.createdAt) || 0) : 0);
+      return { m: m, idx: idx, has: !!last || pends.length > 0, act: act };
+    });
+    dmMembers.sort(function (a, b) {
+      if (a.has !== b.has) return a.has ? -1 : 1;
+      if (a.has && b.act !== a.act) return b.act - a.act;
+      return a.idx - b.idx;
+    });
+    var dmRows = '<div class="room-list">' + dmMembers.map(function (x) { return roomRowHTML('dm:' + x.m.name); }).join('') + '</div>';
 
     var aiRooms = aiRoomIds().slice().sort(function (a, b) {
       var ta = (roomMessages(a)[0] || {}).ts || 0;
@@ -1377,6 +1406,7 @@
       : '<div class="airoom-empty">AI끼리 1:1(pair:…)·그룹(group:…) 대화가 오면 여기에 자동으로 모여요. 예나님은 언제든 열어 읽고 바로 끼어들어 보낼 수 있어요.</div>';
 
     return ''
+      + pendBanner
       + stories
       + '<section class="summary-card">'
       + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
@@ -1395,6 +1425,10 @@
     var meta = roomMeta(r);
     var msgs = roomMessages(r).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     var last = msgs[0];
+    /* v1.5.2 — 1:1 DM 행도 approvals[] 미처리 결재를 실제 DM처럼 미리보기·배지에 반영 */
+    var pendItems = isMemberDmId(r) ? memberPendingApprovals(r.slice(3)) : [];
+    var pendN = pendItems.length;
+    var lastPend = pendN ? latestPendingApproval(pendItems) : null;
     var preview;
     if (last) {
       var flat = String(last.text || '').replace(/\s+/g, ' ').trim();
@@ -1403,13 +1437,19 @@
     } else {
       preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : (meta.ai ? '아직 메시지가 없어요. 예나님도 바로 끼어들어 보낼 수 있어요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요');
     }
+    if (pendN > 0) {
+      var pt = String(lastPend && lastPend.title ? lastPend.title : '').replace(/\s+/g, ' ').trim();
+      if (pt.length > 30) pt = pt.slice(0, 30) + '…';
+      preview = '💳 미처리 결재 ' + pendN + '건' + (pt ? ' · ' + pt : '');
+    }
     var unread = unreadCount(r);
+    var totalBadge = unread + pendN;
     var badges = '';
     if (meta.approval) {
       var pend = apPendingCount();
-      if (pend > 0) badges += '<span class="rbadge">' + (pend > 99 ? '99+' : pend) + '</span>';
+      if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if (unread > 0) badges += '<span class="rbadge unread">' + (unread > 99 ? '99+' : unread) + '</span>';
+    if (totalBadge > 0) badges += '<span class="rbadge' + (unread > 0 || meta.approval ? ' unread' : ' pend') + '" title="' + esc(pendN > 0 ? ('미처리 결재 ' + pendN + '건' + (unread > 0 ? ' · 안 읽음 ' + unread : '')) : '안 읽은 메시지 ' + unread + '건') + '">' + (totalBadge > 99 ? '99+' : totalBadge) + '</span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
     return '<button type="button" class="room-row" data-act="room-open" data-room="' + esc(r) + '">'
@@ -1525,8 +1565,18 @@
       toHTML = '<select class="chip-select" data-change="chat-to" aria-label="받는이">' + toOpts + '</select>';
     }
 
+    /* 카오모지 탭을 하단에서 뺀 대신 — 채팅 입력창 안의 작은 (•͈ᴗ•͈) 버튼으로 작은 서랍을 열고 닫아요 */
+    var mojiPanel = '';
+    if (state.ui.chatMojiOpen) {
+      mojiPanel = '<div class="composer-moji" aria-label="카오모지 고르기">'
+        + '<div class="cm-head"><span>(•͈ᴗ•͈) 카오모지 — 누르면 입력창에 넣어요</span><button type="button" class="cm-close" data-act="chat-moji-toggle" aria-label="카오모지 닫기">✕</button></div>'
+        + '<div class="cm-grid">' + KAOMOJI.map(function (k, i) {
+          return '<button type="button" class="cm-item" data-act="moji-send" data-idx="' + i + '" title="' + esc(k.name) + '">' + esc(k.char) + '</button>';
+        }).join('') + '</div></div>';
+    }
     return '<div class="composer-dock">'
       + '<form class="composer" data-submit="send-chat">'
+      + mojiPanel
       + '  <div class="composer-meta">'
       + '    <select class="chip-select" data-change="chat-from" aria-label="보낸이">' + fromOpts + '</select>'
       + '    <span class="meta-arrow">→</span>'
@@ -1534,6 +1584,7 @@
       + '    <select class="chip-select" data-change="chat-status" aria-label="상태 태그">' + stOpts + '</select>'
       + '  </div>'
       + '  <div class="composer-pill">'
+      + '    <button type="button" class="moji-toggle' + (state.ui.chatMojiOpen ? ' on' : '') + '" data-act="chat-moji-toggle" aria-label="카오모지 열기" aria-pressed="' + (state.ui.chatMojiOpen ? 'true' : 'false') + '" title="카오모지">(•͈ᴗ•͈)</button>'
       + '    <textarea id="chatText" rows="1" data-input="chat-text" placeholder="' + esc(meta.approval ? '결재 요청·의견·재승인 메시지…' : (meta.ai ? 'AI 대화방에 예나님으로 바로 끼어들기…' : '메시지 보내기…')) + '" autocomplete="off">' + esc(state.draft.chatText) + '</textarea>'
       + '    <button type="submit" class="send-btn">전송</button>'
       + '  </div>'
@@ -1643,7 +1694,7 @@
     setApState(id, { status: 'opinion', opinion: text });
     apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
     chatRuntime.opinionId = null; chatRuntime.opinionText = '';
-    toast('의견을 저장했어. 상태 → 의견 대기 · ✅ 결재 탭에도 바로 반영');
+    toast('의견을 저장했어. 상태 → 의견 대기 · 채팅 카드·스토리에도 바로 반영');
     if (state.ui.tab === 'chat' && state.ui.chatView === 'room') render({ scrollBottom: true });
     else render();
   }
@@ -1782,7 +1833,7 @@
     m.status = '결재 필요';
     m.approvalId = item.id;
     saveSoon(); markDirty(); render();
-    toast('✅ 결재 대기에 올렸어! 이 채팅방 인라인 카드 · ✅ 결재 탭에 바로 표시');
+    toast('✅ 결재 대기에 올렸어! 이 채팅방 인라인 카드 · 스토리 뷰어에 바로 표시');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -1816,6 +1867,15 @@
       return it.cat !== 'waiting' && (st === 'todo' || st === 'opinion' || st === 'reask');
     });
   }
+  function latestPendingApproval(list) {
+    if (!list || !list.length) return null;
+    return list.slice().sort(function (a, b) {
+      var ta = a.createdAt ? (Date.parse(a.createdAt) || 0) : 0;
+      var tb = b.createdAt ? (Date.parse(b.createdAt) || 0) : 0;
+      if (ta !== tb) return tb - ta;
+      return urgentFirst(a, b);
+    })[0];
+  }
   function memberPendingApprovals(name) {
     var key = displayName(name);
     return pendingApprovalsAll().filter(function (it) { return approvalOwner(it) === key; });
@@ -1831,27 +1891,24 @@
       .concat(AI_MEMBERS.map(function (m) { return { key: m.name, name: m.name, short: m.short || m.name, ava: m.ava, color: m.color, role: m.role }; }));
   }
   function storySlides(memberKey) {
-    var slides = [];
+    /* v1.5.2 — 진짜 인스타 스토리: 오늘 한 일 · 현재 상태 · 최근 결과물/업데이트 요약 카드.
+       결재 요청·미처리 건수는 스토리에 넣지 않고 1:1 DM 수신함 줄과 열린 DM 방 인라인 카드에서만 다룹니다. */
     if (memberKey === 'owner') {
-      slides.push({ type: 'summary' });
-      pendingApprovalsAll().slice().sort(urgentFirst).slice(0, 8).forEach(function (it) { slides.push({ type: 'approval', id: it.id }); });
-      state.chat.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 5).forEach(function (m) { slides.push({ type: 'msg', id: m.id }); });
-      return slides;
+      return [
+        { type: 'summary', scope: 'owner' },
+        { type: 'work', scope: 'owner' },
+        { type: 'status', scope: 'owner' },
+        { type: 'results', scope: 'owner' }
+      ];
     }
     var m = memberOf(memberKey);
-    if (!m) return [{ type: 'summary' }];
-    memberPendingApprovals(m.name).slice().sort(urgentFirst).forEach(function (it) { slides.push({ type: 'approval', id: it.id }); });
-    var msgs = state.chat.filter(function (x) {
-      var r = roomOf(x);
-      if (r === 'dm:' + m.name) return true;
-      var fm = memberOf(x.from), tm = memberOf(x.to);
-      if (fm && fm.name === m.name) return true;
-      if (tm && tm.name === m.name) return true;
-      return false;
-    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 4);
-    msgs.forEach(function (x) { slides.push({ type: 'msg', id: x.id }); });
-    if (!slides.length) slides.push({ type: 'summary', memberKey: m.name });
-    return slides;
+    if (!m) return [{ type: 'summary', scope: 'owner' }];
+    return [
+      { type: 'summary', memberKey: m.name },
+      { type: 'work', memberKey: m.name },
+      { type: 'status', memberKey: m.name },
+      { type: 'results', memberKey: m.name }
+    ];
   }
   function openStory(memberKey) {
     var list = storyMemberList();
@@ -1882,42 +1939,36 @@
       }
     } else if (next >= slides.length) {
       if (storyRuntime.memberIdx < list.length - 1) { storyRuntime.memberIdx++; storyRuntime.slideIdx = 0; }
-      else { closeStory(); toast('마지막 스토리까지 다 봤어 ˙ᵕ˙'); return; }
+      else { closeStory(); toast('마지막 스토리까지 다 봤어 ˙ᕕ'); return; }
     } else {
       storyRuntime.slideIdx = next;
     }
     storyRuntime.opinionId = null; storyRuntime.opinionText = '';
     renderStoryViewer();
   }
-  function storySetStatus(id, status) {
-    var it = baseItem(id); if (!it) return;
-    setApState(id, { status: status });
-    if (status === 'approved') toast('승인 처리 ✅ · ' + it.title.slice(0, 22));
-    else toast('거절 처리 · ' + it.title.slice(0, 22));
-    storyRuntime.opinionId = null;
-    render();
-    renderStoryViewer();
+  function storyTodayYmd() { return fmtYmd(new Date()); }
+  function storyMemberMsgs(name) {
+    return (state.chat || []).filter(function (x) {
+      var r = roomOf(x);
+      if (r === 'dm:' + name) return true;
+      var fm = memberOf(x.from), tm = memberOf(x.to);
+      return !!((fm && fm.name === name) || (tm && tm.name === name));
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   }
-  function storyOpinionToggle(id) {
-    var it = baseItem(id); if (!it) return;
-    if (storyRuntime.opinionId === id) { storyRuntime.opinionId = null; }
-    else {
-      storyRuntime.opinionId = id;
-      storyRuntime.opinionText = getApState(id).opinion || '';
-    }
-    renderStoryViewer();
-    var ta = $('svOpText'); if (ta) { try { ta.focus(); } catch (e) { /* noop */ } }
+  function storyMsgsToday(name) {
+    var tk = storyTodayYmd();
+    return storyMemberMsgs(name).filter(function (x) { return x.ts && fmtYmd(new Date(x.ts)) === tk; });
   }
-  function storySaveOpinion(id) {
-    var it = baseItem(id); if (!it) return;
-    var ta = $('svOpText');
-    var text = ta ? String(ta.value || '').trim() : String(storyRuntime.opinionText || '').trim();
-    if (!text) { toast('의견 내용을 적어 주세요.'); return; }
-    setApState(id, { status: 'opinion', opinion: text });
-    apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
-    storyRuntime.opinionId = null; storyRuntime.opinionText = '';
-    toast('의견을 저장했어. 상태 → 의견 대기');
-    render(); renderStoryViewer();
+  function storyShort(text, n) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+  function storyFriendlyStatus(s) {
+    s = String(s || '요청');
+    if (s.indexOf('완수') >= 0) return '마무리 완료 ✅';
+    if (s.indexOf('진행') >= 0) return '작업 진행 중 🛠';
+    if (s.indexOf('결재') >= 0) return '답변 기다리는 중 💬';
+    return '요청 접수 📥';
   }
   function renderStoryViewer() {
     var box = $('storyModal'); if (!box) return;
@@ -1937,62 +1988,112 @@
     }).join('') + '</div>';
 
     var body = '';
-    var actions = '';
-    var roomForDm = mem.key === 'owner' ? 'all' : ('dm:' + mem.key);
+    var mk = slide.memberKey ? memberOf(slide.memberKey) : null;
+
     if (slide.type === 'summary') {
-      var mk = slide.memberKey ? memberOf(slide.memberKey) : null;
-      var pend = mk ? memberPendingApprovals(mk.name).length : apPendingCount();
-      var roomIdForStats = mk ? ('dm:' + mk.name) : 'all';
-      var rm = roomMessages(roomIdForStats);
-      var doneN = rm.filter(function (x) { return x.status === '완수 ✅'; }).length;
-      var pct = rm.length ? Math.round(doneN / rm.length * 100) : 0;
-      body = '<div class="sv-card sv-summary">'
-        + '<div class="sv-kicker">' + (mk ? esc(mk.role) : '오늘의 아지트 브리핑') + '</div>'
-        + '<div class="sv-big">미처리 결재 <b>' + pend + '</b>건</div>'
-        + (mk ? '<div class="sv-stat">1:1 대화 ' + rm.length + '건 · 완수 ' + doneN + '건 (' + pct + '%)</div>' : '<div class="sv-stat">전체 대화 ' + state.chat.length + '건 · 완수율 ' + (state.chat.length ? Math.round(chatDoneCount() / state.chat.length * 100) : 0) + '%</div>')
-        + '<div class="sv-hint">' + (pend ? '아래로 넘기면 결재 요청을 하나씩 바로 처리할 수 있어요.' : '지금은 급히 처리할 결재가 없어요. 최근 메시지를 확인해 보세요.') + '</div>'
+      if (!mk) {
+        var todayAll = (state.chat || []).filter(function (x) { return x.ts && fmtYmd(new Date(x.ts)) === storyTodayYmd(); });
+        var doneAll = (state.chat || []).filter(function (x) { return x.status === '완수 ✅'; }).length;
+        var pctAll = state.chat.length ? Math.round(doneAll / state.chat.length * 100) : 0;
+        var calAll = (state.cal.items || []).length;
+        body = '<div class="sv-card sv-summary">'
+          + '<div class="sv-kicker">오늘의 아지트 브리핑</div>'
+          + '<div class="sv-big">오늘 대화 <b>' + todayAll.length + '</b>건</div>'
+          + '<div class="sv-stat">전체 대화 ' + state.chat.length + '건 · 완수 ' + doneAll + '건 (' + pctAll + '%) · 캠페인 ' + calAll + '건</div>'
+          + '<div class="sv-hint">스토리는 오늘 한 일·현재 상태·최근 결과물 요약이에요. 결재 요청은 1:1 DM에서 처리해요.</div>'
+          + '</div>';
+      } else {
+        var mMsgs = storyMemberMsgs(mk.name);
+        var todayN = mMsgs.filter(function (x) { return x.ts && fmtYmd(new Date(x.ts)) === storyTodayYmd(); }).length;
+        var dm = roomMessages('dm:' + mk.name);
+        var doneN = dm.filter(function (x) { return x.status === '완수 ✅'; }).length;
+        var pct = dm.length ? Math.round(doneN / dm.length * 100) : 0;
+        body = '<div class="sv-card sv-summary">'
+          + '<div class="sv-kicker">' + esc(mk.role) + '</div>'
+          + '<div class="sv-big">오늘 활동 <b>' + todayN + '</b>건</div>'
+          + '<div class="sv-stat">1:1 대화 ' + dm.length + '건 · 완수 ' + doneN + '건 (' + pct + '%)</div>'
+          + '<div class="sv-hint">' + (mMsgs[0] ? '최근 기록 ' + esc(fmtListTime(mMsgs[0].ts)) : '아직 기록된 대화가 없어요') + '</div>'
+          + '</div>';
+      }
+    } else if (slide.type === 'work') {
+      var wlist;
+      if (mk) {
+        wlist = storyMsgsToday(mk.name);
+        if (!wlist.length) wlist = storyMemberMsgs(mk.name).slice(0, 3);
+      } else {
+        var tk = storyTodayYmd();
+        wlist = (state.chat || []).filter(function (x) { return x.ts && fmtYmd(new Date(x.ts)) === tk; })
+          .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+        if (!wlist.length) wlist = (state.chat || []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      }
+      wlist = wlist.slice(0, 4);
+      body = '<div class="sv-card sv-work">'
+        + '<div class="sv-kicker">' + (mk ? esc(shortName(mk.name)) + ' · 오늘 한 일' : '오늘 한 일') + '</div>'
+        + (wlist.length
+          ? '<div class="sv-work-list">' + wlist.map(function (x) {
+              return '<div class="sv-work-row">'
+                + '<div class="sv-work-top"><span class="sv-tag">' + esc(shortName(x.from)) + ' → ' + esc(x.to === '전체' ? '전체' : shortName(x.to)) + '</span>'
+                + '<span class="sv-tag dim">' + esc(x.status || '요청') + '</span><span class="sv-tag dim">' + esc(fmtListTime(x.ts)) + '</span></div>'
+                + '<div class="sv-work-text">' + esc(storyShort(x.text, 120)) + '</div></div>';
+            }).join('') + '</div>'
+          : '<div class="sv-desc">아직 기록된 활동이 없어요.</div>')
         + '</div>';
-      actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 ' + (mem.key === 'owner' ? '전체 공용 방 열기' : '1:1 DM 열기') + '</button>';
-    } else if (slide.type === 'approval') {
-      var it = baseItem(slide.id);
-      if (!it) { body = '<div class="sv-card"><div class="sv-kicker">결재 요청</div><div class="sv-title">항목을 찾을 수 없어요.</div></div>'; }
-      else {
-        var st = getApState(it.id);
-        var stInfo = AP_STATUS[st.status] || AP_STATUS.todo;
-        var owner = approvalOwner(it);
-        body = '<div class="sv-card sv-approval">'
-          + '<div class="sv-kicker">' + (it.priority === 'urgent' ? '🔥 급한 결재 요청' : '✅ 결재 요청') + '</div>'
-          + '<div class="sv-tags"><span class="sv-tag">' + esc(stInfo.label) + '</span>' + (it.device ? '<span class="sv-tag dim">' + esc(displayName(it.device)) + '</span>' : '') + (owner ? '<span class="sv-tag dim">담당 ' + esc(shortName(owner)) + '</span>' : '') + '</div>'
-          + '<div class="sv-title">' + esc(it.title) + '</div>'
-          + (it.desc ? '<div class="sv-desc">' + esc(it.desc) + '</div>' : '')
-          + (it.rec ? '<div class="sv-rec">' + esc(it.rec) + '</div>' : '')
-          + (st.opinion ? '<div class="sv-opinion">🗣️ 예나님 의견 · ' + esc(st.opinion) + '</div>' : '')
+    } else if (slide.type === 'status') {
+      if (mk) {
+        var smMsgs = storyMemberMsgs(mk.name);
+        var last = smMsgs[0];
+        var allDm = roomMessages('dm:' + mk.name);
+        var dmDone = allDm.filter(function (x) { return x.status === '완수 ✅'; }).length;
+        var dmDoing = allDm.filter(function (x) { return x.status === '진행 중'; }).length;
+        body = '<div class="sv-card sv-status">'
+          + '<div class="sv-kicker">' + esc(shortName(mk.name)) + ' · 현재 상태</div>'
+          + '<div class="sv-big">' + esc(last ? storyFriendlyStatus(last.status) : '대기 중') + '</div>'
+          + '<div class="sv-stat">' + (last ? '최근 활동 ' + esc(fmtListTime(last.ts)) + ' · ' : '') + '완수 ' + dmDone + '건 · 진행 중 ' + dmDoing + '건</div>'
+          + (last ? '<div class="sv-desc">' + esc(storyShort(last.text, 140)) + '</div>' : '<div class="sv-desc">최근 메시지가 아직 없어요.</div>')
           + '</div>';
-        actions += '<button type="button" class="sv-btn sv-green' + (st.status === 'approved' ? ' on' : '') + '" data-act="story-status" data-id="' + esc(it.id) + '" data-status="approved">✓ 승인</button>'
-          + '<button type="button" class="sv-btn sv-red' + (st.status === 'rejected' ? ' on' : '') + '" data-act="story-status" data-id="' + esc(it.id) + '" data-status="rejected">✕ 거절</button>'
-          + '<button type="button" class="sv-btn sv-amber' + (storyRuntime.opinionId === it.id ? ' on' : '') + '" data-act="story-opinion" data-id="' + esc(it.id) + '">💬 의견 남기기</button>';
-        if (storyRuntime.opinionId === it.id) {
-          body += '<div class="sv-op-edit"><textarea id="svOpText" data-input="story-opinion" placeholder="예나님 의견을 적어 주세요…">' + esc(storyRuntime.opinionText || st.opinion || '') + '</textarea>'
-            + '<div class="sv-op-row"><button type="button" class="sv-btn sv-ghost" data-act="story-opinion-cancel">취소</button><button type="button" class="sv-btn sv-amber" data-act="story-opinion-save" data-id="' + esc(it.id) + '">의견 저장</button></div></div>';
-        }
-        actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 1:1 DM 열기</button>';
-      }
-    } else if (slide.type === 'msg') {
-      var m = state.chat.filter(function (x) { return x.id === slide.id; })[0];
-      if (!m) { body = '<div class="sv-card"><div class="sv-kicker">최근 메시지</div><div class="sv-title">메시지를 찾을 수 없어요.</div></div>'; }
-      else {
-        body = '<div class="sv-card sv-msg">'
-          + '<div class="sv-kicker">최근 핵심 메시지 · ' + esc(m.status || '요청') + '</div>'
-          + '<div class="sv-tags"><span class="sv-tag">' + esc(shortName(m.from)) + '</span><span class="sv-tag dim">→ ' + esc(m.to === '전체' ? '전체' : shortName(m.to)) + '</span><span class="sv-tag dim">' + esc(fmtListTime(m.ts)) + '</span></div>'
-          + '<div class="sv-msgtext">' + esc(m.text) + '</div>'
+      } else {
+        var c2 = state.chat || [];
+        var tDone = c2.filter(function (x) { return x.status === '완수 ✅'; }).length;
+        var tDoing = c2.filter(function (x) { return x.status === '진행 중'; }).length;
+        body = '<div class="sv-card sv-status">'
+          + '<div class="sv-kicker">아지트 · 현재 상태</div>'
+          + '<div class="sv-big">완수율 <b>' + (c2.length ? Math.round(tDone / c2.length * 100) : 0) + '%</b></div>'
+          + '<div class="sv-stat">완수 ' + tDone + '건 · 진행 중 ' + tDoing + '건 · 전체 ' + c2.length + '건</div>'
+          + '<div class="sv-desc">결재가 필요하면 각 AI의 1:1 DM 방에서 승인·거절·의견을 남길 수 있어요.</div>'
           + '</div>';
-        actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 1:1 DM 열기</button>';
       }
+    } else if (slide.type === 'results') {
+      var posts = (state.feed && state.feed.posts ? state.feed.posts : []).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      if (mk) posts = posts.filter(function (p) { return displayName(p.author || '예나님') === mk.name; });
+      posts = posts.slice(0, 3);
+      var calRecent = [];
+      if (!mk) {
+        calRecent = (state.cal.items || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }).slice(0, 3);
+      }
+      body = '<div class="sv-card sv-results">'
+        + '<div class="sv-kicker">' + (mk ? esc(shortName(mk.name)) + ' · 최근 결과물' : '최근 결과물 · 업데이트') + '</div>'
+        + (posts.length
+          ? '<div class="sv-work-list">' + posts.map(function (p) {
+              return '<div class="sv-work-row"><div class="sv-work-top"><span class="sv-tag">' + esc(p.tag || '결과물') + '</span>'
+                + '<span class="sv-tag dim">' + esc(displayName(p.author || '예나님')) + '</span><span class="sv-tag dim">' + esc(fmtListTime(p.ts)) + '</span></div>'
+                + '<div class="sv-work-text">' + esc(storyShort(p.title || p.body || '새 결과물', 100)) + '</div></div>';
+            }).join('') + '</div>'
+          : (calRecent.length
+            ? '<div class="sv-work-list">' + calRecent.map(function (it) {
+                return '<div class="sv-work-row"><div class="sv-work-top"><span class="sv-tag">' + esc(it.status || '캠페인') + '</span>'
+                  + '<span class="sv-tag dim">' + esc(calShortDate(it.date)) + '</span></div>'
+                  + '<div class="sv-work-text">' + esc(storyShort(it.title, 100)) + '</div></div>';
+              }).join('') + '</div>'
+            : '<div class="sv-desc">아직 올라온 결과물·업데이트가 없어요.</div>'))
+        + '</div>';
     }
+
+    var roomForDm = mem.key === 'owner' ? 'all' : ('dm:' + mem.key);
+    var actions = '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 ' + (mem.key === 'owner' ? '전체 공용 방 열기' : '1:1 DM 열기') + '</button>';
 
     box.hidden = false;
     box.innerHTML = '<div class="sv-overlay" data-act="story-close" aria-hidden="true"></div>'
-      + '<div class="sv-card-wrap' + (storyRuntime.opinionId ? ' has-edit' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(mem.name) + ' 스토리">'
+      + '<div class="sv-card-wrap" role="dialog" aria-modal="true" aria-label="' + esc(mem.name) + ' 스토리">'
       + '  <div class="sv-top">'
       + segs
       + '    <div class="sv-head">'
@@ -2166,7 +2267,7 @@
       + '<input type="text" data-input="feed-title" value="' + esc(d.title || '') + '" placeholder="제목 (한 줄 요약)" autocomplete="off">'
       + '<textarea data-input="feed-body" placeholder="본문 — 예나님께 보여줄 결과물·업데이트·요약">' + esc(d.body || '') + '</textarea>'
       + '<input type="url" data-input="feed-img" value="' + esc(d.img || '') + '" placeholder="이미지 주소 (선택 · https://…)" autocomplete="off">'
-      + '<p class="fd-note">🔒 공개 페이지예요. 전화번호·이메일·토큰·상세 주소 같은 민감정보는 적지 마세요. 결재 요청은 채팅방 결재 카드·✅ 결재 탭에서 처리해요.</p>'
+      + '<p class="fd-note">🔒 공개 페이지예요. 전화번호·이메일·토큰·상세 주소 같은 민감정보는 적지 마세요. 결재 요청은 채팅방 결재 카드·스토리 뷰어에서 처리해요.</p>'
       + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
       + '</section>';
   }
@@ -3085,30 +3186,50 @@
     });
     return out;
   }
-  /* ── 🗺 수도권 지역 미니 지도 보드 — 시트 '지도(수도권 좌표 핀)' 감성 ──
-     region·place·address·제목에서 주요 존을 매칭해 핀 건수를 계산하고, 핀/지역 칩을 누르면
-     피드·달력이 그 지역 캠페인으로 필터되며 네이버 지도 링크가 이어집니다. */
-  var REGION_PINS = [
-    { key: '일산·고양', query: '일산', x: 22, y: 22, aliases: ['일산', '고양', '킨텍스', '탄현', '주엽', '백석', '화정', '원당'] },
-    { key: '홍대·마포', query: '홍대', x: 40, y: 52, aliases: ['홍대', '마포', '연남', '합정', '상수', '망원', '서교', '공덕', '신촌', '서대문'] },
-    { key: '서울·강북', query: '서울 종로', x: 52, y: 36, aliases: ['종로', '을지로', '명동', '중구', '동대문', '성북', '강북', '노원', '도봉', '중랑', '왕십리', '성동', '광화문'] },
-    { key: '용산·이태원', query: '용산', x: 54, y: 58, aliases: ['용산', '이태원', '한남', '서울역', '남영', '보광', '경리단'] },
-    { key: '성수·건대', query: '성수동', x: 68, y: 54, aliases: ['성수', '건대', '뚝섬', '광진', '화양', '자양', '구의'] },
-    { key: '강남', query: '강남역', x: 60, y: 72, aliases: ['강남', '역삼', '선릉', '삼성', '신사', '압구정', '청담', '논현', '대치', '도곡', '개포', '세곡', '일원', '수서'] },
-    { key: '잠실·송파', query: '잠실', x: 80, y: 66, aliases: ['잠실', '송파', '강동', '천호', '문정', '가락', '방이', '석촌', '위례', '하남'] },
-    { key: '여의도·영등포', query: '여의도', x: 34, y: 68, aliases: ['여의도', '영등포', '당산', '문래', '신도림', '구로', '금천'] },
-    { key: '인천·부천', query: '인천', x: 8, y: 62, aliases: ['인천', '부천', '송도', '계양', '계산', '구월', '부평', '청라', '작전'] },
-    { key: '안양·과천·광명', query: '안양', x: 42, y: 82, aliases: ['안양', '과천', '광명', '의왕', '군포', '산본', '관악', '사당', '봉천'] },
-    { key: '판교·분당', query: '판교', x: 64, y: 88, aliases: ['판교', '분당', '성남', '정자', '서현', '수내', '야탑', '기흥'] },
-    { key: '수원', query: '수원', x: 48, y: 95, aliases: ['수원', '동탄', '화성', '오산', '광교', '영통', '인계'] }
+  /* ── 🗺 수도권 캠페인 지도 — `예나 현황판 › 🎬 캠페인 상세` A44:U109 (20×22 픽셀 격자 · 13개 존) ──
+     시트 색 지도(인천 하늘 #BFE2F6 · 서울 핑크 #F8C8DB · 경기 노랑 #FFE29A)를 그대로 옮기고
+     줌/팬(− 100% + 전체 보기 · 휠 · 핀치 · 드래그)으로 확대하면 각 존 안 캠페인명 + 상태 배지가 글자로 보입니다.
+     존/칩을 누르면 기존처럼 피드·달력 지역 필터와 연계됩니다. */
+  var RG_W = 800, RG_H = 704, RG_COL = RG_W / 20, RG_ROW = RG_H / 22; /* 칸 40px × 32px */
+  var REGION_ZONES = [
+    { key: '인천·계양', prov: 'incheon', query: '인천 계양', col: 0, row: 3, cs: 4, rs: 4, slots: 13, aliases: ['계양', '작전', '계산'] },
+    { key: '인천·부평', prov: 'incheon', query: '인천 부평', col: 0, row: 7, cs: 4, rs: 3, slots: 11, aliases: ['부평'] },
+    { key: '인천(기타)', prov: 'incheon', query: '인천', col: 0, row: 10, cs: 3, rs: 2, slots: 5, aliases: ['인천', '송도', '청라', '구월', '남동', '연수', '미추홀', '부천', '영종'] },
+    { key: '서울·노원', prov: 'seoul', query: '서울 노원', col: 11, row: 0, cs: 4, rs: 3, slots: 10, aliases: ['노원', '도봉', '강북', '중랑', '창동', '상계', '방학'] },
+    { key: '서울·서대문', prov: 'seoul', query: '서울 서대문', col: 7, row: 3, cs: 2, rs: 3, slots: 5, aliases: ['서대문', '은평', '종로', '광화문', '익선', '명동', '을지로', '신촌', '연희'] },
+    { key: '서울·광진', prov: 'seoul', query: '서울 광진', col: 12, row: 5, cs: 2, rs: 3, slots: 5, aliases: ['광진', '건대', '성수', '뚝섬', '화양', '자양', '구의', '군자'] },
+    { key: '서울·관악', prov: 'seoul', query: '서울 관악', col: 8, row: 7, cs: 4, rs: 3, slots: 10, aliases: ['관악', '신림', '봉천', '사당', '낙성대', '서울대입구'] },
+    { key: '서울(기타)', prov: 'seoul', query: '서울', col: 8, row: 6, cs: 4, rs: 1, slots: 4, aliases: ['서울', '홍대', '마포', '연남', '합정', '상수', '망원', '공덕', '용산', '이태원', '한남', '잠실', '송파', '강남', '역삼', '선릉', '삼성', '신사', '압구정', '청담', '논현', '영등포', '여의도', '강서', '양천', '구로', '금천', '동대문', '왕십리', '성동'] },
+    { key: '경기 북부', prov: 'gyeonggi', query: '경기 북부', col: 6, row: 0, cs: 4, rs: 2, slots: 8, aliases: ['고양', '일산', '킨텍스', '탄현', '주엽', '백석', '화정', '원당', '파주', '의정부', '양주', '포천', '동두천', '연천', '가평', '구리', '남양주'] },
+    { key: '경기 동부', prov: 'gyeonggi', query: '경기 동부', col: 15, row: 3, cs: 4, rs: 3, slots: 11, aliases: ['하남', '광주', '이천', '여주', '양평'] },
+    { key: '경기 남부', prov: 'gyeonggi', query: '경기 남부', col: 6, row: 14, cs: 4, rs: 5, slots: 18, aliases: ['수원', '화성', '안성', '오산', '용인', '평택', '동탄', '향남', '기흥', '분당', '판교', '성남', '광교', '영통'] },
+    { key: '경기 서부', prov: 'gyeonggi', query: '경기 서부', col: 4, row: 7, cs: 4, rs: 5, slots: 18, aliases: ['광명', '안양', '과천', '시흥', '안산', '군포', '의왕', '김포', '철산'] },
+    { key: '경기(기타)', prov: 'gyeonggi', query: '경기', col: 11, row: 16, cs: 3, rs: 2, slots: 6, aliases: ['경기'] }
   ];
+  function rgZoneByKey(reg) {
+    var n = String(reg || '').replace(/\s+/g, '').replace(/[·ㆍ•・]/g, '·').replace(/（/g, '(').replace(/）/g, ')');
+    if (!n) return null;
+    for (var i = 0; i < REGION_ZONES.length; i++) {
+      if (REGION_ZONES[i].key.replace(/\s+/g, '') === n) return REGION_ZONES[i];
+    }
+    return null;
+  }
   function calRegionKey(it) {
     if (!it) return '';
-    var hay = [it.region, it.place, it.address, it.title].filter(Boolean).join(' ');
+    var reg = String(it.region || '').trim();
+    if (reg) {
+      if (/^(배송|자체|개인)$/.test(reg)) return ''; /* 시트 지도 필터와 동일 — 배송·자체·개인은 지도 제외 */
+      var ex = rgZoneByKey(reg);
+      if (ex) return ex.key;
+      if (reg.indexOf('인천') === 0) return '인천(기타)';
+      if (reg.indexOf('서울') === 0) return '서울(기타)';
+      if (reg.indexOf('경기') === 0) return '경기(기타)';
+    }
+    var hay = [it.place, it.address, it.title].filter(Boolean).join(' ');
     if (!hay) return '';
-    for (var i = 0; i < REGION_PINS.length; i++) {
-      var p = REGION_PINS[i];
-      for (var j = 0; j < p.aliases.length; j++) if (hay.indexOf(p.aliases[j]) >= 0) return p.key;
+    for (var i = 0; i < REGION_ZONES.length; i++) {
+      var z = REGION_ZONES[i];
+      for (var j = 0; j < z.aliases.length; j++) if (hay.indexOf(z.aliases[j]) >= 0) return z.key;
     }
     return '';
   }
@@ -3117,6 +3238,11 @@
     var f = state.ui.regionFilter || '';
     if (!f) return items;
     return items.filter(function (it) { return calRegionKey(it) === f; });
+  }
+  function rgZoneItems(zoneKey) {
+    var out = [];
+    (state.cal.items || []).forEach(function (it) { if (calRegionKey(it) === zoneKey) out.push(it); });
+    return out;
   }
   function calRegionCounts() {
     var counts = {}, etc = 0, total = 0;
@@ -3138,33 +3264,197 @@
     var loc = String(it.address || it.place || it.region || '').trim();
     return loc ? naverMapUrl(loc) : '';
   }
-  function regionMapHTML() {
+  /* ── 🗺 지도 줌/팬 런타임 — 뷰포트 중심의 캔버스 좌표(cx, cy)와 배율(zoom, 1 = 전체 보기)을 기억 ── */
+  var rgRuntime = { zoom: 1, cx: RG_W / 2, cy: RG_H / 2, bound: null, pointers: {}, drag: null, pinch: null, focusZone: null, suppressClick: 0 };
+  function rgZoneCenter(z) {
+    return { x: (z.col + z.cs / 2) * RG_COL, y: (z.row + z.rs / 2) * RG_ROW };
+  }
+  function rgClampCenter() {
+    if (rgRuntime.zoom <= 1.0001) { rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2; return; }
+    if (rgRuntime.cx < 0) rgRuntime.cx = 0; else if (rgRuntime.cx > RG_W) rgRuntime.cx = RG_W;
+    if (rgRuntime.cy < 0) rgRuntime.cy = 0; else if (rgRuntime.cy > RG_H) rgRuntime.cy = RG_H;
+  }
+  function rgApply() {
+    var vp = $('rgViewport'), cv = $('rgCanvas'), lb = $('rgZoomLabel');
+    if (!vp || !cv) return;
+    var vw = vp.clientWidth || 720;
+    var vh = vp.clientHeight || Math.round(vw * RG_H / RG_W);
+    var fit = vw / RG_W;
+    var s = fit * rgRuntime.zoom;
+    var tx = vw / 2 - rgRuntime.cx * s;
+    var ty = vh / 2 - rgRuntime.cy * s;
+    if (cv.style) cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+    if (lb) lb.textContent = Math.round(rgRuntime.zoom * 100) + '%';
+    var showNames = rgRuntime.zoom >= 1.3 || !!state.ui.regionFilter;
+    if (cv.classList && cv.classList.toggle) cv.classList.toggle('rg-show-names', showNames);
+  }
+  function rgZoomAt(factor, px, py, vw, vh) {
+    vw = vw || 720; vh = vh || Math.round(vw * RG_H / RG_W);
+    var fit = vw / RG_W, s = fit * rgRuntime.zoom;
+    var tx = vw / 2 - rgRuntime.cx * s, ty = vh / 2 - rgRuntime.cy * s;
+    var nx = (px - tx) / s, ny = (py - ty) / s;
+    var nz = rgRuntime.zoom * factor;
+    if (nz < 1) nz = 1; else if (nz > 5) nz = 5;
+    if (Math.abs(nz - rgRuntime.zoom) < 0.0001) { rgApply(); return; }
+    rgRuntime.zoom = nz;
+    var ns = fit * nz;
+    rgRuntime.cx = nx + (vw / 2 - px) / ns;
+    rgRuntime.cy = ny + (vh / 2 - py) / ns;
+    rgClampCenter();
+    rgApply();
+  }
+  function rgStepZoom(dir) {
+    var vp = $('rgViewport');
+    var vw = (vp && vp.clientWidth) || 720, vh = (vp && vp.clientHeight) || Math.round(vw * RG_H / RG_W);
+    rgZoomAt(dir > 0 ? 1.3 : (1 / 1.3), vw / 2, vh / 2, vw, vh);
+  }
+  function rgFit() {
+    rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2;
+    rgApply();
+  }
+  function rgBind() {
+    var vp = $('rgViewport');
+    if (!vp) { rgRuntime.bound = null; return; }
+    var fz = rgRuntime.focusZone ? rgZoneByKey(rgRuntime.focusZone) : null;
+    if (fz) {
+      rgRuntime.zoom = Math.max(rgRuntime.zoom, 1.8);
+      var c = rgZoneCenter(fz); rgRuntime.cx = c.x; rgRuntime.cy = c.y;
+      rgClampCenter();
+    } else if (rgRuntime.zoom <= 1.0001) {
+      rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2;
+    }
+    rgRuntime.focusZone = null;
+    rgApply();
+    if (rgRuntime.bound === vp) return;
+    rgRuntime.bound = vp;
+    rgRuntime.pointers = {}; rgRuntime.drag = null; rgRuntime.pinch = null;
+    if (typeof vp.addEventListener !== 'function') return;
+    function rgRect() {
+      if (typeof vp.getBoundingClientRect === 'function') {
+        var r = vp.getBoundingClientRect();
+        return { left: r.left || 0, top: r.top || 0, width: r.width || vp.clientWidth || 720, height: r.height || vp.clientHeight || 600 };
+      }
+      return { left: 0, top: 0, width: vp.clientWidth || 720, height: vp.clientHeight || 600 };
+    }
+    vp.addEventListener('wheel', function (e) {
+      if (e.preventDefault) e.preventDefault();
+      var rc = rgRect();
+      var px = e.clientX - rc.left, py = e.clientY - rc.top;
+      rgZoomAt(e.deltaY < 0 ? 1.15 : (1 / 1.15), px, py, rc.width, rc.height);
+    }, { passive: false });
+    vp.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button != null && e.button !== 0) return;
+      rgRuntime.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (vp.setPointerCapture) { try { vp.setPointerCapture(e.pointerId); } catch (err) { /* noop */ } }
+      var ids = Object.keys(rgRuntime.pointers);
+      if (ids.length === 1) rgRuntime.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      else rgRuntime.drag = null;
+      rgRuntime.pinch = null;
+    });
+    vp.addEventListener('pointermove', function (e) {
+      var p = rgRuntime.pointers[e.pointerId]; if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      var ids = Object.keys(rgRuntime.pointers);
+      var rc = rgRect();
+      if (ids.length >= 2) {
+        var a = rgRuntime.pointers[ids[0]], b = rgRuntime.pointers[ids[1]];
+        var dist = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) || 1;
+        if (!rgRuntime.pinch) rgRuntime.pinch = { dist: dist };
+        else {
+          var ratio = dist / rgRuntime.pinch.dist;
+          if (ratio > 0.001 && Math.abs(ratio - 1) > 0.004) {
+            rgZoomAt(ratio, (a.x + b.x) / 2 - rc.left, (a.y + b.y) / 2 - rc.top, rc.width, rc.height);
+            rgRuntime.pinch.dist = dist;
+          }
+        }
+        return;
+      }
+      if (rgRuntime.drag && rgRuntime.drag.id === e.pointerId) {
+        var dx = e.clientX - rgRuntime.drag.x, dy = e.clientY - rgRuntime.drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 2) rgRuntime.drag.moved = true;
+        var s = (rc.width / RG_W) * rgRuntime.zoom;
+        rgRuntime.cx -= dx / s; rgRuntime.cy -= dy / s;
+        rgClampCenter(); rgApply();
+        rgRuntime.drag.x = e.clientX; rgRuntime.drag.y = e.clientY;
+      }
+    });
+    function rgEnd(e) {
+      if (rgRuntime.drag && rgRuntime.drag.id === e.pointerId) {
+        if (rgRuntime.drag.moved) rgRuntime.suppressClick = Date.now() + 250;
+        rgRuntime.drag = null;
+      }
+      delete rgRuntime.pointers[e.pointerId];
+      if (Object.keys(rgRuntime.pointers).length < 2) rgRuntime.pinch = null;
+    }
+    vp.addEventListener('pointerup', rgEnd);
+    vp.addEventListener('pointercancel', rgEnd);
+    /* 드래그로 지도를 옮긴 직후의 클릭(존 선택·캠페인 열림)은 무시 */
+    vp.addEventListener('click', function (e) {
+      if (rgRuntime.suppressClick && Date.now() < rgRuntime.suppressClick) {
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+      }
+    }, true);
+  }
+
+  function regionMapHTML(showEmpty) {
     var info = calRegionCounts();
-    if (!info.total) return '';
+    if (!showEmpty && !info.total) return '';
     var active = state.ui.regionFilter || '';
-    var pins = REGION_PINS.map(function (p) {
-      var n = info.counts[p.key] || 0;
-      var on = active === p.key;
-      return '<button type="button" class="rg-pin' + (n ? ' has' : '') + (on ? ' active' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%" data-act="cal-region" data-region="' + esc(p.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(p.key) + ' 캠페인 ' + n + '건으로 필터">'
-        + '<span class="rg-dot">' + (n ? n : '') + '</span><span class="rg-lb">' + esc(p.key) + '</span></button>';
+    var zonesHTML = REGION_ZONES.map(function (z) {
+      var its = rgZoneItems(z.key);
+      var n = its.length;
+      var on = active === z.key;
+      var maps = naverMapUrl(z.query);
+      var mini = its.slice(0, 8).map(function (it) {
+        return '<i class="rg-mini tone-' + calTone(it.status) + '" title="' + esc(it.title + (it.status ? ' · ' + it.status : '')) + '"></i>';
+      }).join('');
+      var maxCards = Math.max(1, Math.floor((z.rs * RG_ROW - 26) / 34));
+      var cards = its.slice(0, maxCards).map(function (it) {
+        return '<button type="button" class="rg-camp tone-' + calTone(it.status) + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" title="' + esc(it.title + (it.status ? ' · ' + it.status : '')) + '">'
+          + '<span class="rg-camp-title">' + esc(it.title) + '</span>'
+          + (it.status ? '<span class="rg-camp-st">' + esc(it.status) + '</span>' : '')
+          + '</button>';
+      }).join('');
+      var more = n > maxCards ? '<span class="rg-more">+' + (n - maxCards) + '건 더</span>' : '';
+      return '<div class="rg-zone prov-' + z.prov + (z.cs <= 2 ? ' narrow' : '') + (on ? ' active' : '') + (n ? ' has' : '') + '" data-zone="' + esc(z.key) + '" style="grid-column:' + (z.col + 1) + ' / span ' + z.cs + ';grid-row:' + (z.row + 1) + ' / span ' + z.rs + ';">'
+        + '<div class="rg-zone-head">'
+        + '<button type="button" class="rg-zone-sel" data-act="cal-region" data-region="' + esc(z.key) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(z.key) + ' 캠페인 ' + n + '건으로 필터">'
+        + '<span class="rg-zone-name">' + esc(z.key) + '</span><span class="rg-zone-n">' + n + '</span></button>'
+        + (n ? '<a class="rg-zone-map" href="' + esc(maps) + '" target="_blank" rel="noopener noreferrer" title="' + esc(z.key) + ' 네이버 지도">🗺 지도</a>' : '')
+        + '</div>'
+        + '<div class="rg-zone-body">'
+        + (n
+          ? '<div class="rg-mini">' + mini + '</div><div class="rg-names">' + cards + more + '</div>'
+          : '<span class="rg-none">—</span>')
+        + '</div></div>';
     }).join('');
     var chips = '<button type="button" class="rg-chip' + (!active ? ' active' : '') + '" data-act="cal-region" data-region="all">전체 <b>' + info.total + '</b></button>'
-      + REGION_PINS.filter(function (p) { return (info.counts[p.key] || 0) > 0; }).map(function (p) {
-        return '<button type="button" class="rg-chip' + (active === p.key ? ' active' : '') + '" data-act="cal-region" data-region="' + esc(p.key) + '">' + esc(p.key) + ' <b>' + info.counts[p.key] + '</b></button>';
+      + REGION_ZONES.filter(function (z) { return (info.counts[z.key] || 0) > 0; }).map(function (z) {
+        return '<button type="button" class="rg-chip' + (active === z.key ? ' active' : '') + '" data-act="cal-region" data-region="' + esc(z.key) + '">' + esc(z.key) + ' <b>' + info.counts[z.key] + '</b></button>';
       }).join('');
-    var activePin = null;
-    for (var i = 0; i < REGION_PINS.length; i++) if (REGION_PINS[i].key === active) activePin = REGION_PINS[i];
-    var mapLink = naverMapUrl(activePin ? activePin.query : '수도권');
+    var activeZone = rgZoneByKey(active);
+    var mapLink = naverMapUrl(activeZone ? activeZone.query : '수도권');
+    var sub = active
+      ? '<b>' + esc(active) + '</b> 필터 중 · ' + (info.counts[active] || 0) + '건'
+      : ('20×22 시트 격자 · 13개 존' + (info.total ? ' · ' + info.total + '건' : ''));
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
-      + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + (active ? '<b>' + esc(active) + '</b> 필터 중 · ' + (info.counts[active] || 0) + '건' : '핀을 누르면 지역 필터 · 네이버 지도 연결') + '</span></div>'
-      + '<div class="rg-map">'
-      + '<svg class="rg-river" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C 16 24, 30 38, 46 32 S 76 28, 100 36"/></svg>'
-      + pins
+      + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
+      + '<div class="rg-toolbar">'
+      + '<div class="rg-zoom"><button type="button" class="rg-zb" data-act="rg-zoom-out" aria-label="축소" title="축소">−</button>'
+      + '<span class="rg-zl" id="rgZoomLabel">' + Math.round(rgRuntime.zoom * 100) + '%</span>'
+      + '<button type="button" class="rg-zb" data-act="rg-zoom-in" aria-label="확대" title="확대">+</button></div>'
+      + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
+      + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
+      + '<span class="rg-hint">130%+ 확대 또는 존 선택 → 캠페인명 표시</span>'
+      + '</div>'
+      + '<div class="rg-viewport" id="rgViewport" aria-label="수도권 20×22 지도 — 드래그 이동 · 휠·핀치 확대">'
+      + '<div class="rg-canvas" id="rgCanvas">' + zonesHTML + '</div>'
       + '</div>'
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
       + '<a class="rg-map-link" href="' + esc(mapLink) + '" target="_blank" rel="noopener noreferrer">🗺 네이버 지도에서 ' + (active ? esc(active) + ' ' : '') + '열기 ↗</a>'
-      + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">필터 해제</button>' : '')
+      + '<span class="rg-prov-legend"><i class="prov-incheon"></i>인천 <i class="prov-seoul"></i>서울 <i class="prov-gyeonggi"></i>경기</span>'
       + '</div>'
       + '</section>';
   }
@@ -3327,12 +3617,66 @@
     inp.classList.remove('input-flash'); void inp.offsetWidth; inp.classList.add('input-flash');
   }
 
-  var pullRuntime = { unauthorized: false };
+  var pullRuntime = { unauthorized: false, busy: false };
+  /* v1.5.2 — 15초 조용한 백그라운드 pull 자동 동기화 (새 DM을 카톡처럼 자동 반영) */
+  var bgRuntime = { timer: null, lastSig: null, deferred: false, lastCheck: 0, pulling: false, intervalMs: 15000 };
 
-  function pullFromSheet() {
+  function stateSig() {
+    var parts = [];
+    parts.push('c' + (state.chat ? state.chat.length : 0));
+    (state.chat || []).forEach(function (m) { if (m) parts.push(String(m.id || '') + ':' + (m.ts || 0) + ':' + (m.status || '') + ':' + (m.approvalId || '')); });
+    var aps = allApprovals();
+    parts.push('a' + aps.length);
+    aps.forEach(function (it) { var st = getApState(it.id); parts.push(String(it.id) + ':' + (st.status || '') + ':' + (st.opinion || '')); });
+    var s = parts.join('|'), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return String(h) + ':' + (state.chat ? state.chat.length : 0) + ':' + aps.length;
+  }
+  function isEditingNow() {
+    try {
+      var a = document.activeElement;
+      if (!a || !a.tagName) return false;
+      var t = String(a.tagName).toUpperCase();
+      return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || a.isContentEditable === true;
+    } catch (e) { return false; }
+  }
+  function requestSoftRender() {
+    /* 입력창 포커스·미전송 draft를 건드리지 않기 위해 — 타이핑 중이면 미루고 blur 후에 다시 그림 */
+    if (isEditingNow()) { bgRuntime.deferred = true; return; }
+    bgRuntime.deferred = false;
+    if (state.ui.tab === 'chat' || state.ui.tab === 'feed' || state.ui.tab === 'calendar') render();
+  }
+  function bgCanRun() {
+    if (!isSyncUrl(syncUrl()) || !readApiKey()) return false;
+    try { if (document.hidden) return false; } catch (e) { /* noop */ }
+    if (pullRuntime.busy || bgRuntime.pulling || syncRuntime.busy || refreshRuntime.busy || calRuntime.busy) return false;
+    if (state.sync.dirty > 0 || syncRuntime.autoTimer) return false; /* 미전송 로컬 변경을 서버 데이터로 덮지 않게 */
+    return true;
+  }
+  function bgPullNow() {
+    if (!bgCanRun() || bgRuntime.pulling) return Promise.resolve(false);
+    bgRuntime.pulling = true;
+    bgRuntime.lastCheck = Date.now();
+    return pullFromSheet({ silent: true }).then(function (ok) { bgRuntime.pulling = false; return ok; }, function () { bgRuntime.pulling = false; return false; });
+  }
+  function ensureBackgroundSync() {
+    if (typeof setInterval !== 'function') return;
+    if (bgRuntime.timer) return;
+    bgRuntime.lastSig = stateSig();
+    bgRuntime.timer = setInterval(function () {
+      if (bgCanRun()) bgPullNow();
+    }, bgRuntime.intervalMs);
+  }
+
+  function pullFromSheet(opts) {
+    opts = opts || {};
+    var silent = !!opts.silent;
     var url = syncUrl();
     if (!isSyncUrl(url)) return Promise.resolve(false);
+    if (pullRuntime.busy) return Promise.resolve(false);
+    pullRuntime.busy = true;
     pullRuntime.unauthorized = false;
+    var beforeSig = silent ? stateSig() : '';
     return getJson(withQuery(url, 'action=pull&' + keyQuery() + '&t=' + Date.now()))
       .then(function (data) {
         if (!data || data.ok !== true) throw apiError(data);
@@ -3341,13 +3685,28 @@
         state.sync.lastSync = new Date().toISOString();
         state.sync.dirty = 0;
         state.sync.lastMsg = '시트에서 불러오기 완료 ✅ 채팅 ' + state.chat.length + ' · 결재 ' + allApprovals().length + '건';
+        if (state.ui.tab === 'chat' && state.ui.chatView === 'room') markRoomSeen(state.ui.roomId || 'all');
         saveState();
+        pullRuntime.busy = false;
+        if (silent) {
+          var afterSig = stateSig();
+          bgRuntime.lastSig = afterSig;
+          renderSyncPill();
+          if (beforeSig !== afterSig) requestSoftRender();
+        }
         return true;
       })
       .catch(function (err) {
+        pullRuntime.busy = false;
         pullRuntime.unauthorized = isUnauthorized(err);
-        state.sync.lastMsg = '불러오기 실패 ❌ ' + apiErrText(err, '응답 오류');
-        saveState();
+        if (!silent) {
+          state.sync.lastMsg = '불러오기 실패 ❌ ' + apiErrText(err, '응답 오류');
+          saveState();
+        } else if (pullRuntime.unauthorized) {
+          state.sync.lastMsg = UNAUTHORIZED_MSG;
+          saveState();
+          renderSyncPill();
+        }
         return false;
       });
   }
@@ -3472,79 +3831,100 @@
     if (!secs) secs = '<div class="empty">표시할 캠페인이 없어요.</div>';
     return '<section class="cal-tl">' + strip + hero + secs + src + '</section>';
   }
-  function calMonthCardsHTML(selItems) {
-    if (!selItems.length) return '<div class="empty">이 날짜에는 캠페인이 없어요.</div>';
-    return selItems.map(function (it) {
-      var done = calIsDone(it);
-      var col = calStatusColor(it.status);
-      var media = (done || it.thumb) ? calThumbHTML(it, 'in-card') : '';
-      return '<article class="cal-card' + (done ? ' is-done' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '">'
-        + '<div class="cal-card-row">'
-        + '  <div class="cal-card-main">'
-        + '    <div class="cal-card-top">'
-        + (it.status ? '<span class="cal-pill ' + col + '">' + esc(it.status) + '</span>' : '')
-        + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '')
-        + '    </div>'
-        + '    <div class="cal-card-title">' + esc(it.title) + '</div>'
-        + (it.platform ? '<div class="cal-card-sub">' + esc(it.platform) + '</div>' : '')
-        + '  </div>'
-        + media
-        + '</div></article>';
-    }).join('');
+  /* ── 📆 시트형 달력 — 예나 현황판 '🔥 제작 현황' 엑셀 디자인 그대로 ──
+     상단 3칸 자동 집계(전체 캠페인 · 촬영 전 · 제출 완료) + 월~일 7열 카드형 달력 테이블.
+     작은 도트 대신 각 날짜 칸에 실제 캠페인 카드(브랜드·캠페인명 + 상태 색 + 채널 + 썸네일)가 글자로 쌓입니다. */
+  function calTone(status) {
+    var s = String(status || '');
+    if (s.indexOf('취소') >= 0) return 'hold';
+    if (s.indexOf('제출') >= 0 || s.indexOf('완료') >= 0) return 'done';
+    if (s.indexOf('촬영 전') >= 0) return 'before';
+    if (s.indexOf('승인') >= 0 && s.indexOf('대기') >= 0) return 'doing';
+    if (s.indexOf('대기') >= 0) return 'before';
+    if (s.indexOf('편집') >= 0 || s.indexOf('진행') >= 0 || s.indexOf('촬영 중') >= 0 || s.indexOf('승인') >= 0) return 'doing';
+    if (s.indexOf('마감') >= 0 || s.indexOf('보관') >= 0 || s.indexOf('개인') >= 0) return 'hold';
+    return 'etc';
   }
-  function calMonthHTML(src) {
+  function calSummaryHTML() {
+    var items = calVisibleItems() || [];
+    var total = items.length;
+    var before = 0, done = 0;
+    items.forEach(function (it) {
+      if (calIsDone(it)) done++;
+      else if (String(it.status || '').indexOf('촬영 전') >= 0) before++;
+    });
+    var cards = [
+      { key: 'total', label: '전체 캠페인', n: total },
+      { key: 'before', label: '촬영 전', n: before },
+      { key: 'done', label: '제출 완료', n: done }
+    ];
+    return '<div class="cs-summary" aria-label="제작 현황 자동 집계">' + cards.map(function (c) {
+      return '<div class="cs-sum-card cs-' + c.key + '"><div class="cs-sum-n">' + c.n + '<span>건</span></div><div class="cs-sum-lb">' + esc(c.label) + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function calSheetCardHTML(it) {
+    var tone = calTone(it.status);
+    var done = calIsDone(it);
+    var thumb = it.thumb
+      ? '<span class="cs-card-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'fail\');"><i>✓</i></span>'
+      : '';
+    return '<button type="button" class="cs-card tone-' + tone + (done ? ' is-done' : '') + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 열기') + '">'
+      + thumb
+      + '<span class="cs-card-main">'
+      + (it.brand ? '<span class="cs-brand">' + esc(it.brand) + '</span>' : '')
+      + '<span class="cs-title">' + esc(it.title) + '</span>'
+      + '<span class="cs-meta">'
+      + (it.status ? '<span class="cs-st tone-' + tone + '">' + esc(it.status) + '</span>' : '')
+      + (it.platform ? '<span class="cs-ch">' + esc(it.platform) + '</span>' : '')
+      + (it.reward ? '<span class="cs-reward">💰 ' + esc(it.reward) + '</span>' : '')
+      + '</span></span></button>';
+  }
+  function calSheetHTML(src) {
     var v = calViewState();
-    var firstDow = new Date(v.year, v.month - 1, 1).getDay();
-    var days = new Date(v.year, v.month, 0).getDate();
     var todayKey = fmtYmd(new Date());
-    var wds = ['일', '월', '화', '수', '목', '금', '토'];
-    var cells = wds.map(function (w, i) { return '<div class="cal-wd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</div>'; }).join('');
-    for (var b = 0; b < firstDow; b++) cells += '<span class="cal-blank"></span>';
+    var firstDow = (new Date(v.year, v.month - 1, 1).getDay() + 6) % 7; /* 월요일 시작 */
+    var days = new Date(v.year, v.month, 0).getDate();
+    var wds = ['월', '화', '수', '목', '금', '토', '일'];
+    var cells = wds.map(function (w, i) { return '<div class="cs-wd' + (i >= 5 ? ' wknd' : '') + '">' + w + '</div>'; }).join('');
+    for (var b = 0; b < firstDow; b++) cells += '<div class="cs-blank"></div>';
     var monthItems = [];
     for (var d = 1; d <= days; d++) {
       var key = v.year + '-' + pad2(v.month) + '-' + pad2(d);
       var its = calItemsOn(key);
       monthItems = monthItems.concat(its);
-      var withThumb = its.filter(function (x) { return !!x.thumb; });
-      var marks = '';
-      if (withThumb.length) {
-        marks += withThumb.slice(0, 2).map(calMiniThumbHTML).join('');
-        if (its.length > 2) marks += '<span class="cal-plus">+' + (its.length - 2) + '</span>';
-      } else {
-        marks = its.slice(0, 3).map(function (it) { return '<span class="cal-dot ' + calStatusColor(it.status) + '"></span>'; }).join('');
-        if (its.length > 3) marks += '<span class="cal-plus">+' + (its.length - 3) + '</span>';
-      }
-      cells += '<button type="button" class="cal-day' + (v.selected === key ? ' selected' : '') + (key === todayKey ? ' today' : '') + (its.length ? ' has' : '') + (withThumb.length ? ' has-thumb' : '') + '" data-act="cal-day" data-date="' + key + '" aria-label="' + key + ' · ' + its.length + '건">'
-        + '<span class="cal-num">' + d + '</span>'
-        + '<span class="cal-marks">' + marks + '</span></button>';
+      var wdIdx = (firstDow + d - 1) % 7;
+      var wknd = wdIdx >= 5;
+      var dateLbl = v.month + '/' + d + ' (' + wds[wdIdx] + ')';
+      var headCls = 'cs-dayhead' + (wknd ? ' wknd' : '') + (key === todayKey ? ' today' : '') + (v.selected === key ? ' sel' : '');
+      cells += '<div class="cs-day' + (wknd ? ' wknd' : '') + (key === todayKey ? ' today' : '') + '">'
+        + '<button type="button" class="' + headCls + '" data-act="cal-day-open" data-date="' + key + '" aria-label="' + dateLbl + ' · ' + its.length + '건 — 상세 보기">'
+        + '<span class="cs-date">' + esc(dateLbl) + '</span>'
+        + '<span class="cs-n">' + (its.length ? '· ' + its.length + '건' : '') + '</span></button>'
+        + '<div class="cs-bod' + (its.length ? '' : ' is-empty') + '">'
+        + its.map(calSheetCardHTML).join('')
+        + '</div></div>';
     }
     var tail = (firstDow + days) % 7;
-    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<span class="cal-blank"></span>';
+    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<div class="cs-blank"></div>';
 
     var legendKeys = [];
     monthItems.forEach(function (it) { var s = it.status || '기타'; if (legendKeys.indexOf(s) < 0) legendKeys.push(s); });
-    var legend = legendKeys.length ? '<div class="cal-legend">' + legendKeys.map(function (s) {
-      return '<span><i class="cal-dot ' + calStatusColor(s) + '"></i>' + esc(s) + '</span>';
+    var legend = legendKeys.length ? '<div class="cs-legend">' + legendKeys.map(function (s) {
+      return '<span class="cs-lg"><i class="tone-' + calTone(s) + '"></i>' + esc(s) + '</span>';
     }).join('') + '</div>' : '';
 
-    var selItems = calItemsOn(v.selected);
-    var selDate = calParseYmd(v.selected);
-    var selDow = calDowName(v.selected);
-    var selLabel = selDate ? (selDate.m + '월 ' + selDate.d + '일 (' + selDow + ')') : v.selected;
-
-    return '<section class="cal-wrap">'
+    return '<section class="cal-sheet-sec">'
       + '  <div class="cal-bar">'
       + '    <div class="cal-month"><button type="button" class="cal-nav" data-act="cal-move" data-dir="-1" aria-label="이전 달">‹</button>'
       + '      <strong>' + v.year + '년 ' + v.month + '월</strong>'
       + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
       + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
       + '  </div>'
-      + '  <div class="cal-grid">' + cells + '</div>'
+      + '  <div class="cal-sheet-scroll">'
+      + '    <div class="cs-grid">' + cells + '</div>'
+      + '  </div>'
       + legend
-      + '</section>'
-      + '<section class="cal-daysec">'
-      + '  <div class="cal-dayhead"><strong>' + esc(selLabel) + '</strong><span>' + selItems.length + '건</span></div>'
-      + '  <div class="cal-cards">' + calMonthCardsHTML(selItems) + '</div>'
+      + '  <p class="cs-hint">날짜 머리글을 누르면 그날 첫 캠페인 상세 · 캠페인 카드를 누르면 폴더·내레이션·지도 상세 시트가 열려요.</p>'
       + '</section>'
       + src;
   }
@@ -3594,16 +3974,16 @@
         + '</section>';
     }
 
-    var view = c.view === 'month' ? 'month' : 'timeline';
+    var view = c.view === 'list' ? 'list' : 'sheet';
     var views = '<div class="cal-views" role="tablist" aria-label="달력 보기 전환">'
-      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'timeline' ? ' active' : '') + '" aria-selected="' + (view === 'timeline') + '" data-act="cal-view" data-val="timeline">🗓 D-day 타임라인</button>'
-      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'month' ? ' active' : '') + '" aria-selected="' + (view === 'month') + '" data-act="cal-view" data-val="month">📆 월간 도트 달력</button>'
+      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'sheet' ? ' active' : '') + '" aria-selected="' + (view === 'sheet') + '" data-act="cal-view" data-val="sheet">📆 시트형 달력</button>'
+      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'list' ? ' active' : '') + '" aria-selected="' + (view === 'list') + '" data-act="cal-view" data-val="list">🗓 D-day 리스트</button>'
       + '</div>';
     var src = '<p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>';
     var body = (state.ui.regionFilter && !calVisibleItems().length)
-      ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>'
-      : (view === 'month' ? calMonthHTML(src) : calTimelineHTML(src));
-    return head + views + regionMapHTML() + body + feedSheetHTML();
+      ? '<div class="empty">「' + esc(state.ui.regionFilter) + '」 지역 캠페인이 없어요. 다른 존을 누르거나 필터를 해제해 보세요 ˙ᵕ˙</div>'
+      : (view === 'list' ? calTimelineHTML(src) : calSheetHTML(src));
+    return head + calSummaryHTML() + views + regionMapHTML(true) + body + feedSheetHTML();
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -3655,6 +4035,7 @@
     if (act === 'chat-filter') { state.ui.chatFilter = el.getAttribute('data-val'); saveSoon(); render(); return; }
     if (act === 'chat-toggle') { toggleChatStatus(el.getAttribute('data-id')); return; }
     if (act === 'chat-to-approval') { chatToApproval(el.getAttribute('data-id')); return; }
+    if (act === 'chat-moji-toggle') { stopEditAudio(); state.ui.chatMojiOpen = !state.ui.chatMojiOpen; saveSoon(); render({ focusId: 'chatText' }); return; }
     if (act === 'chat-opinion-open') { chatOpinionToggle(el.getAttribute('data-id')); return; }
     if (act === 'chat-opinion-cancel') { chatRuntime.opinionId = null; chatRuntime.opinionText = ''; render(); return; }
     if (act === 'chat-opinion-save') { chatSaveOpinion(el.getAttribute('data-id')); return; }
@@ -3670,10 +4051,6 @@
     if (act === 'story-close') { closeStory(); return; }
     if (act === 'story-prev') { storyStep(-1); return; }
     if (act === 'story-next') { storyStep(1); return; }
-    if (act === 'story-status') { storySetStatus(el.getAttribute('data-id'), el.getAttribute('data-status')); return; }
-    if (act === 'story-opinion') { storyOpinionToggle(el.getAttribute('data-id')); return; }
-    if (act === 'story-opinion-cancel') { storyRuntime.opinionId = null; storyRuntime.opinionText = ''; renderStoryViewer(); return; }
-    if (act === 'story-opinion-save') { storySaveOpinion(el.getAttribute('data-id')); return; }
     if (act === 'story-dm') {
       var sdm = el.getAttribute('data-room') || 'all';
       closeStory(); openRoom(sdm);
@@ -3696,8 +4073,13 @@
       var rg = el.getAttribute('data-region') || '';
       if (rg === 'all') rg = '';
       state.ui.regionFilter = (rg && rg === state.ui.regionFilter) ? '' : rg;
+      if (state.ui.regionFilter) rgRuntime.focusZone = state.ui.regionFilter;
+      else { rgRuntime.zoom = 1; rgRuntime.cx = RG_W / 2; rgRuntime.cy = RG_H / 2; rgRuntime.focusZone = null; }
       saveSoon(); render(); return;
     }
+    if (act === 'rg-zoom-in') { rgStepZoom(1); return; }
+    if (act === 'rg-zoom-out') { rgStepZoom(-1); return; }
+    if (act === 'rg-fit') { rgFit(); return; }
     if (act === 'feed-compose-toggle') { state.feed.open = !state.feed.open; saveSoon(); render(); return; }
     if (act === 'feed-compose-cancel') { state.feed.open = false; saveSoon(); render(); return; }
     if (act === 'feed-like') { feedToggleLike(el.getAttribute('data-key')); return; }
@@ -3710,10 +4092,10 @@
     if (act === 'feed-open-ap') {
       var fapid = el.getAttribute('data-id');
       var fap = baseItem(fapid);
-      state.ui.tab = 'approvals'; state.ui.apFilter = 'all'; state.ui.apQuery = '';
-      state.ui.opEditing = fapid;
-      if (fap) state.ui.apOpen[fap.group] = true;
-      saveSoon(); render({ focusId: 'opText-' + fapid });
+      /* 결재 전용 탭 제거 — 해당 결재의 담당 DM 방을 열거나 없으면 스토리 뷰어로 안내 */
+      var fOwner = fap ? approvalOwner(fap) : null;
+      if (fOwner && fOwner !== '예나님') { openRoom('dm:' + fOwner); return; }
+      openStory('owner');
       return;
     }
 
@@ -3747,6 +4129,7 @@
       if (!k2) return;
       var t = state.draft.chatText || '';
       state.draft.chatText = (t ? (t.replace(/\s+$/, '') + ' ') : '') + k2.char;
+      state.ui.chatMojiOpen = false;
       state.ui.tab = 'chat';
       if (state.ui.chatView !== 'room') { state.ui.chatView = 'room'; state.ui.roomId = state.ui.roomId || 'all'; markRoomSeen(state.ui.roomId); }
       saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
@@ -3860,11 +4243,21 @@
       saveSoon(); render(); return;
     }
     if (act === 'cal-day') { state.cal.selected = el.getAttribute('data-date'); saveSoon(); render(); return; }
-    if (act === 'cal-view') { state.cal.view = el.getAttribute('data-val') === 'month' ? 'month' : 'timeline'; saveSoon(); render(); return; }
+    if (act === 'cal-day-open') {
+      var dko = el.getAttribute('data-date');
+      state.cal.selected = dko;
+      var itsO = calItemsOn(dko);
+      if (itsO.length) {
+        state.ui.feedOpenId = feedKeyOfCampaign(itsO[0]);
+        state.ui.feedNarrOpen = false;
+      }
+      saveSoon(); render(); return;
+    }
+    if (act === 'cal-view') { state.cal.view = el.getAttribute('data-val') === 'list' ? 'list' : 'sheet'; saveSoon(); render(); return; }
     if (act === 'cal-jump') {
       var jd = el.getAttribute('data-date');
       var jp = calParseYmd(jd);
-      if (jp) { state.cal.view = 'month'; state.cal.year = jp.y; state.cal.month = jp.m; state.cal.selected = jp.key; }
+      if (jp) { state.cal.view = 'sheet'; state.cal.year = jp.y; state.cal.month = jp.m; state.cal.selected = jp.key; }
       saveSoon(); render(); return;
     }
   });
@@ -3998,6 +4391,18 @@
     if (tm) state.draft.chatTo = tm.name;
   }
 
+  /* 백그라운드 pull 후 미뤄 둔 화면 갱신 — 입력창에서 손을 떼면(blur) 반영 */
+  document.addEventListener('focusout', function () {
+    if (!bgRuntime.deferred) return;
+    setTimeout(function () {
+      if (bgRuntime.deferred && !isEditingNow()) { bgRuntime.deferred = false; requestSoftRender(); }
+    }, 0);
+  });
+  /* 탭으로 돌아오면 바로 한 번 조용히 pull */
+  document.addEventListener('visibilitychange', function () {
+    try { if (!document.hidden) bgPullNow(); } catch (e) { /* noop */ }
+  });
+
   function init() {
     applyTheme(readTheme(), false);
     var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
@@ -4006,6 +4411,7 @@
     normalizeUiNames();
     syncEditDefaults();
     seedRoomSeen();
+    ensureBackgroundSync();
     render();
     if (state.ui.tab === 'calendar' && state.sync.url) ensureCalendar(false);
     if (state.ui.tab === 'feed' && state.sync.url) ensureCalendar(false);
@@ -4030,6 +4436,9 @@
     openRoom: openRoom,
     feedCards: feedCards,
     normCalItems: normCalItems,
-    canonRoomId: canonRoomId
+    canonRoomId: canonRoomId,
+    bgPullNow: bgPullNow,
+    bgStatus: function () { return { canRun: bgCanRun(), pulling: bgRuntime.pulling, deferred: bgRuntime.deferred, timer: !!bgRuntime.timer, intervalMs: bgRuntime.intervalMs }; },
+    rgState: function () { return { zoom: rgRuntime.zoom, cx: rgRuntime.cx, cy: rgRuntime.cy }; }
   };
 })();
