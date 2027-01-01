@@ -3675,7 +3675,7 @@
         + '<div class="nr-row nr-start"><span class="nr-dot start"></span><span class="nr-lb">출발지</span><strong>집 (인천)</strong></div>'
         + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
         + '<div class="nr-row nr-end"><span class="nr-dot end"></span><span class="nr-lb">도착지</span><strong>집 (인천)</strong></div>'
-        + (order.length ? '<a class="nr-go" target="_blank" rel="noopener" href="https://map.naver.com/p/directions/-/-/-/-/transit">네이버 지도에서 길찾기</a><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
       + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
@@ -4365,6 +4365,29 @@
     }
     if (act === 'route-mode') { state.ui.routeMode = !state.ui.routeMode; render(); return; }
     if (act === 'route-clear') { state.ui.routeSel = {}; state.ui.routeOrder = []; saveSoon(); render(); return; }
+    if (act === 'route-naver') {
+      var selN = state.ui.routeSel || {};
+      var orderN = (state.ui.routeOrder || []).filter(function(k){ return selN[k]; });
+      if (!orderN.length) orderN = Object.keys(selN).filter(function(k){ return selN[k]; });
+      var itemsN = orderN.map(function(k){ return (state.cal.items || []).filter(function(it){ return it.title === k; })[0] || { title: k }; });
+      toast('주소로 좌표 찾는 중…');
+      Promise.all(itemsN.map(function(it){
+        var q = String(it.address || it.place || it.title || '').trim();
+        return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(q))
+          .then(function(r){ return r.json(); })
+          .then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; })
+          .catch(function(){ return null; });
+      })).then(function(pts){
+        pts = pts.filter(Boolean);
+        if (!pts.length) { toast('주소를 찾지 못했어요. 상세 탭 주소를 확인해 주세요.'); return; }
+        function seg(pt){ return pt.lng + ',' + pt.lat + ',' + encodeURIComponent(pt.name) + ',,'; }
+        var dest = pts[pts.length - 1];
+        var vias = pts.slice(0, -1).map(seg).join(':');
+        var url = 'https://map.naver.com/p/directions/-/' + seg(dest) + '/' + (vias || '-') + '/car';
+        window.open(url, '_blank', 'noopener');
+      });
+      return;
+    }
     if (act === 'profile-posted') { var ph = document.querySelector('.posted-history'); if (ph) ph.scrollIntoView({ behavior: 'smooth' }); return; }
     if (act === 'profile-active') { state.ui.tab = 'calendar'; try { history.pushState({ tab: 'calendar' }, '', '#calendar'); } catch (e) {} render(); return; }
     if (act === 'memo-del') { state.ui.memos = (state.ui.memos || []).filter(function(m){ return String(m.ts) !== el.getAttribute('data-ts'); }); saveSoon(); render(); return; }
