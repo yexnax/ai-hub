@@ -1,7 +1,8 @@
 /*!
  * 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
- * 인스타그램 감성 UI · 하단 탭 바(채팅 · 결재 · 카오모지 · 견본판 · 연동) + 헤더 📅 달력
- * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방). roomId = "all" | "approval" | "dm:<멤버명>"
+ * 인스타그램 감성 UI · 하단 탭 바(피드 · 채팅 · 결재 · 카오모지 · 견본판 · 연동) + 헤더 📅 달력
+ * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방) + 🎞 풀스크린 스토리 뷰어 + 📷 피드
+ * roomId = "all" | "approval" | "dm:<멤버명>" | "pair:<AI1>|<AI2>" | "group:<그룹명>" (Code.gs 는 모르는 방을 dm:<roomId> 로 보존)
  * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화(?action=calendar 포함)
  * 공개 페이지이므로 개인 연락처·이메일·토큰은 넣지 않습니다.
  */
@@ -11,23 +12,73 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
+  /* ── 멤버 10명 — 표시 이름 형식 통일: `[기기] 피클|뮤즈` · 가운데점(·) 없이 공백 구분 · 마침표 없음 ──
+     기존 localStorage·시트에 남아 있는 가운데점/공백 변형(예: '아이폰14·레노버 P11 피클', '아이폰 14.')은
+     aliases 와 nameKey() 정규화로 그대로 매칭하므로 roomId·sender 가 깨지지 않습니다. */
   var MEMBERS = [
     { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님', short: '예나님', ava: '예', color: 'linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF,#515BD4)' },
-    { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클', short: '폴드노트북', ava: '폴노', color: '#0095F6' },
-    { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클', short: '알도큐브', ava: '알피', color: '#00A8C6' },
-    { name: '아이폰14·레노버 P11 피클', kind: 'pickle', role: '영상 최종 편집 · 품질 검수', device: '아이폰14·레노버 P11 피클', short: '아이폰P11', ava: '아피', color: '#3D5AFE' },
-    { name: '맥북 피클', kind: 'pickle', role: '수익 분석 · Drive·외장하드', device: '맥북 피클', short: '맥북피클', ava: '맥피', color: '#5B51D8' },
-    { name: '폴드·알도큐브 뮤즈', kind: 'muse', role: '영상 업로드 · 캡션 · 링크 기록', device: '폴드·알도큐브 뮤즈', short: '폴드뮤즈', ava: '폴뮤', color: '#F77737' },
-    { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈', short: 'P11뮤즈', ava: 'P11', color: '#E1306C' },
-    { name: '아이폰14·맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14·맥북 크롬 뮤즈', short: '아이폰맥북', ava: '아뮤', color: '#C13584' },
-    { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈', short: '맥북앱뮤즈', ava: '맥뮤', color: '#8E44AD' },
-    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '가벼운 웹 · 메모 · 보조', device: '레노버 노트북 뮤즈', short: '노트북뮤즈', ava: '레뮤', color: '#D81B60' }
+    { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클', short: '폴드노트북 피클', ava: '폴노', color: '#0095F6' },
+    { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클', short: '알도큐브 피클', ava: '알피', color: '#00A8C6' },
+    { name: '아이폰14 레노버 P11 피클', kind: 'pickle', role: '영상 최종 편집 · 품질 검수', device: '아이폰14 레노버 P11 피클', short: '아이폰14 P11 피클', ava: '아피', color: '#3D5AFE', aliases: ['아이폰14·레노버 P11 피클', '아이폰 14 레노버 P11 피클', '아이폰 14. 레노버 P11 피클', '아이폰 14.'] },
+    { name: '맥북 피클', kind: 'pickle', role: '수익 분석 · Drive·외장하드', device: '맥북 피클', short: '맥북 피클', ava: '맥피', color: '#5B51D8' },
+    { name: '폴드 알도큐브 뮤즈', kind: 'muse', role: '영상 업로드 · 캡션 · 링크 기록', device: '폴드 알도큐브 뮤즈', short: '폴드 알도큐브 뮤즈', ava: '폴뮤', color: '#F77737', aliases: ['폴드·알도큐브 뮤즈', '허니·폴드·알도큐브 뮤즈', '허니 폴드 알도큐브 뮤즈'] },
+    { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈', short: '레노버 P11 뮤즈', ava: 'P11', color: '#E1306C', aliases: ['P11 뮤즈', '피11 뮤즈'] },
+    { name: '아이폰14 맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14 맥북 크롬 뮤즈', short: '아이폰14 맥북 뮤즈', ava: '아뮤', color: '#C13584', aliases: ['아이폰14·맥북 크롬 뮤즈', '아이폰 14 맥북 크롬 뮤즈', '아이폰 14. 맥북 크롬 뮤즈'] },
+    { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈', short: '맥북 앱 뮤즈', ava: '맥뮤', color: '#8E44AD' },
+    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '가벼운 웹 · 메모 · 보조', device: '레노버 노트북 뮤즈', short: '레노버 노트북 뮤즈', ava: '레뮤', color: '#D81B60' }
   ];
   var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
   var AI_MEMBERS = MEMBERS.filter(function (m) { return m.kind !== 'owner'; });
+  /* 이름 비교용 키: 'Y ' 접두(시트식)·공백·가운데점(·ㆍ•)…·마침표·쉼표를 모두 제거하고 소문자 */
+  function nameKey(s) {
+    return String(s == null ? '' : s).replace(/^\s*Y\s+/i, '').replace(/[\s·ㆍ•・.．,，_\-]+/g, '').toLowerCase();
+  }
+  var MEMBER_KEY_MAP = (function () {
+    var map = {};
+    MEMBERS.forEach(function (m) {
+      map[nameKey(m.name)] = m;
+      (m.aliases || []).forEach(function (a) { map[nameKey(a)] = m; });
+    });
+    return map;
+  })();
   function memberOf(name) {
-    for (var i = 0; i < MEMBERS.length; i++) if (MEMBERS[i].name === name) return MEMBERS[i];
+    var k = nameKey(name);
+    if (!k) return null;
+    if (MEMBER_KEY_MAP[k]) return MEMBER_KEY_MAP[k];
+    /* '아이폰 14.' 처럼 짧게 적힌 별칭도 접두 매칭으로 찾아줌 */
+    for (var i = 0; i < MEMBERS.length; i++) {
+      var m = MEMBERS[i];
+      var keys = [nameKey(m.name)].concat((m.aliases || []).map(nameKey));
+      for (var j = 0; j < keys.length; j++) {
+        if (keys[j] && (k === keys[j] || (k.length >= 4 && keys[j].indexOf(k) === 0))) return m;
+      }
+    }
     return null;
+  }
+  /* 표시용 이름 정리 — 멤버면 통일된 정식 이름, 아니면 가운데점→공백·끝 마침표 제거·중복 공백 정리 */
+  function displayName(raw) {
+    var m = memberOf(raw);
+    if (m) return m.name;
+    return String(raw == null ? '' : raw)
+      .replace(/^\s*Y\s+/i, '')
+      .replace(/[·ㆍ•・]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[\s.．]+$/g, '')
+      .trim();
+  }
+  function shortName(raw) {
+    var m = memberOf(raw);
+    if (!m) return displayName(raw) || String(raw || '');
+    return m.short || m.name;
+  }
+  function avatarOf(raw) {
+    var m = memberOf(raw);
+    if (!m) return { ava: displayName(raw).slice(0, 1) || '?', color: '#737373' };
+    return { ava: m.ava || m.name.slice(0, 1), color: m.color };
+  }
+  function roleOf(raw) {
+    var m = memberOf(raw);
+    return m ? (m.role || '') : '';
   }
   var CHAT_STATUSES = ['요청', '진행 중', '완수 ✅', '결재 필요'];
   var CHAT_FILTERS = [
@@ -58,11 +109,11 @@
     { id: 'd_after_bra', cat: 'decide', group: '오늘·내일 급한 결정', device: '레노버 P11 뮤즈', devColor: 'purple', priority: 'urgent',
       title: '엣프터 누디 볼륨 브라 3SET (각 100만 원)', desc: '인스타 피드/릴스 · 약 1/2 마감 · 속옷 민감 조건.',
       rec: '추천: 노출 범위 확인 후 가능하면 신청, 부담되면 제외' },
-    { id: 'd_global_plat', cat: 'decide', group: '오늘·내일 급한 결정', device: '아이폰14·맥북 크롬 뮤즈', devColor: 'blue', priority: 'urgent',
+    { id: 'd_global_plat', cat: 'decide', group: '오늘·내일 급한 결정', device: '아이폰14 맥북 크롬 뮤즈', devColor: 'blue', priority: 'urgent',
       title: '고단가 해외·국내 유료 매칭 플랫폼 가입', desc: 'Upfluence · GRIN · ShopMy · Connector Club · 콜랩파이 · Koreator.',
       rec: '추천: 무료 시작 가능한 1~2곳만 시범 가입' },
-    { id: 'd_kt_genie', cat: 'decide', group: '오늘·내일 급한 결정', device: '아이폰14·레노버 P11 피클', devColor: 'amber', priority: 'urgent',
-      title: '필름메이커스 KT스튜디오지니 지원', desc: '아이폰14·레노버 P11 피클이 1줄 요약 설명 올린 뒤 결정.' },
+    { id: 'd_kt_genie', cat: 'decide', group: '오늘·내일 급한 결정', device: '아이폰14 레노버 P11 피클', devColor: 'amber', priority: 'urgent',
+      title: '필름메이커스 KT스튜디오지니 지원', desc: '아이폰14 레노버 P11 피클이 1줄 요약 설명 올린 뒤 결정.' },
     { id: 'd_jeonse', cat: 'decide', group: '오늘·내일 급한 결정', device: '예나님', devColor: 'gray', priority: 'urgent',
       title: '전세 후보 & 관리비 상한 (10만 vs 15만)', desc: '계산동 후보(엘베 없음) · 효성동 그리핀 · 동양동 계양루시안트 — 상세 주소·금액은 비공개.',
       rec: '추천: 상한 15만 확대 + 계산동 후보 중개사 확인' },
@@ -94,11 +145,11 @@
     /* ── 돈·계정·보안 결정 (5) ── */
     { id: 'd_han_privacy', cat: 'decide', group: '돈·계정·보안 결정', device: 'GitHub 설정', devColor: 'gray',
       title: 'han.yexna.kr 옛 번호(비공개 처리) 삭제 + GitHub 이메일 노출 정리', rec: '추천: 둘 다 정리 진행' },
-    { id: 'd_bletter_supa', cat: 'decide', group: '돈·계정·보안 결정', device: '아이폰14·맥북 크롬 뮤즈', devColor: 'blue',
+    { id: 'd_bletter_supa', cat: 'decide', group: '돈·계정·보안 결정', device: '아이폰14 맥북 크롬 뮤즈', devColor: 'blue',
       title: '브레터 Supabase SQL · Send-as ON + Google AI Pro 5TB 포토 백업', rec: '추천: 진행' },
     { id: 'd_meta_chwi', cat: 'decide', group: '돈·계정·보안 결정', device: '공통', devColor: 'gray',
       title: '메타 취향 오피셜(chwihyang_official) 계정 센터 배정', desc: '이메일당 인스타 최대 5개 기준.', rec: '추천: 상업/포트폴리오 묶음' },
-    { id: 'd_yetable_left', cat: 'decide', group: '돈·계정·보안 결정', device: '폴드·알도큐브 뮤즈', devColor: 'teal',
+    { id: 'd_yetable_left', cat: 'decide', group: '돈·계정·보안 결정', device: '폴드 알도큐브 뮤즈', devColor: 'teal',
       title: '@yetable 프로필 사진 확정 · 리뷰노트 기선정 5건 유지 여부' },
     { id: 'd_match_email', cat: 'decide', group: '돈·계정·보안 결정', device: '예나님', devColor: 'gray',
       title: 'Match.com 가입 이메일 확인 또는 예나님 계정 연결' },
@@ -112,7 +163,7 @@
       title: 'GeminiAutoDraft 해시태그 중복 패치 (L열 6행)', desc: '쿠쿠·웨스턴펍·랑벨·뚝딱쉐이크·별별장어·호갱노노.', rec: '추천: 적용' },
     { id: 'd_artmu', cat: 'decide', group: '가볍게 확인', device: '맥북 피클', devColor: 'blue',
       title: '아트뮤 GB102 클립 시안 최종 확정', desc: '담당: 맥북 피클.' },
-    { id: 'd_bletter_sns', cat: 'decide', group: '가볍게 확인', device: '아이폰14·맥북 크롬 뮤즈', devColor: 'blue',
+    { id: 'd_bletter_sns', cat: 'decide', group: '가볍게 확인', device: '아이폰14 맥북 크롬 뮤즈', devColor: 'blue',
       title: '@bletter.kr 인스타·스레드 핸들 확인 + 1주차 초안/TTS 피드백' },
     { id: 'd_contacts_2fa', cat: 'decide', group: '가볍게 확인', device: '예나님', devColor: 'gray',
       title: '연락처 시트 대기분 1회 반영 (2FA 승인 필요)' },
@@ -257,6 +308,7 @@
   ];
 
   var TABS = [
+    { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'approvals', label: '✅ 결재 대기', short: '결재', icon: 'check' },
     { key: 'moji', label: '(•͈ᴗ•͈) 카오모지', short: '카오모지', icon: 'smile' },
@@ -267,7 +319,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.5.0';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -354,6 +406,7 @@
   function tabIcon(name) {
     var s = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
     if (name === 'chat') return s + '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.2-.6L4 21l1.3-4.1A8 8 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
+    if (name === 'feed') return s + '<path d="M3 10.6 12 3l9 7.6V20a1.2 1.2 0 0 1-1.2 1.2h-4.6v-6.1H9.8v6.1H4.2A1.2 1.2 0 0 1 3 20z"/><circle cx="12" cy="10.6" r="1.4" fill="currentColor" stroke="none"/></svg>';
     if (name === 'check') return s + '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>';
     if (name === 'smile') return s + '<circle cx="12" cy="12" r="9"/><path d="M8.4 14.2s1.4 1.9 3.6 1.9 3.6-1.9 3.6-1.9"/><circle cx="9" cy="9.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="0.9" fill="currentColor" stroke="none"/></svg>';
     if (name === 'film') return s + '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M10 9.3l4.4 2.7L10 14.7z" fill="currentColor" stroke="none"/></svg>';
@@ -406,7 +459,11 @@
       customApprovals: [],
       draft: { chatFrom: '예나님', chatTo: '전체', chatStatus: '요청', chatText: '' },
       sync: { url: '', auto: true, lastSync: null, lastMsg: '', dirty: 0 },
-      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '' },
+      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '', view: 'timeline' },
+      feed: {
+        posts: [], likes: {}, open: false,
+        draft: { author: '예나님', tag: '결과물', title: '', body: '', img: '' }
+      },
       edit: {
         layout: 'A-1', sub_tpl: 'SUB-01', colorMode: 'basic', color: 'C-01',
         mood: 'C-009', strength: '기본', font: 'F-19', xscale: 'XS-100',
@@ -438,6 +495,11 @@
       merged.ui = Object.assign(base.ui, s.ui || {});
       merged.cal = Object.assign(base.cal, s.cal || {});
       if (!Array.isArray(merged.cal.items)) merged.cal.items = [];
+      if (merged.cal.view !== 'month' && merged.cal.view !== 'timeline') merged.cal.view = 'timeline';
+      merged.feed = Object.assign(base.feed, s.feed || {});
+      merged.feed.draft = Object.assign(base.feed.draft, (s.feed && s.feed.draft) || {});
+      if (!Array.isArray(merged.feed.posts)) merged.feed.posts = [];
+      if (!merged.feed.likes || typeof merged.feed.likes !== 'object') merged.feed.likes = {};
       merged.approvals = s.approvals && typeof s.approvals === 'object' ? s.approvals : {};
       merged.customApprovals = Array.isArray(s.customApprovals) ? s.customApprovals : [];
       merged.chat = Array.isArray(s.chat) ? s.chat : base.chat;
@@ -690,6 +752,10 @@
       state.edit = Object.assign(defaultState().edit, s.edit || {});
       state.cal = Object.assign(defaultState().cal, s.cal || {});
       if (!Array.isArray(state.cal.items)) state.cal.items = [];
+      state.feed = Object.assign(defaultState().feed, s.feed || {});
+      state.feed.draft = Object.assign(defaultState().feed.draft, (s.feed && s.feed.draft) || {});
+      if (!Array.isArray(state.feed.posts)) state.feed.posts = [];
+      if (!state.feed.likes || typeof state.feed.likes !== 'object') state.feed.likes = {};
       state.ui.tab = 'sync';
       saveState(); render();
       toast('JSON을 복원했어요.');
@@ -735,27 +801,102 @@
     return true;
   }
 
+  /* ── 방(roomId) 정규화 ─────────────────────────────────────────
+     기본 방: all · approval · dm:<AI 이름>
+     AI↔AI 대화방: pair:<AI1>|<AI2> · group:<그룹명>[|멤버…] (또는 ai:/team:/room: 등)
+       → 내부적으로는 Code.gs 가 그대로 보존하는 `dm:<원래 roomId>` 꼴로 둡니다.
+         (Code.gs normalizeRoomId_ 는 모르는 값을 `dm:` + 값 으로 저장하므로 왕복해도 안전)
+     기존 점/공백 변형 이름의 방·sender 는 정규화해서 같은 방으로 묶습니다. */
+  function canonRoomId(roomId) {
+    var raw = String(roomId == null ? '' : roomId).trim();
+    if (!raw) return 'all';
+    var low = raw.toLowerCase();
+    if (low === 'all' || raw === '전체' || raw === '전체 공용 방' || raw === '공용') return 'all';
+    if (low === 'approval' || low === 'approvals' || raw === '결재' || raw === '결재 요청 방' || raw === '결재요청') return 'approval';
+    if (low.indexOf('dm:') === 0) {
+      var inner = raw.slice(3).trim();
+      var mm = memberOf(inner);
+      if (mm && mm.kind !== 'owner') return 'dm:' + mm.name;
+      return 'dm:' + inner;
+    }
+    var am = memberOf(raw);
+    if (am && am.kind !== 'owner') return 'dm:' + am.name;
+    /* pair: / group: / ai: / team: / room: 등 — Code.gs 도 dm: 접두를 붙여 저장하므로 동일하게 */
+    return 'dm:' + raw;
+  }
+  function isMemberDmId(r) {
+    if (!r || r.indexOf('dm:') !== 0) return false;
+    var mm = memberOf(r.slice(3));
+    return !!(mm && mm.kind !== 'owner');
+  }
+  function isAiRoomId(r) {
+    if (!r || r.indexOf('dm:') !== 0) return false;
+    if (isMemberDmId(r)) return false;
+    /* 'dm:예나님' 처럼 소유자 이름만 있는 비정상 방은 AI 방으로 보지 않음 */
+    var mm = memberOf(r.slice(3));
+    return !(mm && mm.kind === 'owner');
+  }
+  function aiRoomParse(r) {
+    var inner = String(r || '').replace(/^dm:/, '').trim();
+    var mm = /^(pair|group|ai|team|room):(.*)$/i.exec(inner);
+    var kind = mm ? mm[1].toLowerCase() : 'ai';
+    var rest = mm ? mm[2].trim() : inner;
+    var parts = rest.split(/\s*(?:\||↔|<->|,|;)\s*/).map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+    var members = [];
+    var label = '';
+    if (kind === 'pair') {
+      var names = parts.map(function (x) { var m2 = memberOf(x); return m2 ? m2.name : displayName(x); });
+      label = names.filter(Boolean).slice(0, 2).join(' ↔ ') || displayName(rest);
+      parts.forEach(function (x) { var m2 = memberOf(x); if (m2 && m2.kind !== 'owner') members.push(m2.name); });
+    } else if (kind === 'group') {
+      var allMembers = parts.length >= 2 && parts.every(function (x) { var m2 = memberOf(x); return !!(m2 && m2.kind !== 'owner'); });
+      if (allMembers) {
+        members = parts.map(function (x) { return memberOf(x).name; });
+        label = members.map(function (n) { return shortName(n); }).join(' · ');
+      } else {
+        label = displayName(parts[0] || 'AI 그룹');
+        parts.slice(1).forEach(function (x) { var m2 = memberOf(x); if (m2 && m2.kind !== 'owner') members.push(m2.name); });
+      }
+    } else {
+      label = displayName(rest) || 'AI 대화방';
+      parts.forEach(function (x) { var m2 = memberOf(x); if (m2 && m2.kind !== 'owner') members.push(m2.name); });
+    }
+    return { kind: kind === 'pair' ? 'pair' : (kind === 'group' ? 'group' : 'room'), label: label || 'AI 대화방', members: members };
+  }
+  function aiRoomIds() {
+    var out = [];
+    (state.chat || []).forEach(function (m) {
+      var r = roomOf(m);
+      if (isAiRoomId(r) && out.indexOf(r) < 0) out.push(r);
+    });
+    return out;
+  }
+
   function addChat(from, to, text, status, roomId) {
+    var fm = memberOf(from);
+    var fromName = fm ? fm.name : (String(from == null ? '' : from).trim() ? displayName(from) : '예나님');
+    var toName = '전체';
+    if (to && String(to).trim()) {
+      var tm = memberOf(to);
+      toName = tm ? tm.name : (String(to).trim() === '전체' ? '전체' : displayName(to));
+    }
     var m = {
       id: uid('m'), ts: Date.now(),
-      from: MEMBER_NAMES.indexOf(from) >= 0 ? from : '예나님',
-      to: to || '전체', status: CHAT_STATUSES.indexOf(status) >= 0 ? status : '요청',
+      from: fromName,
+      to: toName, status: CHAT_STATUSES.indexOf(status) >= 0 ? status : '요청',
       text: String(text || '').trim()
     };
     if (!m.text) return null;
-    if (roomId && (roomId === 'all' || roomId === 'approval' || roomId.indexOf('dm:') === 0)) m.roomId = roomId;
-    else m.roomId = 'all';
+    m.roomId = canonRoomId(roomId || 'all');
     state.chat.unshift(m);
     saveSoon(); markDirty();
     return m;
   }
 
-  /* ── DM 방 구조 (roomId: "all" | "approval" | "dm:<멤버명>") ──
+  /* ── DM 방 구조 (roomId: "all" | "approval" | "dm:<멤버명>" | AI 대화방 dm:pair:…/dm:group:…) ──
      roomId가 없는 기존 메시지(localStorage·Code.gs 시트)는 전부 "all"로 취급합니다. */
   function roomOf(m) {
-    var r = (m && m.roomId) ? m.roomId : 'all';
-    if (r === 'approvals') return 'approval';
-    return r;
+    return canonRoomId((m && m.roomId) ? m.roomId : 'all');
   }
   function isApprovalMsg(m) {
     if (!m) return false;
@@ -764,35 +905,49 @@
     return /^\[(결재 의견|재승인 요청)\]/.test(String(m.text || ''));
   }
   function roomMessages(roomId) {
-    if (roomId === 'approval') return state.chat.filter(isApprovalMsg);
-    return state.chat.filter(function (m) { return roomOf(m) === roomId; });
+    var r = canonRoomId(roomId);
+    if (r === 'approval') return state.chat.filter(isApprovalMsg);
+    return state.chat.filter(function (m) { return roomOf(m) === r; });
   }
   function allRoomIds() {
-    return ['all', 'approval'].concat(AI_MEMBERS.map(function (m) { return 'dm:' + m.name; }));
+    return ['all', 'approval'].concat(AI_MEMBERS.map(function (m) { return 'dm:' + m.name; })).concat(aiRoomIds());
+  }
+  function aiRoomMeta(r) {
+    var p = aiRoomParse(r);
+    var icon = p.kind === 'pair' ? '↔' : 'AI';
+    var sub = (p.kind === 'pair' ? 'AI끼리 1:1' : (p.kind === 'group' ? 'AI 그룹 대화방' : 'AI 대화방')) + ' · 예나님 열람 · 끼어들기 가능';
+    return {
+      id: r, name: p.label, short: p.label, avatar: icon, color: 'linear-gradient(135deg,#4B5563,#111827)',
+      sub: sub, ai: true, aiKind: p.kind, members: p.members
+    };
   }
   function roomMeta(roomId) {
-    if (roomId === 'approval') return { id: 'approval', name: '결재 요청 방', short: '결재 요청 방', avatar: ICON_CHECK, color: '#0095F6', sub: '결재 요청 · 의견 · 재승인 로그', approval: true };
-    if (roomId && roomId.indexOf('dm:') === 0) {
-      var m = memberOf(roomId.slice(3));
-      if (m) return { id: roomId, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
+    var r = canonRoomId(roomId);
+    if (r === 'approval') return { id: 'approval', name: '결재 요청 방', short: '결재 요청 방', avatar: ICON_CHECK, color: '#0095F6', sub: '결재 요청 · 의견 · 재승인 로그', approval: true };
+    if (isMemberDmId(r)) {
+      var m = memberOf(r.slice(3));
+      return { id: r, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
+    if (isAiRoomId(r)) return aiRoomMeta(r);
     return { id: 'all', name: '전체 공용 방', short: '전체 공용 방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
   }
   function unreadCount(roomId) {
-    var seen = (state.ui.roomSeen || {})[roomId] || 0;
-    return roomMessages(roomId).filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > seen; }).length;
+    var r = canonRoomId(roomId);
+    var seen = (state.ui.roomSeen || {})[r] || 0;
+    return roomMessages(r).filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > seen; }).length;
   }
   function totalUnread() {
     return allRoomIds().reduce(function (n, id) { return n + unreadCount(id); }, 0);
   }
   function markRoomSeen(roomId) {
+    var r = canonRoomId(roomId);
     state.ui.roomSeen = state.ui.roomSeen || {};
-    state.ui.roomSeen[roomId] = Date.now();
+    state.ui.roomSeen[r] = Date.now();
   }
 
   function memberDevice(name) {
-    for (var i = 0; i < MEMBERS.length; i++) if (MEMBERS[i].name === name) return MEMBERS[i].device;
-    return '공통';
+    var m = memberOf(name);
+    return m ? m.device : '공통';
   }
 
   function chatDoneCount() {
@@ -1127,19 +1282,21 @@
     opts = opts || {};
     var tab = state.ui.tab;
     var roomOpen = tab === 'chat' && state.ui.chatView === 'room';
-    document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '');
+    document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '') + (storyRuntime.open ? ' story-open' : '');
     renderTabs();
     renderSyncPill();
     renderHeadBadge();
     var app = $('app'); if (!app) return;
     var html = '';
-    if (tab === 'chat') html = chatHTML();
+    if (tab === 'feed') html = feedHTML();
+    else if (tab === 'chat') html = chatHTML();
     else if (tab === 'approvals') html = approvalsHTML();
     else if (tab === 'moji') html = mojiHTML();
     else if (tab === 'sync') html = syncHTML();
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
     app.innerHTML = html;
+    if (storyRuntime.open) renderStoryViewer();
     // 새로고침 중에 화면이 다시 그려져도 회전 표시가 이어지게
     if (refreshRuntime && refreshRuntime.busy) setRefreshSpin(true);
     if (opts.focusId) {
@@ -1172,13 +1329,20 @@
     return state.ui.chatView === 'room' ? chatRoomHTML() : chatInboxHTML();
   }
 
-  function storyHTML(roomId, label, m) {
+  /* ── 🎞 인스타 스토리 링 — 누르면 풀스크린 스토리 뷰어가 열림 (DM 점프 아님) ──
+     미처리 결재가 있는 멤버 = 인스타 그라데이션 링 / 없으면 차분한 회색 링 */
+  function storyHTML(memberKey, label, m) {
+    var pend = memberKey === 'owner' ? apPendingCount() : memberPendingApprovals(memberKey).length;
+    var roomId = memberKey === 'owner' ? 'all' : ('dm:' + memberKey);
+    var unread = unreadCount(roomId) > 0;
     var ava = m
       ? '<i style="background:' + m.color + '">' + esc(m.ava || m.name.slice(0, 1)) + '</i>'
       : '<i style="background:var(--fill);color:var(--quiet)">' + ICON_GRID + '</i>';
-    var unread = unreadCount(roomId) > 0 ? '<span class="st-dot"></span>' : '';
-    return '<button type="button" class="story" data-act="room-open" data-room="' + esc(roomId) + '" aria-label="' + esc(label) + ' DM 열기">'
-      + '<span class="ring"><span class="ava">' + ava + '</span>' + unread + '</span>'
+    var badge = pend > 0
+      ? '<span class="st-pend">' + (pend > 99 ? '99+' : pend) + '</span>'
+      : (unread ? '<span class="st-dot"></span>' : '');
+    return '<button type="button" class="story' + (pend > 0 ? ' has-pend' : ' no-pend') + '" data-act="story-open" data-member="' + esc(memberKey) + '" aria-label="' + esc((m ? m.name : '예나님') + ' 스토리 보기' + (pend > 0 ? ' · 미처리 결재 ' + pend + '건' : '')) + '">'
+      + '<span class="ring"><span class="ava">' + ava + '</span>' + badge + '</span>'
       + '<span class="lb">' + esc(label) + '</span></button>';
   }
 
@@ -1187,13 +1351,22 @@
     var done = chatDoneCount();
     var pct = total ? Math.round((done / total) * 100) : 0;
 
-    var stories = '<div class="stories" aria-label="1:1 DM 바로 열기">'
-      + storyHTML('all', '예나님', memberOf('예나님'))
-      + AI_MEMBERS.map(function (m) { return storyHTML('dm:' + m.name, m.short || m.name, m); }).join('')
+    var stories = '<div class="stories" aria-label="인스타 스토리 — 누르면 결재 요청·최근 메시지 미리보기">'
+      + storyHTML('owner', '예나님', memberOf('예나님'))
+      + AI_MEMBERS.map(function (m) { return storyHTML(m.name, shortName(m.name), m); }).join('')
       + '</div>';
 
     var commonRows = '<div class="room-list">' + roomRowHTML('all') + roomRowHTML('approval') + '</div>';
     var dmRows = '<div class="room-list">' + AI_MEMBERS.map(function (m) { return roomRowHTML('dm:' + m.name); }).join('') + '</div>';
+
+    var aiRooms = aiRoomIds().slice().sort(function (a, b) {
+      var ta = (roomMessages(a)[0] || {}).ts || 0;
+      var tb = (roomMessages(b)[0] || {}).ts || 0;
+      return tb - ta;
+    });
+    var aiRoomHTML = aiRooms.length
+      ? '<div class="room-list">' + aiRooms.map(roomRowHTML).join('') + '</div>'
+      : '<div class="airoom-empty">AI끼리 1:1(pair:…)·그룹(group:…) 대화가 오면 여기에 자동으로 모여요. 예나님은 언제든 열어 읽고 바로 끼어들어 보낼 수 있어요.</div>';
 
     return ''
       + stories
@@ -1203,23 +1376,26 @@
       + '</section>'
       + '<div class="inbox-sec">공용 방</div>'
       + commonRows
-      + '<div class="inbox-sec">1:1 DM <span>AI ' + AI_MEMBERS.length + '명</span></div>'
-      + dmRows;
+      + '<div class="inbox-sec">1:1 DM <span>예나님 ↔ AI ' + AI_MEMBERS.length + '명</span></div>'
+      + dmRows
+      + '<div class="inbox-sec">AI 대화방 <span>AI↔AI 1:1 · 그룹 ' + (aiRooms.length ? aiRooms.length + '개' : '') + ' · 예나님 열람 가능</span></div>'
+      + aiRoomHTML;
   }
 
   function roomRowHTML(roomId) {
-    var meta = roomMeta(roomId);
-    var msgs = roomMessages(roomId).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    var r = canonRoomId(roomId);
+    var meta = roomMeta(r);
+    var msgs = roomMessages(r).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     var last = msgs[0];
     var preview;
     if (last) {
       var flat = String(last.text || '').replace(/\s+/g, ' ').trim();
-      if (roomId.indexOf('dm:') === 0) preview = (last.from === '예나님' ? '예나님: ' : '') + flat;
-      else preview = (last.from === '예나님' ? '예나님' : ((memberOf(last.from) || {}).short || last.from)) + ' · ' + flat;
+      if (isMemberDmId(r)) preview = (last.from === '예나님' ? '예나님: ' : '') + flat;
+      else preview = (last.from === '예나님' ? '예나님' : shortName(last.from)) + ' · ' + flat;
     } else {
-      preview = roomId === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요';
+      preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : (meta.ai ? '아직 메시지가 없어요. 예나님도 바로 끼어들어 보낼 수 있어요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요');
     }
-    var unread = unreadCount(roomId);
+    var unread = unreadCount(r);
     var badges = '';
     if (meta.approval) {
       var pend = apPendingCount();
@@ -1228,8 +1404,8 @@
     if (unread > 0) badges += '<span class="rbadge unread">' + (unread > 99 ? '99+' : unread) + '</span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
-    return '<button type="button" class="room-row" data-act="room-open" data-room="' + esc(roomId) + '">'
-      + '<span class="room-ava" style="background:' + meta.color + '">' + avaHTML + '</span>'
+    return '<button type="button" class="room-row" data-act="room-open" data-room="' + esc(r) + '">'
+      + '<span class="room-ava' + (meta.ai ? ' ai' : '') + '" style="background:' + meta.color + '">' + avaHTML + '</span>'
       + '<span class="room-body">'
       + '  <span class="room-line1"><span class="room-name">' + esc(meta.name) + '</span><span class="room-time">' + esc(last ? fmtListTime(last.ts) : '') + '</span></span>'
       + '  <span class="room-line2"><span class="room-prev">' + esc(preview) + '</span>' + (badges ? '<span class="room-badges">' + badges + '</span>' : '') + '</span>'
@@ -1250,8 +1426,7 @@
   }
 
   function chatRoomHTML() {
-    var roomId = state.ui.roomId || 'all';
-    if (roomId !== 'all' && roomId !== 'approval' && roomId.indexOf('dm:') !== 0) roomId = 'all';
+    var roomId = canonRoomId(state.ui.roomId || 'all');
     var meta = roomMeta(roomId);
     var all = roomMessages(roomId);
     var total = all.length;
@@ -1305,16 +1480,23 @@
   }
 
   function composerDock(roomId) {
-    var meta = roomMeta(roomId);
-    var isDm = roomId.indexOf('dm:') === 0;
-    var peer = isDm ? roomId.slice(3) : null;
+    var r = canonRoomId(roomId);
+    var meta = roomMeta(r);
+    var isDm = isMemberDmId(r);
+    var isAi = isAiRoomId(r);
+    var peer = isDm ? r.slice(3) : null;
     var stOpts = CHAT_STATUSES.map(function (s) {
       return '<option' + (state.draft.chatStatus === s ? ' selected' : '') + '>' + esc(s) + '</option>';
     }).join('');
 
-    var fromList = isDm ? [memberOf('예나님'), memberOf(peer)].filter(Boolean) : MEMBERS;
-    var fromSel = isDm ? (state.draft.chatFrom === peer ? peer : '예나님')
-      : (memberOf(state.draft.chatFrom) ? state.draft.chatFrom : '예나님');
+    var fromList;
+    if (isDm) fromList = [memberOf('예나님'), memberOf(peer)].filter(Boolean);
+    else if (isAi) fromList = [memberOf('예나님')].concat((meta.members && meta.members.length ? meta.members : AI_MEMBERS.map(function (m) { return m.name; })).map(function (x) { return memberOf(x); }).filter(Boolean));
+    else fromList = MEMBERS;
+    var fromMember = memberOf(state.draft.chatFrom);
+    var fromSel = isDm ? (fromMember && fromMember.name === peer ? peer : '예나님')
+      : (fromMember ? fromMember.name : '예나님');
+    if (!fromList.some(function (m) { return m && m.name === fromSel; })) fromSel = '예나님';
     var fromOpts = fromList.map(function (m) {
       return '<option value="' + esc(m.name) + '"' + (fromSel === m.name ? ' selected' : '') + '>' + esc(m.short || m.name) + '</option>';
     }).join('');
@@ -1324,6 +1506,8 @@
       var toName = fromSel === peer ? '예나님' : peer;
       var tm = memberOf(toName);
       toHTML = '<span class="chip-target" title="' + esc(toName) + '">→ ' + esc(tm ? (tm.short || tm.name) : toName) + '</span>';
+    } else if (isAi) {
+      toHTML = '<span class="chip-target" title="' + esc(meta.name) + '">→ ' + esc(meta.name) + '</span>';
     } else {
       var toVal = state.draft.chatTo || '전체';
       var toOpts = '<option value="전체"' + (toVal === '전체' ? ' selected' : '') + '>전체</option>' + MEMBERS.map(function (m) {
@@ -1341,15 +1525,21 @@
       + '    <select class="chip-select" data-change="chat-status" aria-label="상태 태그">' + stOpts + '</select>'
       + '  </div>'
       + '  <div class="composer-pill">'
-      + '    <textarea id="chatText" rows="1" data-input="chat-text" placeholder="' + esc(meta.approval ? '결재 요청·의견·재승인 메시지…' : '메시지 보내기…') + '" autocomplete="off">' + esc(state.draft.chatText) + '</textarea>'
+      + '    <textarea id="chatText" rows="1" data-input="chat-text" placeholder="' + esc(meta.approval ? '결재 요청·의견·재승인 메시지…' : (meta.ai ? 'AI 대화방에 예나님으로 바로 끼어들기…' : '메시지 보내기…')) + '" autocomplete="off">' + esc(state.draft.chatText) + '</textarea>'
       + '    <button type="submit" class="send-btn">전송</button>'
       + '  </div>'
       + '</form>'
       + '</div>';
   }
-
   function chatMsgHTML(m) {
-    var isOwner = m.from === '예나님';
+    var fromLbl = displayName(m.from);
+    var toLbl = m.to === '전체' ? '전체' : displayName(m.to);
+    /* AI 대화방 메시지의 받는이에 roomId(pair:…/group:…)가 그대로 온 경우 방 이름으로 보여줌 */
+    if (m.to && /^(pair|group|ai|team|room|dm):/i.test(String(m.to))) {
+      var mroom = roomOf(m);
+      if (isAiRoomId(mroom)) toLbl = aiRoomMeta(mroom).name;
+    }
+    var isOwner = fromLbl === '예나님';
     var isDone = m.status === '완수 ✅';
     var mem = memberOf(m.from);
     var chipCls = 'todo', chipTxt = '미완';
@@ -1357,8 +1547,8 @@
     else if (m.status === '진행 중') { chipCls = 'doing'; chipTxt = '진행 중'; }
     else if (m.status === '결재 필요') { chipCls = 'wait'; chipTxt = '결재 필요'; }
     var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
-    var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(m.from || '').slice(0, 1)) + '</span>';
-    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(m.from) + '</span><span class="dm-to">→ ' + esc(m.to) + '</span></div>';
+    var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(fromLbl || '').slice(0, 1)) + '</span>';
+    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(mem ? mem.name : fromLbl) + '</span><span class="dm-to">→ ' + esc(mem ? toLbl : (toLbl === '전체' ? '전체' : shortName(toLbl))) + '</span></div>';
     var bubble = '<div class="dm-bubble">' + esc(m.text) + '</div>';
     var line = isOwner ? (time + bubble) : (bubble + time);
 
@@ -1375,18 +1565,21 @@
   }
 
   function openRoom(roomId) {
-    if (roomId !== 'all' && roomId !== 'approval' && String(roomId).indexOf('dm:') !== 0) roomId = 'all';
+    var r = canonRoomId(roomId);
     state.ui.tab = 'chat';
     state.ui.chatView = 'room';
-    state.ui.roomId = roomId;
+    state.ui.roomId = r;
     state.ui.chatFilter = 'all';
     state.ui.chatQuery = '';
-    markRoomSeen(roomId);
-    if (roomId.indexOf('dm:') === 0) {
-      var peer = roomId.slice(3);
+    markRoomSeen(r);
+    if (isMemberDmId(r)) {
+      var peer = r.slice(3);
       if (state.draft.chatFrom !== peer) state.draft.chatFrom = '예나님';
       state.draft.chatTo = peer;
-    } else if (roomId === 'approval') {
+    } else if (isAiRoomId(r)) {
+      state.draft.chatFrom = '예나님';
+      state.draft.chatTo = aiRoomMeta(r).name;
+    } else if (r === 'approval') {
       state.draft.chatTo = '예나님';
     } else {
       state.draft.chatTo = '전체';
@@ -1413,13 +1606,15 @@
   function chatToApproval(id) {
     var m = state.chat.filter(function (x) { return x.id === id; })[0];
     if (!m) return;
+    var fromLbl = displayName(m.from), toLbl = displayName(m.to);
     var first = m.text.split('\n')[0].trim();
     var title = first.length > 58 ? first.slice(0, 58) + '…' : first;
-    var device = m.from === '예나님' ? (m.to === '전체' ? '공통' : m.to) : memberDevice(m.from);
+    var tm = memberOf(m.to);
+    var device = fromLbl === '예나님' ? (tm ? tm.device : '공통') : memberDevice(m.from);
     var item = {
       id: uid('c'), cat: 'decide', group: '채팅방에서 올라온 결재', device: device, devColor: device === '공통' ? 'gray' : 'teal',
       title: title || '(제목 없음)',
-      desc: '[' + m.from + ' → ' + m.to + '] ' + m.text,
+      desc: '[' + fromLbl + ' → ' + toLbl + '] ' + m.text,
       rec: '', createdAt: new Date().toISOString()
     };
     state.customApprovals.push(item);
@@ -1428,6 +1623,380 @@
     m.approvalId = item.id;
     saveSoon(); markDirty(); render();
     toast('✅ 결재 대기에 올렸어! (결재 탭 · 결재 요청 방에도 표시)');
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     11-B. 🎞 인스타 스토리 풀스크린 뷰어
+        · 상단 스토리 링 클릭 → 세그먼트 진행바 + 멤버 아바타/이름 + 닫기
+        · 미처리 결재 요청 카드(승인·거절·의견) + 최근 핵심 메시지 카드
+        · 좌/우 영역 탭·버튼으로 이전/다음 슬라이드,끝나면 다음 AI 멤버
+     ══════════════════════════════════════════════════════════════ */
+  var storyRuntime = { open: false, memberIdx: 0, slideIdx: 0, opinionId: null, opinionText: '' };
+  /* 결재 항목의 기기명 → 담당 멤버 매핑(스토리·피드에서 해당 AI 스토리에 묶기 위해) */
+  var DEVICE_OWNER = {
+    '맥북 크롬': '아이폰14 맥북 크롬 뮤즈',
+    '레노버 P11 태블릿': '레노버 P11 뮤즈',
+    '알도큐브 태블릿': '알도큐브 피클',
+    '아이폰14': '아이폰14 레노버 P11 피클',
+    'GitHub 설정': '폴드 레노버 노트북 피클',
+    '공통': '폴드 레노버 노트북 피클',
+    '예나님': '예나님'
+  };
+  function approvalOwner(it) {
+    if (!it) return null;
+    var dev = String(it.device || '').trim();
+    var mm = memberOf(dev);
+    if (mm) return mm.name;
+    if (DEVICE_OWNER[dev]) return DEVICE_OWNER[dev];
+    return null;
+  }
+  function pendingApprovalsAll() {
+    return allApprovals().filter(function (it) {
+      var st = getApState(it.id).status;
+      return it.cat !== 'waiting' && (st === 'todo' || st === 'opinion' || st === 'reask');
+    });
+  }
+  function memberPendingApprovals(name) {
+    var key = displayName(name);
+    return pendingApprovalsAll().filter(function (it) { return approvalOwner(it) === key; });
+  }
+  function urgentFirst(a, b) {
+    var ua = a.priority === 'urgent' ? 1 : 0, ub = b.priority === 'urgent' ? 1 : 0;
+    if (ua !== ub) return ub - ua;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  }
+  function storyMemberList() {
+    var owner = memberOf('예나님');
+    return [{ key: 'owner', name: '예나님', short: '예나님', ava: owner.ava, color: owner.color, role: '전체 브리핑 스토리' }]
+      .concat(AI_MEMBERS.map(function (m) { return { key: m.name, name: m.name, short: m.short || m.name, ava: m.ava, color: m.color, role: m.role }; }));
+  }
+  function storySlides(memberKey) {
+    var slides = [];
+    if (memberKey === 'owner') {
+      slides.push({ type: 'summary' });
+      pendingApprovalsAll().slice().sort(urgentFirst).slice(0, 8).forEach(function (it) { slides.push({ type: 'approval', id: it.id }); });
+      state.chat.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 5).forEach(function (m) { slides.push({ type: 'msg', id: m.id }); });
+      return slides;
+    }
+    var m = memberOf(memberKey);
+    if (!m) return [{ type: 'summary' }];
+    memberPendingApprovals(m.name).slice().sort(urgentFirst).forEach(function (it) { slides.push({ type: 'approval', id: it.id }); });
+    var msgs = state.chat.filter(function (x) {
+      var r = roomOf(x);
+      if (r === 'dm:' + m.name) return true;
+      var fm = memberOf(x.from), tm = memberOf(x.to);
+      if (fm && fm.name === m.name) return true;
+      if (tm && tm.name === m.name) return true;
+      return false;
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 4);
+    msgs.forEach(function (x) { slides.push({ type: 'msg', id: x.id }); });
+    if (!slides.length) slides.push({ type: 'summary', memberKey: m.name });
+    return slides;
+  }
+  function openStory(memberKey) {
+    var list = storyMemberList();
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].key === memberKey) { idx = i; break; }
+    storyRuntime.open = true; storyRuntime.memberIdx = idx; storyRuntime.slideIdx = 0;
+    storyRuntime.opinionId = null; storyRuntime.opinionText = '';
+    document.body.classList.add('story-open');
+    renderStoryViewer();
+  }
+  function closeStory() {
+    storyRuntime.open = false; storyRuntime.opinionId = null;
+    var box = $('storyModal');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    document.body.classList.remove('story-open');
+  }
+  function storyStep(dir) {
+    if (!storyRuntime.open) return;
+    var list = storyMemberList();
+    var key = list[storyRuntime.memberIdx].key;
+    var slides = storySlides(key);
+    var next = storyRuntime.slideIdx + dir;
+    if (next < 0) {
+      if (storyRuntime.memberIdx > 0) {
+        storyRuntime.memberIdx--;
+        var prevSlides = storySlides(list[storyRuntime.memberIdx].key);
+        storyRuntime.slideIdx = Math.max(0, prevSlides.length - 1);
+      }
+    } else if (next >= slides.length) {
+      if (storyRuntime.memberIdx < list.length - 1) { storyRuntime.memberIdx++; storyRuntime.slideIdx = 0; }
+      else { closeStory(); toast('마지막 스토리까지 다 봤어 ˙ᵕ˙'); return; }
+    } else {
+      storyRuntime.slideIdx = next;
+    }
+    storyRuntime.opinionId = null; storyRuntime.opinionText = '';
+    renderStoryViewer();
+  }
+  function storySetStatus(id, status) {
+    var it = baseItem(id); if (!it) return;
+    setApState(id, { status: status });
+    if (status === 'approved') toast('승인 처리 ✅ · ' + it.title.slice(0, 22));
+    else toast('거절 처리 · ' + it.title.slice(0, 22));
+    storyRuntime.opinionId = null;
+    render();
+    renderStoryViewer();
+  }
+  function storyOpinionToggle(id) {
+    var it = baseItem(id); if (!it) return;
+    if (storyRuntime.opinionId === id) { storyRuntime.opinionId = null; }
+    else {
+      storyRuntime.opinionId = id;
+      storyRuntime.opinionText = getApState(id).opinion || '';
+    }
+    renderStoryViewer();
+    var ta = $('svOpText'); if (ta) { try { ta.focus(); } catch (e) { /* noop */ } }
+  }
+  function storySaveOpinion(id) {
+    var it = baseItem(id); if (!it) return;
+    var ta = $('svOpText');
+    var text = ta ? String(ta.value || '').trim() : String(storyRuntime.opinionText || '').trim();
+    if (!text) { toast('의견 내용을 적어 주세요.'); return; }
+    setApState(id, { status: 'opinion', opinion: text });
+    apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
+    storyRuntime.opinionId = null; storyRuntime.opinionText = '';
+    toast('의견을 저장했어. 상태 → 의견 대기');
+    render(); renderStoryViewer();
+  }
+  function renderStoryViewer() {
+    var box = $('storyModal'); if (!box) return;
+    if (!storyRuntime.open) { box.hidden = true; box.innerHTML = ''; return; }
+    var list = storyMemberList();
+    if (storyRuntime.memberIdx < 0) storyRuntime.memberIdx = 0;
+    if (storyRuntime.memberIdx >= list.length) storyRuntime.memberIdx = list.length - 1;
+    var mem = list[storyRuntime.memberIdx];
+    var slides = storySlides(mem.key);
+    if (storyRuntime.slideIdx < 0) storyRuntime.slideIdx = 0;
+    if (storyRuntime.slideIdx >= slides.length) storyRuntime.slideIdx = slides.length - 1;
+    var si = storyRuntime.slideIdx;
+    var slide = slides[si];
+
+    var segs = '<div class="sv-segs" aria-hidden="true">' + slides.map(function (s, i) {
+      return '<span class="sv-seg' + (i < si ? ' done' : '') + (i === si ? ' on' : '') + '"><i></i></span>';
+    }).join('') + '</div>';
+
+    var body = '';
+    var actions = '';
+    var roomForDm = mem.key === 'owner' ? 'all' : ('dm:' + mem.key);
+    if (slide.type === 'summary') {
+      var mk = slide.memberKey ? memberOf(slide.memberKey) : null;
+      var pend = mk ? memberPendingApprovals(mk.name).length : apPendingCount();
+      var roomIdForStats = mk ? ('dm:' + mk.name) : 'all';
+      var rm = roomMessages(roomIdForStats);
+      var doneN = rm.filter(function (x) { return x.status === '완수 ✅'; }).length;
+      var pct = rm.length ? Math.round(doneN / rm.length * 100) : 0;
+      body = '<div class="sv-card sv-summary">'
+        + '<div class="sv-kicker">' + (mk ? esc(mk.role) : '오늘의 아지트 브리핑') + '</div>'
+        + '<div class="sv-big">미처리 결재 <b>' + pend + '</b>건</div>'
+        + (mk ? '<div class="sv-stat">1:1 대화 ' + rm.length + '건 · 완수 ' + doneN + '건 (' + pct + '%)</div>' : '<div class="sv-stat">전체 대화 ' + state.chat.length + '건 · 완수율 ' + (state.chat.length ? Math.round(chatDoneCount() / state.chat.length * 100) : 0) + '%</div>')
+        + '<div class="sv-hint">' + (pend ? '아래로 넘기면 결재 요청을 하나씩 바로 처리할 수 있어요.' : '지금은 급히 처리할 결재가 없어요. 최근 메시지를 확인해 보세요.') + '</div>'
+        + '</div>';
+      actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 ' + (mem.key === 'owner' ? '전체 공용 방 열기' : '1:1 DM 열기') + '</button>';
+    } else if (slide.type === 'approval') {
+      var it = baseItem(slide.id);
+      if (!it) { body = '<div class="sv-card"><div class="sv-kicker">결재 요청</div><div class="sv-title">항목을 찾을 수 없어요.</div></div>'; }
+      else {
+        var st = getApState(it.id);
+        var stInfo = AP_STATUS[st.status] || AP_STATUS.todo;
+        var owner = approvalOwner(it);
+        body = '<div class="sv-card sv-approval">'
+          + '<div class="sv-kicker">' + (it.priority === 'urgent' ? '🔥 급한 결재 요청' : '✅ 결재 요청') + '</div>'
+          + '<div class="sv-tags"><span class="sv-tag">' + esc(stInfo.label) + '</span>' + (it.device ? '<span class="sv-tag dim">' + esc(displayName(it.device)) + '</span>' : '') + (owner ? '<span class="sv-tag dim">담당 ' + esc(shortName(owner)) + '</span>' : '') + '</div>'
+          + '<div class="sv-title">' + esc(it.title) + '</div>'
+          + (it.desc ? '<div class="sv-desc">' + esc(it.desc) + '</div>' : '')
+          + (it.rec ? '<div class="sv-rec">' + esc(it.rec) + '</div>' : '')
+          + (st.opinion ? '<div class="sv-opinion">🗣️ 예나님 의견 · ' + esc(st.opinion) + '</div>' : '')
+          + '</div>';
+        actions += '<button type="button" class="sv-btn sv-green' + (st.status === 'approved' ? ' on' : '') + '" data-act="story-status" data-id="' + esc(it.id) + '" data-status="approved">✓ 승인</button>'
+          + '<button type="button" class="sv-btn sv-red' + (st.status === 'rejected' ? ' on' : '') + '" data-act="story-status" data-id="' + esc(it.id) + '" data-status="rejected">✕ 거절</button>'
+          + '<button type="button" class="sv-btn sv-amber' + (storyRuntime.opinionId === it.id ? ' on' : '') + '" data-act="story-opinion" data-id="' + esc(it.id) + '">💬 의견 남기기</button>';
+        if (storyRuntime.opinionId === it.id) {
+          body += '<div class="sv-op-edit"><textarea id="svOpText" data-input="story-opinion" placeholder="예나님 의견을 적어 주세요…">' + esc(storyRuntime.opinionText || st.opinion || '') + '</textarea>'
+            + '<div class="sv-op-row"><button type="button" class="sv-btn sv-ghost" data-act="story-opinion-cancel">취소</button><button type="button" class="sv-btn sv-amber" data-act="story-opinion-save" data-id="' + esc(it.id) + '">의견 저장</button></div></div>';
+        }
+        actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 1:1 DM 열기</button>';
+      }
+    } else if (slide.type === 'msg') {
+      var m = state.chat.filter(function (x) { return x.id === slide.id; })[0];
+      if (!m) { body = '<div class="sv-card"><div class="sv-kicker">최근 메시지</div><div class="sv-title">메시지를 찾을 수 없어요.</div></div>'; }
+      else {
+        body = '<div class="sv-card sv-msg">'
+          + '<div class="sv-kicker">최근 핵심 메시지 · ' + esc(m.status || '요청') + '</div>'
+          + '<div class="sv-tags"><span class="sv-tag">' + esc(shortName(m.from)) + '</span><span class="sv-tag dim">→ ' + esc(m.to === '전체' ? '전체' : shortName(m.to)) + '</span><span class="sv-tag dim">' + esc(fmtListTime(m.ts)) + '</span></div>'
+          + '<div class="sv-msgtext">' + esc(m.text) + '</div>'
+          + '</div>';
+        actions += '<button type="button" class="sv-btn sv-ghost" data-act="story-dm" data-room="' + esc(roomForDm) + '">💬 1:1 DM 열기</button>';
+      }
+    }
+
+    box.hidden = false;
+    box.innerHTML = '<div class="sv-overlay" data-act="story-close" aria-hidden="true"></div>'
+      + '<div class="sv-card-wrap' + (storyRuntime.opinionId ? ' has-edit' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(mem.name) + ' 스토리">'
+      + '  <div class="sv-top">'
+      + segs
+      + '    <div class="sv-head">'
+      + '      <span class="sv-ava" style="background:' + mem.color + '">' + esc(mem.ava) + '</span>'
+      + '      <span class="sv-name">' + esc(mem.name) + '</span><span class="sv-role">' + esc(mem.role) + '</span>'
+      + '      <button type="button" class="sv-close" data-act="story-close" aria-label="스토리 닫기">✕</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="sv-body">'
+      + '    <button type="button" class="sv-zone prev" data-act="story-prev" aria-label="이전 슬라이드 / 이전 멤버"></button>'
+      + '    <div class="sv-content">' + body + '</div>'
+      + '    <button type="button" class="sv-zone next" data-act="story-next" aria-label="다음 슬라이드 / 다음 멤버"></button>'
+      + '  </div>'
+      + '  <div class="sv-actions">' + actions + '</div>'
+      + '  <div class="sv-foot"><span>' + (si + 1) + ' / ' + slides.length + '</span><span>' + esc(mem.short) + ' · ' + (storyRuntime.memberIdx + 1) + ' / ' + list.length + '</span></div>'
+      + '</div>';
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     11-C. 📷 인스타 피드 — AI들이 예나님께 보여주는 결과물·업데이트·결재 요청
+     ══════════════════════════════════════════════════════════════ */
+  function feedIsLiked(key) { return !!(state.feed && state.feed.likes && state.feed.likes[key]); }
+  function feedToggleLike(key) {
+    state.feed.likes = state.feed.likes || {};
+    if (state.feed.likes[key]) delete state.feed.likes[key]; else state.feed.likes[key] = Date.now();
+    saveSoon(); render();
+    toast(feedIsLiked(key) ? '❤️ 확인 표시!' : '확인을 취소했어.');
+  }
+  function feedPosterBg(author) {
+    var av = avatarOf(author);
+    var c = av.color || '#737373';
+    if (c.indexOf('gradient') >= 0) return c;
+    return 'linear-gradient(135deg,' + c + ',#111827)';
+  }
+  function feedCards() {
+    var out = [];
+    (state.feed.posts || []).forEach(function (p) {
+      out.push({ key: 'p:' + p.id, type: 'post', ts: p.ts || 0, raw: p, author: displayName(p.author || '예나님'), tag: p.tag || '결과물' });
+    });
+    state.chat.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 12).forEach(function (m) {
+      out.push({ key: 'm:' + m.id, type: 'chat', ts: m.ts || 0, msg: m });
+    });
+    var aps = allApprovals().filter(function (it) { return it.cat !== 'waiting'; }).map(function (it) {
+      return { it: it, st: getApState(it.id) };
+    }).filter(function (x) {
+      return x.st.status === 'todo' || x.st.status === 'opinion' || x.st.status === 'reask' || x.st.status === 'approved' || x.st.status === 'rejected';
+    }).sort(function (a, b) {
+      var ua = a.it.priority === 'urgent' ? 1 : 0, ub = b.it.priority === 'urgent' ? 1 : 0;
+      if (ua !== ub) return ub - ua;
+      return (Date.parse(b.st.updatedAt) || 0) - (Date.parse(a.st.updatedAt) || 0);
+    });
+    aps.slice(0, 16).forEach(function (x) {
+      out.push({ key: 'a:' + x.it.id, type: 'approval', ts: Date.parse(x.st.updatedAt) || Date.parse(x.it.createdAt) || 0, it: x.it, st: x.st });
+    });
+    out.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    return out;
+  }
+  function feedCardHTML(c) {
+    var liked = feedIsLiked(c.key);
+    var author = '예나님', title = '', body = '', img = '', tag = '', role = '', sub = '', acts = '';
+    var room = 'all';
+    if (c.type === 'post') {
+      var p = c.raw;
+      author = c.author; title = p.title || ''; body = p.body || ''; img = p.img || ''; tag = c.tag;
+      role = roleOf(author) || '직접 올린 결과물';
+      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
+      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
+      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>';
+      acts += '<button type="button" class="fd-act quiet" data-act="feed-delete" data-id="' + esc(p.id) + '">삭제</button>';
+      sub = fmtListTime(p.ts);
+    } else if (c.type === 'chat') {
+      var m = c.msg;
+      author = displayName(m.from); title = String(m.text || '').split('\n')[0].slice(0, 70); body = m.text || ''; tag = m.status || '요청';
+      role = roleOf(author) || (author === '예나님' ? '대표 · 최종 결재' : 'AI');
+      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
+      sub = fmtListTime(m.ts);
+      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
+      if (m.status !== '결재 필요' && !m.approvalId) acts += '<button type="button" class="fd-act" data-act="chat-to-approval" data-id="' + esc(m.id) + '">✅ 결재로 올리기</button>';
+      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">💬 DM 답장</button>';
+    } else if (c.type === 'approval') {
+      var it = c.it, st = c.st;
+      author = approvalOwner(it) || '공통'; title = it.title; body = [it.desc || '', it.rec || '', st.opinion ? '🗣️ 예나님 의견 · ' + st.opinion : ''].filter(Boolean).join('\n');
+      tag = (AP_STATUS[st.status] || AP_STATUS.todo).label;
+      role = '결재 요청 · ' + (it.group || '');
+      if (memberOf(author) && memberOf(author).kind !== 'owner') room = 'dm:' + memberOf(author).name;
+      sub = st.updatedAt ? fmtListTime(Date.parse(st.updatedAt)) : '';
+      acts += '<button type="button" class="fd-act' + (liked ? ' on' : '') + '" data-act="feed-like" data-key="' + esc(c.key) + '">' + (liked ? '❤️' : '♡') + ' 확인</button>';
+      if (st.status !== 'approved') acts += '<button type="button" class="fd-act green" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="approved">✓ 승인</button>';
+      if (st.status !== 'rejected') acts += '<button type="button" class="fd-act red" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="rejected">✕ 거절</button>';
+      acts += '<button type="button" class="fd-act" data-act="feed-open-ap" data-id="' + esc(it.id) + '">💬 의견</button>';
+      acts += '<button type="button" class="fd-act" data-act="feed-dm" data-room="' + esc(room) + '">DM</button>';
+    }
+    var av = avatarOf(author);
+    var media = '';
+    if (c.type === 'post' && /^https?:\/\//i.test(img)) {
+      media = '<div class="fd-media"><img src="' + esc(img) + '" alt="' + esc(title || '결과물 이미지') + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>';
+    }
+    if (!media) {
+      var posterTop = c.type === 'approval' ? (c.it.priority === 'urgent' ? '🔥 급한 결재 요청' : '✅ 결재 요청') : (c.type === 'post' ? '📷 ' + tag : '💬 ' + tag);
+      var posterTitle = c.type === 'post' ? (p2title(c) || '새 결과물') : (c.type === 'approval' ? c.it.title : title);
+      media = '<div class="fd-poster" style="background:' + feedPosterBg(author) + '"><span class="fd-poster-top">' + esc(posterTop) + '</span><span class="fd-poster-title">' + esc(posterTitle) + '</span><span class="fd-poster-who">' + esc(shortName(author)) + '</span></div>';
+    }
+    return '<article class="fd-card" data-key="' + esc(c.key) + '">'
+      + '<div class="fd-head"><span class="fd-ava" style="background:' + av.color + '">' + esc(av.ava) + '</span><span class="fd-who"><span class="fd-name">' + esc(displayName(author)) + '</span><span class="fd-sub">' + esc(sub) + (sub ? ' · ' : '') + esc(role) + '</span></span><span class="fd-tag">' + esc(tag) + '</span></div>'
+      + media
+      + '<div class="fd-acts">' + acts + '</div>'
+      + '<div class="fd-body">' + (title ? '<div class="fd-title">' + esc(title) + '</div>' : '') + (body && body !== title ? '<div class="fd-text">' + esc(body) + '</div>' : '') + '</div>'
+      + '</article>';
+  }
+  function p2title(c) { return (c.raw && c.raw.title) || ''; }
+  function feedComposeHTML() {
+    var d = state.feed.draft || {};
+    var authorOpts = MEMBERS.map(function (m) {
+      var v = m.name;
+      return '<option value="' + esc(v) + '"' + ((d.author || '예나님') === v ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+    }).join('');
+    var tags = ['결과물', '업데이트', '결재 요청'];
+    var tagOpts = tags.map(function (t) { return '<option value="' + esc(t) + '"' + ((d.tag || '결과물') === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+    return '<section class="fd-compose">'
+      + '<div class="fd-compose-head"><strong>새 결과물 올리기</strong><button type="button" class="link-btn" data-act="feed-compose-cancel">닫기</button></div>'
+      + '<div class="fd-row"><select data-change="feed-author" aria-label="작성자">' + authorOpts + '</select><select data-change="feed-tag" aria-label="상태">' + tagOpts + '</select></div>'
+      + '<input type="text" data-input="feed-title" value="' + esc(d.title || '') + '" placeholder="제목 (한 줄 요약)" autocomplete="off">'
+      + '<textarea data-input="feed-body" placeholder="본문 — 예나님께 보여줄 결과물·업데이트·요약">' + esc(d.body || '') + '</textarea>'
+      + '<input type="url" data-input="feed-img" value="' + esc(d.img || '') + '" placeholder="이미지 주소 (선택 · https://…)" autocomplete="off">'
+      + '<p class="fd-note">🔒 공개 페이지예요. 전화번호·이메일·토큰·상세 주소 같은 민감정보는 적지 마세요. 상태를 「결재 요청」으로 고르면 결재 대기·스토리 링에도 자동으로 올라가요.</p>'
+      + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
+      + '</section>';
+  }
+  function feedHTML() {
+    var cards = feedCards();
+    return '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">피드</h1><span class="ph-badge">' + cards.length + '장</span></div>'
+      + '  <p class="ph-sub">AI들이 예나님께 보여주는 <b>결과물 · 핵심 업데이트 · 결재 요청</b>을 인스타 피드처럼 모아봐요</p>'
+      + '</section>'
+      + '<div class="fd-tools"><button type="button" class="btn btn-accent" data-act="feed-compose-toggle">➕ 새 결과물</button><span class="tiny muted">채팅·결재도 자동으로 피드 카드가 돼요</span></div>'
+      + (state.feed.open ? feedComposeHTML() : '')
+      + (cards.length ? '<div class="fd-list">' + cards.map(feedCardHTML).join('') + '</div>' : '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>');
+  }
+  function submitFeedPost() {
+    var d = state.feed.draft || {};
+    var title = String(d.title || '').trim();
+    var body = String(d.body || '').trim();
+    var img = String(d.img || '').trim();
+    if (!title && !body) { toast('제목이나 본문을 적어 주세요.'); return; }
+    if (img && !/^https?:\/\//i.test(img)) { toast('이미지 주소는 https:// 로 시작하는 주소만 넣어 주세요.'); return; }
+    var author = memberOf(d.author) ? memberOf(d.author).name : '예나님';
+    var tag = ['결과물', '업데이트', '결재 요청'].indexOf(d.tag) >= 0 ? d.tag : '결과물';
+    var post = { id: uid('f'), ts: Date.now(), author: author, tag: tag, title: title || '새 결과물', body: body, img: img };
+    state.feed.posts = state.feed.posts || [];
+    state.feed.posts.unshift(post);
+    if (tag === '결재 요청') {
+      var apItem = {
+        id: uid('c'), cat: 'decide', group: '피드에서 올라온 결재', device: memberOf(author) && memberOf(author).kind !== 'owner' ? memberOf(author).device : '공통',
+        devColor: 'teal', title: String(post.title).slice(0, 60), desc: body || title, rec: '', createdAt: new Date().toISOString()
+      };
+      state.customApprovals.push(apItem);
+      state.approvals[apItem.id] = { status: 'todo', opinion: '', updatedAt: new Date().toISOString() };
+      post.approvalId = apItem.id;
+      markDirty();
+    }
+    state.feed.draft = { author: author, tag: '결과물', title: '', body: '', img: '' };
+    state.feed.open = false;
+    saveSoon(); render();
+    toast(tag === '결재 요청' ? '✅ 피드에 올리고 결재 대기에도 올렸어!' : '📷 피드에 올렸어!');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -2109,7 +2678,7 @@
       + '  <summary>📦 자산 출처 · design-v3/data.js (실제 썸네일·시트·효과음)</summary>'
       + '  <div class="acc-body">'
       + '    <ol>'
-      + '      <li>출처: <code>@yexna</code>(아이폰14·레노버 P11 피클)가 공유한 「디자인 견본판 v3」 실제 자산 52개 — <code>design-v3/data.js</code> + <code>design-v3/assets/{{colors,fonts,layouts,stickers,stage,sfx}}</code>.</li>'
+      + '      <li>출처: <code>@yexna</code>(아이폰14 레노버 P11 피클)가 공유한 「디자인 견본판 v3」 실제 자산 52개 — <code>design-v3/data.js</code> + <code>design-v3/assets/{{colors,fonts,layouts,stickers,stage,sfx}}</code>.</li>'
       + '      <li>공개 저장소 안전을 위해 <b>서명 이미지(<code>wm/signature</code>)는 제외</b>했고, 해당 항목(WM-05)은 이미지 없이 안내 문구로만 표시됩니다.</li>'
       + '      <li>수정: 자산을 바꾸려면 <code>design-v3/</code> 폴더를 교체하면 이 화면이 자동으로 따라갑니다.</li>'
       + '    </ol>'
@@ -2154,6 +2723,11 @@
       if (!dt || !x.title) return;
       var item = { date: dt.key, title: String(x.title), status: String(x.status || ''), platform: String(x.platform || '') };
       if (x.reward != null && String(x.reward).trim() !== '') item.reward = String(x.reward).trim();
+      /* 🖼 제출 완료 썸네일·게시물 링크(선택 필드) — Apps Script/Code.gs 수정 없이 프론트에서만 지원 */
+      var th = x.thumb || x.thumbnail || x.thumbnailUrl || x.imageUrl;
+      if (th != null && /^https?:\/\//i.test(String(th).trim())) item.thumb = String(th).trim();
+      var lk = x.url || x.postUrl || x.link;
+      if (lk != null && /^https?:\/\//i.test(String(lk).trim())) item.link = String(lk).trim();
       out.push(item);
     });
     out.sort(function (a, b) {
@@ -2175,6 +2749,45 @@
     if (s.indexOf('촬영') >= 0) return 'blue';
     if (s.indexOf('승인') >= 0) return 'amber';
     return 'gray';
+  }
+  function calIsDone(it) {
+    var s = String((it && it.status) || '');
+    return s.indexOf('제출') >= 0 || s.indexOf('완료') >= 0;
+  }
+  function calDayDiff(dateKey) {
+    var t = calParseYmd(dateKey);
+    if (!t) return 99999;
+    var now = new Date();
+    var a = new Date(t.y, t.m - 1, t.d).getTime();
+    var b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return Math.round((a - b) / 86400000);
+  }
+  function calDowName(dateKey) {
+    var t = calParseYmd(dateKey);
+    if (!t) return '';
+    return ['일', '월', '화', '수', '목', '금', '토'][new Date(t.y, t.m - 1, t.d).getDay()];
+  }
+  function calShortDate(dateKey) {
+    var t = calParseYmd(dateKey);
+    return t ? (t.m + '/' + t.d) : String(dateKey || '');
+  }
+  /* 썸네일: thumb/thumbnail/thumbnailUrl/imageUrl 이 https 주소일 때만. 실패(onerror)하면 깨진 아이콘 대신 ✓ 체크 배지로 전환 */
+  function calThumbHTML(it, extraCls) {
+    if (!it) return '';
+    var cls = 'cal-thumb-wrap' + (extraCls ? ' ' + extraCls : '');
+    var inner;
+    if (it.thumb) {
+      inner = '<img class="cal-thumb" src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'fail\');"><span class="cal-thumb-fb">✓</span>';
+    } else {
+      inner = '<span class="cal-thumb-fb solo">✓</span>';
+    }
+    if (it.link) return '<a class="' + cls + '" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer" title="게시물 열기 ↗" aria-label="' + esc(it.title) + ' 게시물 열기">' + inner + '<span class="cal-thumb-ext">↗</span></a>';
+    return '<span class="' + cls + '" title="' + esc(it.status || '제출 완료') + '">' + inner + '</span>';
+  }
+  function calMiniThumbHTML(it) {
+    if (!it || !it.thumb) return '';
+    /* 날짜 칸은 <button>이라 링크를 중첩하지 않습니다 — 링크는 아래 카드/타임라인 썸네일에서 클릭 */
+    return '<span class="cal-cell-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.classList.add(\'fail\');"><i>✓</i></span>';
   }
   function calViewState() {
     var c = state.cal;
@@ -2348,6 +2961,161 @@
     });
   }
 
+  function calTimelineBuckets() {
+    var buckets = [
+      { key: 'today', label: '오늘', sub: '오늘 마감', cls: 'today', items: [] },
+      { key: 'urgent', label: '급함', sub: 'D-1 ~ D-3', cls: 'urgent', items: [] },
+      { key: 'week', label: '이번 주', sub: '4~7일 안', cls: 'week', items: [] },
+      { key: 'later', label: '예정', sub: '8일 이후', cls: 'later', items: [] },
+      { key: 'done', label: '완료', sub: '제출 완료 · 지난 마감', cls: 'done', items: [] }
+    ];
+    (state.cal.items || []).forEach(function (it) {
+      var diff = calDayDiff(it.date);
+      var done = calIsDone(it);
+      var idx;
+      if (done || diff < 0) idx = 4;
+      else if (diff === 0) idx = 0;
+      else if (diff <= 3) idx = 1;
+      else if (diff <= 7) idx = 2;
+      else idx = 3;
+      buckets[idx].items.push(it);
+    });
+    buckets.forEach(function (b) {
+      b.items.sort(function (a, b2) {
+        var da = calDayDiff(a.date), db = calDayDiff(b2.date);
+        if (b.key === 'done') return db - da;
+        return da - db;
+      });
+    });
+    return buckets;
+  }
+  function calDdayText(dateKey) {
+    var diff = calDayDiff(dateKey);
+    if (diff === 0) return '오늘';
+    if (diff > 0) return 'D-' + diff;
+    return 'D+' + Math.abs(diff);
+  }
+  function calTimelineCardHTML(it) {
+    var diff = calDayDiff(it.date);
+    var done = calIsDone(it);
+    var col = calStatusColor(it.status);
+    var urgent = !done && diff >= 0 && diff <= 3;
+    var ddCls = diff === 0 ? 'today' : (urgent ? 'urgent' : (done ? 'done' : 'later'));
+    var media = (done || it.thumb) ? calThumbHTML(it, 'in-card') : '';
+    var metaLine = calShortDate(it.date) + ' (' + calDowName(it.date) + ')' + (it.platform ? ' · ' + it.platform : '');
+    return '<article class="cal-card cal-tl-card' + (done ? ' is-done' : '') + (urgent ? ' urgent' : '') + '">'
+      + '<div class="cal-card-row">'
+      + '  <div class="cal-card-main">'
+      + '    <div class="cal-card-top">'
+      + '      <span class="cal-dday ' + ddCls + '">' + calDdayText(it.date) + '</span>'
+      + (it.status ? '<span class="cal-pill ' + col + '">' + esc(it.status) + '</span>' : '')
+      + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '')
+      + '    </div>'
+      + '    <div class="cal-card-title">' + esc(it.title) + '</div>'
+      + '    <div class="cal-card-sub">' + esc(metaLine) + '</div>'
+      + '  </div>'
+      + media
+      + '</div></article>';
+  }
+  function calTimelineHTML(src) {
+    var buckets = calTimelineBuckets();
+    var strip = '<div class="cal-counts">' + buckets.map(function (b) {
+      return '<span class="cal-count ' + b.cls + (b.items.length ? ' has' : '') + '"><b>' + esc(b.label) + '</b><em>' + b.items.length + '</em></span>';
+    }).join('') + '</div>';
+    var upcoming = (state.cal.items || []).filter(function (it) { return !calIsDone(it) && calDayDiff(it.date) >= 0; })
+      .sort(function (a, b) { return calDayDiff(a.date) - calDayDiff(b.date); })[0];
+    var hero = upcoming
+      ? '<button type="button" class="cal-next" data-act="cal-jump" data-date="' + esc(upcoming.date) + '">'
+        + '<span class="cal-next-lb">다음 마감</span>'
+        + '<span class="cal-dday ' + (calDayDiff(upcoming.date) === 0 ? 'today' : (calDayDiff(upcoming.date) <= 3 ? 'urgent' : 'later')) + '">' + calDdayText(upcoming.date) + '</span>'
+        + '<span class="cal-next-title">' + esc(upcoming.title) + '</span>'
+        + '<span class="cal-next-date">' + esc(calShortDate(upcoming.date) + ' (' + calDowName(upcoming.date) + ')') + '</span></button>'
+      : '<div class="cal-next none"><span class="cal-next-lb">다음 마감</span><span class="cal-next-title">앞으로 예정된 마감이 없어요</span></div>';
+    var secs = buckets.filter(function (b) { return b.items.length; }).map(function (b) {
+      return '<section class="cal-tl-sec ' + b.cls + '">'
+        + '<div class="cal-tl-head"><span class="cal-tl-dot"></span><strong>' + esc(b.label) + '</strong><span class="cal-tl-sub">' + esc(b.sub) + '</span><span class="cal-tl-n">' + b.items.length + '건</span></div>'
+        + '<div class="cal-cards">' + b.items.map(calTimelineCardHTML).join('') + '</div>'
+        + '</section>';
+    }).join('');
+    if (!secs) secs = '<div class="empty">표시할 캠페인이 없어요.</div>';
+    return '<section class="cal-tl">' + strip + hero + secs + src + '</section>';
+  }
+  function calMonthCardsHTML(selItems) {
+    if (!selItems.length) return '<div class="empty">이 날짜에는 캠페인이 없어요.</div>';
+    return selItems.map(function (it) {
+      var done = calIsDone(it);
+      var col = calStatusColor(it.status);
+      var media = (done || it.thumb) ? calThumbHTML(it, 'in-card') : '';
+      return '<article class="cal-card' + (done ? ' is-done' : '') + '">'
+        + '<div class="cal-card-row">'
+        + '  <div class="cal-card-main">'
+        + '    <div class="cal-card-top">'
+        + (it.status ? '<span class="cal-pill ' + col + '">' + esc(it.status) + '</span>' : '')
+        + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '')
+        + '    </div>'
+        + '    <div class="cal-card-title">' + esc(it.title) + '</div>'
+        + (it.platform ? '<div class="cal-card-sub">' + esc(it.platform) + '</div>' : '')
+        + '  </div>'
+        + media
+        + '</div></article>';
+    }).join('');
+  }
+  function calMonthHTML(src) {
+    var v = calViewState();
+    var firstDow = new Date(v.year, v.month - 1, 1).getDay();
+    var days = new Date(v.year, v.month, 0).getDate();
+    var todayKey = fmtYmd(new Date());
+    var wds = ['일', '월', '화', '수', '목', '금', '토'];
+    var cells = wds.map(function (w, i) { return '<div class="cal-wd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</div>'; }).join('');
+    for (var b = 0; b < firstDow; b++) cells += '<span class="cal-blank"></span>';
+    var monthItems = [];
+    for (var d = 1; d <= days; d++) {
+      var key = v.year + '-' + pad2(v.month) + '-' + pad2(d);
+      var its = calItemsOn(key);
+      monthItems = monthItems.concat(its);
+      var withThumb = its.filter(function (x) { return !!x.thumb; });
+      var marks = '';
+      if (withThumb.length) {
+        marks += withThumb.slice(0, 2).map(calMiniThumbHTML).join('');
+        if (its.length > 2) marks += '<span class="cal-plus">+' + (its.length - 2) + '</span>';
+      } else {
+        marks = its.slice(0, 3).map(function (it) { return '<span class="cal-dot ' + calStatusColor(it.status) + '"></span>'; }).join('');
+        if (its.length > 3) marks += '<span class="cal-plus">+' + (its.length - 3) + '</span>';
+      }
+      cells += '<button type="button" class="cal-day' + (v.selected === key ? ' selected' : '') + (key === todayKey ? ' today' : '') + (its.length ? ' has' : '') + (withThumb.length ? ' has-thumb' : '') + '" data-act="cal-day" data-date="' + key + '" aria-label="' + key + ' · ' + its.length + '건">'
+        + '<span class="cal-num">' + d + '</span>'
+        + '<span class="cal-marks">' + marks + '</span></button>';
+    }
+    var tail = (firstDow + days) % 7;
+    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<span class="cal-blank"></span>';
+
+    var legendKeys = [];
+    monthItems.forEach(function (it) { var s = it.status || '기타'; if (legendKeys.indexOf(s) < 0) legendKeys.push(s); });
+    var legend = legendKeys.length ? '<div class="cal-legend">' + legendKeys.map(function (s) {
+      return '<span><i class="cal-dot ' + calStatusColor(s) + '"></i>' + esc(s) + '</span>';
+    }).join('') + '</div>' : '';
+
+    var selItems = calItemsOn(v.selected);
+    var selDate = calParseYmd(v.selected);
+    var selDow = calDowName(v.selected);
+    var selLabel = selDate ? (selDate.m + '월 ' + selDate.d + '일 (' + selDow + ')') : v.selected;
+
+    return '<section class="cal-wrap">'
+      + '  <div class="cal-bar">'
+      + '    <div class="cal-month"><button type="button" class="cal-nav" data-act="cal-move" data-dir="-1" aria-label="이전 달">‹</button>'
+      + '      <strong>' + v.year + '년 ' + v.month + '월</strong>'
+      + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
+      + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
+      + '  </div>'
+      + '  <div class="cal-grid">' + cells + '</div>'
+      + legend
+      + '</section>'
+      + '<section class="cal-daysec">'
+      + '  <div class="cal-dayhead"><strong>' + esc(selLabel) + '</strong><span>' + selItems.length + '건</span></div>'
+      + '  <div class="cal-cards">' + calMonthCardsHTML(selItems) + '</div>'
+      + '</section>'
+      + src;
+  }
   function calendarHTML() {
     var url = syncUrl();
     var urlOk = isSyncUrl(url);
@@ -2394,64 +3162,13 @@
         + '</section>';
     }
 
-    var v = calViewState();
-    var firstDow = new Date(v.year, v.month - 1, 1).getDay();
-    var days = new Date(v.year, v.month, 0).getDate();
-    var todayKey = fmtYmd(new Date());
-    var wds = ['일', '월', '화', '수', '목', '금', '토'];
-    var cells = wds.map(function (w, i) { return '<div class="cal-wd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</div>'; }).join('');
-    for (var b = 0; b < firstDow; b++) cells += '<span class="cal-blank"></span>';
-    var monthItems = [];
-    for (var d = 1; d <= days; d++) {
-      var key = v.year + '-' + pad2(v.month) + '-' + pad2(d);
-      var its = calItemsOn(key);
-      monthItems = monthItems.concat(its);
-      var marks = its.slice(0, 3).map(function (it) { return '<span class="cal-dot ' + calStatusColor(it.status) + '"></span>'; }).join('');
-      if (its.length > 3) marks += '<span class="cal-plus">+' + (its.length - 3) + '</span>';
-      cells += '<button type="button" class="cal-day' + (v.selected === key ? ' selected' : '') + (key === todayKey ? ' today' : '') + (its.length ? ' has' : '') + '" data-act="cal-day" data-date="' + key + '">'
-        + '<span class="cal-num">' + d + '</span>'
-        + '<span class="cal-marks">' + marks + '</span></button>';
-    }
-    var tail = (firstDow + days) % 7;
-    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<span class="cal-blank"></span>';
-
-    var legendKeys = [];
-    monthItems.forEach(function (it) { var s = it.status || '기타'; if (legendKeys.indexOf(s) < 0) legendKeys.push(s); });
-    var legend = legendKeys.length ? '<div class="cal-legend">' + legendKeys.map(function (s) {
-      return '<span><i class="cal-dot ' + calStatusColor(s) + '"></i>' + esc(s) + '</span>';
-    }).join('') + '</div>' : '';
-
-    var selItems = calItemsOn(v.selected);
-    var selDate = calParseYmd(v.selected);
-    var selDow = selDate ? ['일', '월', '화', '수', '목', '금', '토'][new Date(selDate.y, selDate.m - 1, selDate.d).getDay()] : '';
-    var selLabel = selDate ? (selDate.m + '월 ' + selDate.d + '일 (' + selDow + ')') : v.selected;
-    var cards = selItems.length ? selItems.map(function (it) {
-      return '<article class="cal-card">'
-        + '<div class="cal-card-top">'
-        + (it.status ? '<span class="cal-pill ' + calStatusColor(it.status) + '">' + esc(it.status) + '</span>' : '')
-        + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '')
-        + '</div>'
-        + '<div class="cal-card-title">' + esc(it.title) + '</div>'
-        + (it.platform ? '<div class="cal-card-sub">' + esc(it.platform) + '</div>' : '')
-        + '</article>';
-    }).join('') : '<div class="empty">이 날짜에는 캠페인이 없어요.</div>';
-
-    return head
-      + '<section class="cal-wrap">'
-      + '  <div class="cal-bar">'
-      + '    <div class="cal-month"><button type="button" class="cal-nav" data-act="cal-move" data-dir="-1" aria-label="이전 달">‹</button>'
-      + '      <strong>' + v.year + '년 ' + v.month + '월</strong>'
-      + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
-      + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button></div>'
-      + '  </div>'
-      + '  <div class="cal-grid">' + cells + '</div>'
-      + legend
-      + '  <p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>'
-      + '</section>'
-      + '<section class="cal-daysec">'
-      + '  <div class="cal-dayhead"><strong>' + esc(selLabel) + '</strong><span>' + selItems.length + '건</span></div>'
-      + '  <div class="cal-cards">' + cards + '</div>'
-      + '</section>';
+    var view = c.view === 'month' ? 'month' : 'timeline';
+    var views = '<div class="cal-views" role="tablist" aria-label="달력 보기 전환">'
+      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'timeline' ? ' active' : '') + '" aria-selected="' + (view === 'timeline') + '" data-act="cal-view" data-val="timeline">🗓 D-day 타임라인</button>'
+      + '<button type="button" role="tab" class="cal-view-btn' + (view === 'month' ? ' active' : '') + '" aria-selected="' + (view === 'month') + '" data-act="cal-view" data-val="month">📆 월간 도트 달력</button>'
+      + '</div>';
+    var src = '<p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>';
+    return head + views + (view === 'month' ? calMonthHTML(src) : calTimelineHTML(src));
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -2504,6 +3221,41 @@
       var cid = el.getAttribute('data-id');
       state.chat = state.chat.filter(function (x) { return x.id !== cid; });
       saveSoon(); markDirty(); render(); toast('메시지를 삭제했어.');
+      return;
+    }
+
+    /* 🎞 스토리 풀스크린 뷰어 */
+    if (act === 'story-open') { stopEditAudio(); openStory(el.getAttribute('data-member') || 'owner'); return; }
+    if (act === 'story-close') { closeStory(); return; }
+    if (act === 'story-prev') { storyStep(-1); return; }
+    if (act === 'story-next') { storyStep(1); return; }
+    if (act === 'story-status') { storySetStatus(el.getAttribute('data-id'), el.getAttribute('data-status')); return; }
+    if (act === 'story-opinion') { storyOpinionToggle(el.getAttribute('data-id')); return; }
+    if (act === 'story-opinion-cancel') { storyRuntime.opinionId = null; storyRuntime.opinionText = ''; renderStoryViewer(); return; }
+    if (act === 'story-opinion-save') { storySaveOpinion(el.getAttribute('data-id')); return; }
+    if (act === 'story-dm') {
+      var sdm = el.getAttribute('data-room') || 'all';
+      closeStory(); openRoom(sdm);
+      return;
+    }
+
+    /* 📷 피드 */
+    if (act === 'feed-compose-toggle') { state.feed.open = !state.feed.open; saveSoon(); render(); return; }
+    if (act === 'feed-compose-cancel') { state.feed.open = false; saveSoon(); render(); return; }
+    if (act === 'feed-like') { feedToggleLike(el.getAttribute('data-key')); return; }
+    if (act === 'feed-dm') { openRoom(el.getAttribute('data-room') || 'all'); return; }
+    if (act === 'feed-delete') {
+      var fid = el.getAttribute('data-id');
+      state.feed.posts = (state.feed.posts || []).filter(function (x) { return x.id !== fid; });
+      saveSoon(); render(); toast('피드 카드를 삭제했어.'); return;
+    }
+    if (act === 'feed-open-ap') {
+      var fapid = el.getAttribute('data-id');
+      var fap = baseItem(fapid);
+      state.ui.tab = 'approvals'; state.ui.apFilter = 'all'; state.ui.apQuery = '';
+      state.ui.opEditing = fapid;
+      if (fap) state.ui.apOpen[fap.group] = true;
+      saveSoon(); render({ focusId: 'opText-' + fapid });
       return;
     }
 
@@ -2649,6 +3401,13 @@
       saveSoon(); render(); return;
     }
     if (act === 'cal-day') { state.cal.selected = el.getAttribute('data-date'); saveSoon(); render(); return; }
+    if (act === 'cal-view') { state.cal.view = el.getAttribute('data-val') === 'month' ? 'month' : 'timeline'; saveSoon(); render(); return; }
+    if (act === 'cal-jump') {
+      var jd = el.getAttribute('data-date');
+      var jp = calParseYmd(jd);
+      if (jp) { state.cal.view = 'month'; state.cal.year = jp.y; state.cal.month = jp.m; state.cal.selected = jp.key; }
+      saveSoon(); render(); return;
+    }
   });
 
   /* input 이벤트 */
@@ -2675,6 +3434,10 @@
     }
     if (key === 'edit-title') { state.edit.titleText = el.value; saveSoon(); updateOrderOnly(); return; }
     if (key === 'edit-sub') { state.edit.subText = el.value; saveSoon(); updateOrderOnly(); return; }
+    if (key === 'story-opinion') { storyRuntime.opinionText = el.value; return; }
+    if (key === 'feed-title') { state.feed.draft.title = el.value; saveSoon(); return; }
+    if (key === 'feed-body') { state.feed.draft.body = el.value; saveSoon(); return; }
+    if (key === 'feed-img') { state.feed.draft.img = el.value; saveSoon(); return; }
   });
 
   /* change 이벤트 */
@@ -2695,11 +3458,13 @@
     if (!key) return;
     if (key === 'chat-from') {
       state.draft.chatFrom = el.value; saveSoon();
-      if (state.ui.tab === 'chat' && state.ui.chatView === 'room' && String(state.ui.roomId || '').indexOf('dm:') === 0) render();
+      if (state.ui.tab === 'chat' && state.ui.chatView === 'room' && (isMemberDmId(canonRoomId(state.ui.roomId)) || isAiRoomId(canonRoomId(state.ui.roomId)))) render();
       return;
     }
     if (key === 'chat-to') { state.draft.chatTo = el.value; saveSoon(); return; }
     if (key === 'chat-status') { state.draft.chatStatus = el.value; saveSoon(); return; }
+    if (key === 'feed-author') { state.feed.draft.author = el.value; saveSoon(); return; }
+    if (key === 'feed-tag') { state.feed.draft.tag = el.value; saveSoon(); return; }
     if (key === 'sync-auto') { state.sync.auto = el.checked; saveSoon(); render(); if (el.checked && state.sync.url) scheduleAutoSync(); return; }
   });
 
@@ -2713,20 +3478,28 @@
       var ta = $('chatText');
       var text = ta ? ta.value.trim() : '';
       if (!text) { toast('메시지 내용을 적어 주세요.'); return; }
-      var roomId = state.ui.roomId || 'all';
-      if (roomId !== 'all' && roomId !== 'approval' && roomId.indexOf('dm:') !== 0) roomId = 'all';
+      var roomId = canonRoomId(state.ui.roomId || 'all');
       var from = state.draft.chatFrom, to = state.draft.chatTo, status = state.draft.chatStatus;
-      if (roomId.indexOf('dm:') === 0) {
+      if (isMemberDmId(roomId)) {
         var peer = roomId.slice(3);
-        if (from === peer) { to = '예나님'; } else { from = '예나님'; to = peer; }
+        if (displayName(from) === peer) { to = '예나님'; } else { from = '예나님'; to = peer; }
+      } else if (isAiRoomId(roomId)) {
+        var aim = aiRoomMeta(roomId);
+        var afm = memberOf(from);
+        from = afm ? afm.name : '예나님';
+        to = aim.name;
+      } else {
+        var cfm = memberOf(from); if (cfm) from = cfm.name;
+        var ctm = memberOf(to); if (ctm) to = ctm.name;
       }
       addChat(from, to, text, status, roomId);
       markRoomSeen(roomId);
       state.draft.chatText = '';
       saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
-      var roomLabel = roomId === 'all' ? '전체 공용 방' : (roomId === 'approval' ? '결재 요청 방' : '1:1 DM');
+      var roomLabel = roomId === 'all' ? '전체 공용 방' : (roomId === 'approval' ? '결재 요청 방' : (isAiRoomId(roomId) ? 'AI 대화방' : '1:1 DM'));
       toast(roomLabel + '에 보냈어! ' + (status === '완수 ✅' ? '' : '˙ᵕ˙'));
     }
+    if (act === 'feed-post') { submitFeedPost(); }
   });
 
   /* 주문서만 갱신 (입력 중 포커스 유지) */
@@ -2749,11 +3522,28 @@
     saveSoon();
   }
 
+  function normalizeUiNames() {
+    /* 이름 형식 통일 전(가운데점·공백 변형) 저장된 UI 상태만 정규화 — 메시지 원문·시트 데이터는 건드리지 않음 */
+    if (state.ui.roomId) state.ui.roomId = canonRoomId(state.ui.roomId);
+    var seen = state.ui.roomSeen || {};
+    var mapped = {};
+    Object.keys(seen).forEach(function (k) {
+      var ck = canonRoomId(k);
+      if (!mapped[ck] || seen[k] > mapped[ck]) mapped[ck] = seen[k];
+    });
+    state.ui.roomSeen = mapped;
+    var fm = memberOf(state.draft.chatFrom);
+    if (fm) state.draft.chatFrom = fm.name;
+    var tm = memberOf(state.draft.chatTo);
+    if (tm) state.draft.chatTo = tm.name;
+  }
+
   function init() {
     applyTheme(readTheme(), false);
     var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
     if (!state.ui.tab || !validTab) state.ui.tab = 'chat';
     if (state.ui.tab === 'chat') state.ui.chatView = 'list';
+    normalizeUiNames();
     syncEditDefaults();
     seedRoomSeen();
     render();
@@ -2772,6 +3562,13 @@
     hasApiKey: function () { return !!readApiKey(); },
     buildOrderSheet: buildOrderSheet,
     approvalCount: function () { return allApprovals().length; },
-    refresh: function () { return refreshAll(); }
+    refresh: function () { return refreshAll(); },
+    render: function () { render(); },
+    openStory: openStory,
+    closeStory: closeStory,
+    openRoom: openRoom,
+    feedCards: feedCards,
+    normCalItems: normCalItems,
+    canonRoomId: canonRoomId
   };
 })();

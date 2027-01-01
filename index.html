@@ -17,13 +17,13 @@
     } catch (e) { /* storage blocked */ }
   })();
 </script>
-<meta name="description" content="아지트 — 예나 · AI 9명 공용 (채팅방 · 결재 대기 · 카오모지 · 견본판 · 연동)">
+<meta name="description" content="아지트 — 예나 · AI 9명 공용 (피드 · 스토리 · 채팅방 · 결재 대기 · 카오모지 · 견본판 · 연동)">
 <meta name="robots" content="noindex, nofollow">
 <title>아지트</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%23F58529'/><stop offset='0.35' stop-color='%23DD2A7B'/><stop offset='0.65' stop-color='%238134AF'/><stop offset='1' stop-color='%23515BD4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><text x='50' y='70' font-size='58' font-weight='800' text-anchor='middle' fill='white'>아</text></svg>">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="assets/style.css?v=6">
+<link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
 <header class="appbar">
@@ -58,6 +58,9 @@
 
 <nav class="tabbar" id="tabs" aria-label="아지트 탭"></nav>
 
+<!-- 🎞 인스타 스토리 풀스크린 뷰어 (상단 스토리 링 클릭 시 app.js가 채워요) -->
+<div id="storyModal" class="story-modal" hidden></div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <noscript>
@@ -66,6 +69,6 @@
 
 <script src="design-data.js?v=2"></script>
 <script src="design-v3/data.js?v=1"></script>
-<script src="assets/app.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
 </body>
 </html>
