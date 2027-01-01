@@ -212,8 +212,10 @@
     todo: { label: '대기', tag: 't-gray' },
     approved: { label: '승인', tag: 't-green' },
     rejected: { label: '거절', tag: 't-red' },
-    opinion: { label: '의견 대기', tag: 't-amber' },
-    reask: { label: '재승인 요청', tag: 't-blue' }
+    opinion: { label: '보충 요청', tag: 't-amber' },
+    supplement: { label: '보충 요청', tag: 't-amber' },
+    hold: { label: '보류', tag: 't-gray' },
+    reask: { label: '다시 올려줘', tag: 't-blue' }
   };
 
   var AP_FILTERS = [
@@ -313,6 +315,7 @@
   var TABS = [
     { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
+    { key: 'approvals', label: '결재 대기', short: '결재', icon: 'check' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
@@ -2561,7 +2564,7 @@
     return ''
       + '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">결재 대기</h1><span class="ph-badge">' + items.length + '건</span></div>'
-      + '  <p class="ph-sub">승인 · 거절 · 의견 · 재승인 요청까지 한 곳에서 (기기명 표기)</p>'
+      + '  <p class="ph-sub">헤니 집처럼 편하게, 누가·무엇을·왜·얼마·언제까지 보고 눌러요</p>'
       + '  <div class="progress-wrap"><div class="progress-meta"><span>승인·거절 완료 <strong>' + closed + '</strong> / ' + items.length + '건</span><span>' + pct + '%</span></div>'
       + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div></div>'
       + '  <div class="metrics three">'
@@ -2606,6 +2609,22 @@
       + '</section>';
   }
 
+
+  function apDetailRows(it) {
+    var text = (it.title||'') + ' ' + (it.desc||'') + ' ' + (it.rec||'');
+    var money = (text.match(/[0-9][0-9,]*\s*(원|P|포인트)/) || [])[0] || '금액 없음';
+    var due = (text.match(/20[0-9]{2}[-.]\s?[0-9]{1,2}[-.]\s?[0-9]{1,2}|[0-9]{1,2}월\s?[0-9]{1,2}일|오늘|내일/) || [])[0] || '기한 미기재';
+    var rows = [
+      ['누가', it.device || approvalOwner(it) || '담당 AI'],
+      ['무엇을', it.title || ''],
+      ['왜', it.desc || '이유가 적혀 있지 않아요. 보충해줘를 눌러 이유를 받아보세요.'],
+      ['얼마', money],
+      ['언제까지', due],
+      ['승인하면', it.rec || '담당 AI가 바로 진행해요.'],
+      ['거절하면', '진행하지 않고 담당 AI가 다른 방법을 찾아요.']
+    ];
+    return '<dl class="ap-detail">' + rows.map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>';}).join('') + '</dl>';
+  }
   function approvalItemHTML(it) {
     var st = getApState(it.id);
     var closed = st.status === 'approved' || st.status === 'rejected';
@@ -2640,15 +2659,15 @@
       + '<div class="item' + (closed ? ' is-done' : '') + '" data-item="' + esc(it.id) + '">'
       + '  <div class="tags">' + tags + '</div>'
       + '  <div class="item-title">' + esc(it.title) + '</div>'
-      + (it.desc ? '<div class="item-desc">' + esc(it.desc) + '</div>' : '')
-      + (it.rec ? '<div class="item-rec">' + esc(it.rec) + '</div>' : '')
+      + apDetailRows(it)
       + opinionHTML + editorHTML
-      + '  <div class="item-acts">'
-      + '    <button type="button" class="btn btn-green' + (st.status === 'approved' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="approved">✓ 승인</button>'
-      + '    <button type="button" class="btn btn-red' + (st.status === 'rejected' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="rejected">✕ 거절</button>'
-      + '    <button type="button" class="btn btn-amber' + (st.opinion || editing ? ' on' : '') + '" data-act="ap-opinion-open" data-id="' + esc(it.id) + '">💬 의견 남기기</button>'
-      + '    <button type="button" class="btn btn-blue' + (st.status === 'reask' ? ' on' : '') + '" data-act="ap-reask" data-id="' + esc(it.id) + '"' + (canReask ? '' : ' disabled title="의견 대기 또는 거절 상태에서 사용할 수 있어요"') + '>↻ 재승인 요청</button>'
-      + (closed ? '<button type="button" class="btn" data-act="ap-reset" data-id="' + esc(it.id) + '">대기로 되돌리기</button>' : '')
+      + '  <p class="ap-owner-note">예나님만 누르는 버튼이에요. AI는 대신 누르지 않아요.</p>'
+      + '  <div class="item-acts ap-five">'
+      + '    <button type="button" class="btn btn-green' + (st.status === 'approved' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="approved">승인</button>'
+      + '    <button type="button" class="btn btn-red' + (st.status === 'rejected' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="rejected">거절</button>'
+      + '    <button type="button" class="btn btn-amber' + (st.status === 'supplement' || editing ? ' on' : '') + '" data-act="ap-opinion-open" data-id="' + esc(it.id) + '">보충해줘</button>'
+      + '    <button type="button" class="btn' + (st.status === 'hold' ? ' on' : '') + '" data-act="ap-status" data-id="' + esc(it.id) + '" data-status="hold">보류</button>'
+      + '    <button type="button" class="btn btn-blue' + (st.status === 'reask' ? ' on' : '') + '" data-act="ap-reask" data-id="' + esc(it.id) + '">다시 올려줘</button>'
       + '  </div>'
       + '</div>';
   }
@@ -2659,10 +2678,12 @@
 
   function apSetStatus(id, status) {
     var it = baseItem(id); if (!it) return;
+    if (!window.confirm('예나님만 누르는 결재 버튼이에요. ' + (AP_STATUS[status]||{}).label + '으로 처리할까요?')) return;
+    apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 ' + ((AP_STATUS[status]||{}).label||status) + '] ' + it.title, '요청');
     setApState(id, { status: status });
     if (status === 'approved') toast('승인 처리 ✅ · ' + it.title.slice(0, 22));
     else if (status === 'rejected') toast('거절 처리 · ' + it.title.slice(0, 22));
-    else toast('대기로 되돌렸어.');
+    else toast((AP_STATUS[status]||{}).label + ' 처리했어.');
     chatRuntime.opinionId = null; chatRuntime.opinionText = '';
     /* 채팅방 인라인 카드에서 누른 경우 대화방 흐름(맨 아래)을 유지 */
     if (state.ui.tab === 'chat' && state.ui.chatView === 'room') render({ scrollBottom: true });
@@ -2679,7 +2700,7 @@
     var ta = $('opText-' + id);
     var text = ta ? ta.value.trim() : '';
     if (!text) { toast('의견 내용을 적어 주세요.'); return; }
-    setApState(id, { status: 'opinion', opinion: text });
+    setApState(id, { status: 'supplement', opinion: text });
     state.ui.opEditing = null;
     apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
     toast('의견을 저장했어. 상태 → 의견 대기 · 결재 요청 방에 로그 남김');
@@ -2689,11 +2710,11 @@
   function apReask(id) {
     var it = baseItem(id); if (!it) return;
     var st = getApState(id);
-    if (!(st.status === 'opinion' || st.status === 'rejected' || st.status === 'reask')) return;
+    if (!window.confirm('예나님만 누르는 결재 버튼이에요. 다시 올려달라고 할까요?')) return;
     setApState(id, { status: 'reask' });
-    addChat('폴드 레노버 노트북 피클', '예나님',
-      '[재승인 요청] ' + it.title + ' — 예나님 의견을 반영해 수정 후 다시 올렸어요.' + (st.opinion ? '\n(반영 의견: ' + st.opinion + ')' : ''),
-      '결재 필요', 'approval');
+    addChat('예나님', it.device && it.device !== '공통' ? it.device : '전체',
+      '[결재 다시 올려줘] ' + it.title + ' — 보충해서 다시 결재 요청을 올려주세요.' + (st.opinion ? '\n(예나님 의견: ' + st.opinion + ')' : ''),
+      '요청', 'approval');
     toast('재승인 요청으로 올렸어! 결재 요청 방에 남겼어.');
     render();
   }

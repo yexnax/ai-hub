@@ -1970,3 +1970,15 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .rg-pin.approx{opacity:.55;border-style:dashed!important}
 .rg-approx-badge{position:absolute;right:-4px;top:-4px;width:16px;height:16px;border-radius:50%;background:#8e8e93;color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;z-index:2}
 .rg-geo-note{font-size:11px;color:var(--faint,#8e8e93);padding:6px 12px}
+
+/* 결재 대기 — 헤니 집처럼 따뜻하게 */
+.group{border-radius:22px;border-color:rgba(180,120,80,.18);box-shadow:0 8px 24px rgba(120,72,40,.07)}
+.item{padding:16px 2px 18px}
+.ap-detail{display:grid;gap:7px;margin:12px 0 4px}
+.ap-detail div{display:grid;grid-template-columns:76px 1fr;gap:10px;padding:9px 11px;border-radius:14px;background:var(--surface)}
+.ap-detail dt{font-size:11px;font-weight:800;color:var(--quiet)}
+.ap-detail dd{margin:0;font-size:13px;line-height:1.5;word-break:break-word}
+.ap-owner-note{margin:12px 0 0;font-size:11.5px;font-weight:700;color:var(--quiet)}
+.item-acts.ap-five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.item-acts.ap-five .btn{min-height:42px;padding:0 4px;border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap}
+@media(max-width:520px){.item-acts.ap-five{grid-template-columns:repeat(3,1fr)}.ap-detail div{grid-template-columns:64px 1fr}}
