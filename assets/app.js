@@ -1,7 +1,8 @@
 /*!
  * yexnax/ai-hub — 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
- * 5탭: 💬 AI 공용 채팅방 · ✅ 결재 대기 · (•͈ᴗ•͈) 카오모지 · ⚙️ 연동·관리 · 🎬 편집 견본판
- * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화
+ * 인스타그램 감성 UI · 하단 탭 바(채팅 · 결재 · 카오모지 · 견본판 · 연동) + 헤더 📅 달력
+ * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방). roomId = "all" | "approval" | "dm:<멤버명>"
+ * 저장: 브라우저 localStorage + (선택) Google Apps Script 웹앱 실시간 동기화(?action=calendar 포함)
  * 공개 페이지이므로 개인 연락처·이메일·토큰은 넣지 않습니다.
  */
 (function () {
@@ -11,18 +12,23 @@
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
   var MEMBERS = [
-    { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님' },
-    { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클' },
-    { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클' },
-    { name: '아이폰14·레노버 P11 피클', kind: 'pickle', role: '영상 최종 편집 · 품질 검수', device: '아이폰14·레노버 P11 피클' },
-    { name: '맥북 피클', kind: 'pickle', role: '수익 분석 · Drive·외장하드', device: '맥북 피클' },
-    { name: '폴드·알도큐브 뮤즈', kind: 'muse', role: '영상 업로드 · 캡션 · 링크 기록', device: '폴드·알도큐브 뮤즈' },
-    { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈' },
-    { name: '아이폰14·맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14·맥북 크롬 뮤즈' },
-    { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈' },
-    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '가벼운 웹 · 메모 · 보조', device: '레노버 노트북 뮤즈' }
+    { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님', short: '예나님', ava: '예', color: 'linear-gradient(135deg,#F58529,#DD2A7B 55%,#8134AF)' },
+    { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클', short: '폴드노트북', ava: '폴노', color: '#0095F6' },
+    { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클', short: '알도큐브', ava: '알피', color: '#00A8C6' },
+    { name: '아이폰14·레노버 P11 피클', kind: 'pickle', role: '영상 최종 편집 · 품질 검수', device: '아이폰14·레노버 P11 피클', short: '아이폰P11', ava: '아피', color: '#3D5AFE' },
+    { name: '맥북 피클', kind: 'pickle', role: '수익 분석 · Drive·외장하드', device: '맥북 피클', short: '맥북피클', ava: '맥피', color: '#5B51D8' },
+    { name: '폴드·알도큐브 뮤즈', kind: 'muse', role: '영상 업로드 · 캡션 · 링크 기록', device: '폴드·알도큐브 뮤즈', short: '폴드뮤즈', ava: '폴뮤', color: '#F77737' },
+    { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈', short: 'P11뮤즈', ava: 'P11', color: '#E1306C' },
+    { name: '아이폰14·맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14·맥북 크롬 뮤즈', short: '아이폰맥북', ava: '아뮤', color: '#C13584' },
+    { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈', short: '맥북앱뮤즈', ava: '맥뮤', color: '#8E44AD' },
+    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '가벼운 웹 · 메모 · 보조', device: '레노버 노트북 뮤즈', short: '노트북뮤즈', ava: '레뮤', color: '#D81B60' }
   ];
   var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
+  var AI_MEMBERS = MEMBERS.filter(function (m) { return m.kind !== 'owner'; });
+  function memberOf(name) {
+    for (var i = 0; i < MEMBERS.length; i++) if (MEMBERS[i].name === name) return MEMBERS[i];
+    return null;
+  }
   var CHAT_STATUSES = ['요청', '진행 중', '완수 ✅', '결재 필요'];
   var CHAT_FILTERS = [
     { key: 'all', label: '전체' },
@@ -251,15 +257,15 @@
   ];
 
   var TABS = [
-    { key: 'chat', label: '💬 AI 공용 채팅방', short: '💬 채팅방' },
-    { key: 'approvals', label: '✅ 결재 대기', short: '✅ 결재 대기' },
-    { key: 'moji', label: '(•͈ᴗ•͈) 카오모지', short: '카오모지' },
-    { key: 'sync', label: '⚙️ 연동·관리', short: '⚙️ 연동·관리' },
-    { key: 'edit', label: '🎬 편집 견본판', short: '🎬 편집 견본판' }
+    { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
+    { key: 'approvals', label: '✅ 결재 대기', short: '결재', icon: 'check' },
+    { key: 'moji', label: '(•͈ᴗ•͈) 카오모지', short: '카오모지', icon: 'smile' },
+    { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
+    { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
 
   var STORE_KEY = 'yexna_ai_hub_v1';
-  var APP_VERSION = '1.0.0';
+  var APP_VERSION = '1.1.0';
 
   /* ══════════════════════════════════════════════════════════════
      5. 유틸
@@ -285,8 +291,41 @@
     if (isNaN(d.getTime())) return '—';
     return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
+  function fmtClock(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtDay(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  }
+  function fmtListTime(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return '';
+    var now = new Date();
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return fmtClock(ts);
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function fmtYmd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function $(id) { return document.getElementById(id); }
+
+  var ICON_SEARCH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>';
+  var ICON_GRID = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>';
+  var ICON_CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  function tabIcon(name) {
+    var s = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    if (name === 'chat') return s + '<path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.2-.6L4 21l1.3-4.1A8 8 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg>';
+    if (name === 'check') return s + '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9"/></svg>';
+    if (name === 'smile') return s + '<circle cx="12" cy="12" r="9"/><path d="M8.4 14.2s1.4 1.9 3.6 1.9 3.6-1.9 3.6-1.9"/><circle cx="9" cy="9.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="0.9" fill="currentColor" stroke="none"/></svg>';
+    if (name === 'film') return s + '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M10 9.3l4.4 2.7L10 14.7z" fill="currentColor" stroke="none"/></svg>';
+    return s + '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  }
 
   var toastTimer = null;
   function toast(msg) {
@@ -334,13 +373,15 @@
       customApprovals: [],
       draft: { chatFrom: '예나님', chatTo: '전체', chatStatus: '요청', chatText: '' },
       sync: { url: '', auto: true, lastSync: null, lastMsg: '', dirty: 0 },
+      cal: { items: [], updatedAt: null, lastMsg: '', year: 0, month: 0, selected: '' },
       edit: {
         layout: 'A-1', sub_tpl: 'SUB-01', colorMode: 'basic', color: 'C-01',
         mood: 'MOOD-01', strength: '기본', font: 'f19', xscale: 'XS-100',
         titleText: '', subText: ''
       },
       ui: {
-        tab: 'chat', chatFilter: 'all', chatQuery: '', apFilter: 'all', apQuery: '',
+        tab: 'chat', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
+        roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
         apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '',
         fontQuery: '', fontLang: '전체'
       }
@@ -362,6 +403,8 @@
       merged.sync = Object.assign(base.sync, s.sync || {});
       merged.edit = Object.assign(base.edit, s.edit || {});
       merged.ui = Object.assign(base.ui, s.ui || {});
+      merged.cal = Object.assign(base.cal, s.cal || {});
+      if (!Array.isArray(merged.cal.items)) merged.cal.items = [];
       merged.approvals = s.approvals && typeof s.approvals === 'object' ? s.approvals : {};
       merged.customApprovals = Array.isArray(s.customApprovals) ? s.customApprovals : [];
       merged.chat = Array.isArray(s.chat) ? s.chat : base.chat;
@@ -497,7 +540,13 @@
   }
 
   function normalizeChat(arr) {
-    return arr.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    // Apps Script(Code.gs)는 roomId를 저장하지 않으므로, 같은 id의 로컬 roomId를 보존한다.
+    var localRoom = {};
+    (state.chat || []).forEach(function (m) { if (m && m.id && m.roomId) localRoom[m.id] = m.roomId; });
+    return arr.map(function (m) {
+      if (m && m.id && !m.roomId && localRoom[m.id]) m.roomId = localRoom[m.id];
+      return m;
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   }
 
   function mergeServerApprovals(rows) {
@@ -552,6 +601,8 @@
       state.sync.auto = keepAuto;
       state.ui = Object.assign(defaultState().ui, s.ui || {});
       state.edit = Object.assign(defaultState().edit, s.edit || {});
+      state.cal = Object.assign(defaultState().cal, s.cal || {});
+      if (!Array.isArray(state.cal.items)) state.cal.items = [];
       state.ui.tab = 'sync';
       saveState(); render();
       toast('JSON을 복원했어요.');
@@ -597,7 +648,7 @@
     return true;
   }
 
-  function addChat(from, to, text, status) {
+  function addChat(from, to, text, status, roomId) {
     var m = {
       id: uid('m'), ts: Date.now(),
       from: MEMBER_NAMES.indexOf(from) >= 0 ? from : '예나님',
@@ -605,9 +656,47 @@
       text: String(text || '').trim()
     };
     if (!m.text) return null;
+    if (roomId && (roomId === 'all' || roomId === 'approval' || roomId.indexOf('dm:') === 0)) m.roomId = roomId;
+    else m.roomId = 'all';
     state.chat.unshift(m);
     saveSoon(); markDirty();
     return m;
+  }
+
+  /* ── DM 방 구조 (roomId: "all" | "approval" | "dm:<멤버명>") ──
+     roomId가 없는 기존 메시지(localStorage·Code.gs 시트)는 전부 "all"로 취급합니다. */
+  function roomOf(m) { return (m && m.roomId) ? m.roomId : 'all'; }
+  function isApprovalMsg(m) {
+    if (!m) return false;
+    if (m.roomId === 'approval' || m.approvalId) return true;
+    if (m.status === '결재 필요') return true;
+    return /^\[(결재 의견|재승인 요청)\]/.test(String(m.text || ''));
+  }
+  function roomMessages(roomId) {
+    if (roomId === 'approval') return state.chat.filter(isApprovalMsg);
+    return state.chat.filter(function (m) { return roomOf(m) === roomId; });
+  }
+  function allRoomIds() {
+    return ['all', 'approval'].concat(AI_MEMBERS.map(function (m) { return 'dm:' + m.name; }));
+  }
+  function roomMeta(roomId) {
+    if (roomId === 'approval') return { id: 'approval', name: '결재 요청 방', short: '결재 요청 방', avatar: ICON_CHECK, color: '#0095F6', sub: '결재 요청 · 의견 · 재승인 로그', approval: true };
+    if (roomId && roomId.indexOf('dm:') === 0) {
+      var m = memberOf(roomId.slice(3));
+      if (m) return { id: roomId, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
+    }
+    return { id: 'all', name: '전체 공용 방', short: '전체 공용 방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#5B51D8)', sub: '예나님 + AI 9명 · 단체톡' };
+  }
+  function unreadCount(roomId) {
+    var seen = (state.ui.roomSeen || {})[roomId] || 0;
+    return roomMessages(roomId).filter(function (m) { return m.from !== '예나님' && (m.ts || 0) > seen; }).length;
+  }
+  function totalUnread() {
+    return allRoomIds().reduce(function (n, id) { return n + unreadCount(id); }, 0);
+  }
+  function markRoomSeen(roomId) {
+    state.ui.roomSeen = state.ui.roomSeen || {};
+    state.ui.roomSeen[roomId] = Date.now();
   }
 
   function memberDevice(name) {
@@ -761,11 +850,16 @@
      10. 렌더 — 공통
      ══════════════════════════════════════════════════════════════ */
   function renderTabs() {
-    var counts = { chat: state.chat.filter(function (m) { return m.status !== '완수 ✅'; }).length, approvals: apPendingCount() };
+    var pendingAp = apPendingCount();
+    var unread = totalUnread();
     var html = TABS.map(function (t) {
       var active = state.ui.tab === t.key ? ' active' : '';
-      var cnt = counts[t.key] ? '<span class="cnt">' + counts[t.key] + '</span>' : '';
-      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '">' + esc(t.short) + cnt + '</button>';
+      var badge = '';
+      if (t.key === 'approvals' && pendingAp > 0) badge = '<span class="tb-badge">' + (pendingAp > 99 ? '99+' : pendingAp) + '</span>';
+      else if (t.key === 'chat' && unread > 0) badge = '<span class="tb-dot"></span>';
+      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '" title="' + esc(t.label) + '">'
+        + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
+        + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
     }).join('');
     var el = $('tabs'); if (el) el.innerHTML = html;
   }
@@ -776,20 +870,41 @@
     var pending = state.sync.dirty > 0;
     el.className = 'sync-pill' + (pending ? (state.sync.url ? ' pending' : '') : (on ? ' ok' : ''));
     var txt = !state.sync.url ? '시트 연동 전' : (pending ? '동기화 대기 ' + state.sync.dirty : (on ? '시트 동기화됨' : '연동 대기'));
-    el.innerHTML = '<i></i>' + esc(txt);
+    el.innerHTML = '<i></i><span class="sp-txt">' + esc(txt) + '</span>';
+    el.title = txt;
+  }
+
+  function renderHeadBadge() {
+    var el = $('headBadge'); if (!el) return;
+    var total = state.chat.length, done = chatDoneCount();
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    var txt = '완수율 ' + pct + '%';
+    var warn = false;
+    if (state.ui.tab === 'approvals') { var n = apPendingCount(); txt = '대기 ' + n; warn = n > 0; }
+    else if (state.ui.tab === 'moji') txt = KAOMOJI.length + '종';
+    else if (state.ui.tab === 'edit') txt = 'v3';
+    else if (state.ui.tab === 'sync') txt = state.sync.url && state.sync.lastSync ? '연동됨' : '연동 전';
+    else if (state.ui.tab === 'calendar') txt = (state.cal.items ? state.cal.items.length : 0) + '건';
+    el.textContent = txt;
+    el.className = 'hdr-badge' + (warn ? ' warn' : '');
   }
 
   function render(opts) {
     opts = opts || {};
+    var tab = state.ui.tab;
+    var roomOpen = tab === 'chat' && state.ui.chatView === 'room';
+    document.body.className = 'view-' + tab + (roomOpen ? ' room-open' : '');
     renderTabs();
     renderSyncPill();
+    renderHeadBadge();
     var app = $('app'); if (!app) return;
     var html = '';
-    if (state.ui.tab === 'chat') html = chatHTML();
-    else if (state.ui.tab === 'approvals') html = approvalsHTML();
-    else if (state.ui.tab === 'moji') html = mojiHTML();
-    else if (state.ui.tab === 'sync') html = syncHTML();
-    else if (state.ui.tab === 'edit') html = editHTML();
+    if (tab === 'chat') html = chatHTML();
+    else if (tab === 'approvals') html = approvalsHTML();
+    else if (tab === 'moji') html = mojiHTML();
+    else if (tab === 'sync') html = syncHTML();
+    else if (tab === 'edit') html = editHTML();
+    else if (tab === 'calendar') html = calendarHTML();
     app.innerHTML = html;
     if (opts.focusId) {
       var f = $(opts.focusId);
@@ -800,6 +915,13 @@
         }
       }
     }
+    if (opts.scrollBottom) scrollToBottom();
+  }
+
+  function scrollToBottom() {
+    requestAnimationFrame(function () {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
   }
 
   function renderSyncOnly() {
@@ -807,11 +929,81 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     11. 탭 1 — 💬 AI 공용 채팅방
+     11. 탭 1 — 💬 채팅 (인스타 DM 2단계: 수신함 목록 → 대화방)
+        roomId: "all"(전체 공용) | "approval"(결재 요청) | "dm:<멤버명>"(1:1 DM)
      ══════════════════════════════════════════════════════════════ */
+  function chatHTML() {
+    return state.ui.chatView === 'room' ? chatRoomHTML() : chatInboxHTML();
+  }
+
+  function storyHTML(roomId, label, m) {
+    var ava = m
+      ? '<i style="background:' + m.color + '">' + esc(m.ava || m.name.slice(0, 1)) + '</i>'
+      : '<i style="background:var(--fill);color:var(--quiet)">' + ICON_GRID + '</i>';
+    var unread = unreadCount(roomId) > 0 ? '<span class="st-dot"></span>' : '';
+    return '<button type="button" class="story" data-act="room-open" data-room="' + esc(roomId) + '" aria-label="' + esc(label) + ' DM 열기">'
+      + '<span class="ring"><span class="ava">' + ava + '</span>' + unread + '</span>'
+      + '<span class="lb">' + esc(label) + '</span></button>';
+  }
+
+  function chatInboxHTML() {
+    var total = state.chat.length;
+    var done = chatDoneCount();
+    var pct = total ? Math.round((done / total) * 100) : 0;
+
+    var stories = '<div class="stories" aria-label="1:1 DM 바로 열기">'
+      + storyHTML('all', '예나님', memberOf('예나님'))
+      + AI_MEMBERS.map(function (m) { return storyHTML('dm:' + m.name, m.short || m.name, m); }).join('')
+      + '</div>';
+
+    var commonRows = '<div class="room-list">' + roomRowHTML('all') + roomRowHTML('approval') + '</div>';
+    var dmRows = '<div class="room-list">' + AI_MEMBERS.map(function (m) { return roomRowHTML('dm:' + m.name); }).join('') + '</div>';
+
+    return ''
+      + stories
+      + '<section class="summary-card">'
+      + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
+      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div>'
+      + '</section>'
+      + '<div class="inbox-sec">공용 방</div>'
+      + commonRows
+      + '<div class="inbox-sec">1:1 DM <span>AI ' + AI_MEMBERS.length + '명</span></div>'
+      + dmRows;
+  }
+
+  function roomRowHTML(roomId) {
+    var meta = roomMeta(roomId);
+    var msgs = roomMessages(roomId).slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    var last = msgs[0];
+    var preview;
+    if (last) {
+      var flat = String(last.text || '').replace(/\s+/g, ' ').trim();
+      if (roomId.indexOf('dm:') === 0) preview = (last.from === '예나님' ? '예나님: ' : '') + flat;
+      else preview = (last.from === '예나님' ? '예나님' : ((memberOf(last.from) || {}).short || last.from)) + ' · ' + flat;
+    } else {
+      preview = roomId === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : '아직 메시지가 없어요. 첫 메시지를 보내 보세요';
+    }
+    var unread = unreadCount(roomId);
+    var badges = '';
+    if (meta.approval) {
+      var pend = apPendingCount();
+      if (pend > 0) badges += '<span class="rbadge">' + (pend > 99 ? '99+' : pend) + '</span>';
+    }
+    if (unread > 0) badges += '<span class="rbadge unread">' + (unread > 99 ? '99+' : unread) + '</span>';
+    var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
+
+    return '<button type="button" class="room-row" data-act="room-open" data-room="' + esc(roomId) + '">'
+      + '<span class="room-ava" style="background:' + meta.color + '">' + avaHTML + '</span>'
+      + '<span class="room-body">'
+      + '  <span class="room-line1"><span class="room-name">' + esc(meta.name) + '</span><span class="room-time">' + esc(last ? fmtListTime(last.ts) : '') + '</span></span>'
+      + '  <span class="room-line2"><span class="room-prev">' + esc(preview) + '</span>' + (badges ? '<span class="room-badges">' + badges + '</span>' : '') + '</span>'
+      + '</span></button>';
+  }
+
   function chatFiltered() {
     var q = (state.ui.chatQuery || '').trim().toLowerCase();
-    return state.chat.filter(function (m) {
+    var roomId = state.ui.roomId || 'all';
+    return roomMessages(roomId).filter(function (m) {
       if (state.ui.chatFilter !== 'all' && m.status !== state.ui.chatFilter) return false;
       if (q) {
         var hay = (m.text + ' ' + m.from + ' ' + m.to + ' ' + m.status).toLowerCase();
@@ -821,79 +1013,155 @@
     });
   }
 
-  function chatHTML() {
-    var total = state.chat.length;
-    var done = chatDoneCount();
+  function chatRoomHTML() {
+    var roomId = state.ui.roomId || 'all';
+    if (roomId !== 'all' && roomId !== 'approval' && roomId.indexOf('dm:') !== 0) roomId = 'all';
+    var meta = roomMeta(roomId);
+    var all = roomMessages(roomId);
+    var total = all.length;
+    var done = all.filter(function (m) { return m.status === '완수 ✅'; }).length;
     var pct = total ? Math.round((done / total) * 100) : 0;
     var counts = { all: total };
-    CHAT_STATUSES.forEach(function (s) { counts[s] = state.chat.filter(function (m) { return m.status === s; }).length; });
+    CHAT_STATUSES.forEach(function (s) { counts[s] = all.filter(function (m) { return m.status === s; }).length; });
 
-    var chips = CHAT_FILTERS.map(function (f) {
-      return '<button type="button" class="chip' + (state.ui.chatFilter === f.key ? ' active' : '') + '" data-act="chat-filter" data-val="' + esc(f.key) + '">' + esc(f.label) + '<span class="cnt">' + (counts[f.key] || 0) + '</span></button>';
+    var statDefs = [
+      { key: 'all', label: '전체' }, { key: '요청', label: '요청' }, { key: '진행 중', label: '진행 중' },
+      { key: '결재 필요', label: '결재 필요' }, { key: '완수 ✅', label: '완수' }
+    ];
+    var stats = statDefs.map(function (s) {
+      return '<button type="button" class="stat' + (state.ui.chatFilter === s.key ? ' active' : '') + '" data-act="chat-filter" data-val="' + esc(s.key) + '">'
+        + '<b>' + (counts[s.key] || 0) + '</b><span>' + esc(s.label) + '</span></button>';
     }).join('');
 
-    var fromOpts = MEMBERS.map(function (m) {
-      return '<option' + (state.draft.chatFrom === m.name ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+    var list = chatFiltered().slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    var prevDay = '';
+    var rows = list.map(function (m) {
+      var d = new Date(m.ts || Date.now());
+      var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+      var sep = '';
+      if (key !== prevDay) { prevDay = key; sep = '<div class="day-sep"><span>' + esc(fmtDay(m.ts)) + '</span></div>'; }
+      return sep + chatMsgHTML(m);
     }).join('');
-    var toOpts = '<option' + (state.draft.chatTo === '전체' ? ' selected' : '') + '>전체</option>' + MEMBERS.map(function (m) {
-      return '<option' + (state.draft.chatTo === m.name ? ' selected' : '') + '>' + esc(m.name) + '</option>';
-    }).join('');
+    var listHTML = rows || '<div class="empty">조건에 맞는 메시지가 없어. 아래 입력창에 새 메시지를 남겨 봐 ˙ᵕ˙</div>';
+
+    var side = '';
+    if (meta.approval) {
+      var pend = apPendingCount();
+      if (pend > 0) side = '<span class="rbadge room-pend" title="미처리 결재">' + pend + '</span>';
+    }
+    var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
+
+    return ''
+      + '<div class="room-bar">'
+      + '  <button type="button" class="room-back" data-act="room-back" aria-label="DM 목록으로">‹ 뒤로</button>'
+      + '  <span class="room-ava sm" style="background:' + meta.color + '">' + avaHTML + '</span>'
+      + '  <div class="room-info"><div class="room-name">' + esc(meta.name) + '</div><div class="room-sub">' + esc(meta.sub) + '</div></div>'
+      + (side ? '<div class="room-side">' + side + '</div>' : '')
+      + '</div>'
+      + '<section class="summary-card room-summary">'
+      + '  <div class="sum-top"><div class="sum-title">완수율 <strong>' + pct + '%</strong></div><div class="sum-sub">완수 ✅ ' + done + ' / ' + total + '건</div></div>'
+      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div>'
+      + '  <div class="stat-row">' + stats + '</div>'
+      + '</section>'
+      + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="chatQuery" type="search" data-input="chat-query" value="' + esc(state.ui.chatQuery || '') + '" placeholder="메시지 · 보낸이 · 받는이 검색" autocomplete="off"></div>'
+      + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
+      + composerDock(roomId);
+  }
+
+  function composerDock(roomId) {
+    var meta = roomMeta(roomId);
+    var isDm = roomId.indexOf('dm:') === 0;
+    var peer = isDm ? roomId.slice(3) : null;
     var stOpts = CHAT_STATUSES.map(function (s) {
       return '<option' + (state.draft.chatStatus === s ? ' selected' : '') + '>' + esc(s) + '</option>';
     }).join('');
 
-    var list = chatFiltered();
-    var listHTML = list.length ? list.map(chatMsgHTML).join('') : '<div class="empty">조건에 맞는 메시지가 없어. 위에서 새 요청을 남겨 봐 ˙ᵕ˙</div>';
+    var fromList = isDm ? [memberOf('예나님'), memberOf(peer)].filter(Boolean) : MEMBERS;
+    var fromSel = isDm ? (state.draft.chatFrom === peer ? peer : '예나님')
+      : (memberOf(state.draft.chatFrom) ? state.draft.chatFrom : '예나님');
+    var fromOpts = fromList.map(function (m) {
+      return '<option value="' + esc(m.name) + '"' + (fromSel === m.name ? ' selected' : '') + '>' + esc(m.short || m.name) + '</option>';
+    }).join('');
 
-    return ''
-      + '<section class="hero">'
-      + '  <div class="hero-top"><div><h1>💬 AI 공용 채팅방</h1>'
-      + '  <p class="hero-sub">피클 4 · 뮤즈 5 · 예나님 = 10명이 함께 보는 요청·진행·완수 보드</p></div>'
-      + '  <div class="hero-acts"><span class="hero-badge">완수율 ' + pct + '%</span></div></div>'
-      + '  <div class="progress-wrap"><div class="progress-meta"><span>완수 ✅ <strong>' + done + '</strong> / ' + total + '건</span><span>' + pct + '%</span></div>'
-      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div></div>'
-      + '  <div class="metrics">'
-      + '    <button type="button" class="metric" data-act="chat-filter" data-val="요청"><div class="metric-val">' + counts['요청'] + '<span>건</span></div><div class="metric-lbl">요청</div></button>'
-      + '    <button type="button" class="metric" data-act="chat-filter" data-val="진행 중"><div class="metric-val">' + counts['진행 중'] + '<span>건</span></div><div class="metric-lbl">진행 중</div></button>'
-      + '    <button type="button" class="metric" data-act="chat-filter" data-val="결재 필요"><div class="metric-val">' + counts['결재 필요'] + '<span>건</span></div><div class="metric-lbl">결재 필요</div></button>'
-      + '    <button type="button" class="metric" data-act="chat-filter" data-val="완수 ✅"><div class="metric-val">' + counts['완수 ✅'] + '<span>건</span></div><div class="metric-lbl">완수 ✅</div></button>'
+    var toHTML;
+    if (isDm) {
+      var toName = fromSel === peer ? '예나님' : peer;
+      var tm = memberOf(toName);
+      toHTML = '<span class="chip-target" title="' + esc(toName) + '">→ ' + esc(tm ? (tm.short || tm.name) : toName) + '</span>';
+    } else {
+      var toVal = state.draft.chatTo || '전체';
+      var toOpts = '<option value="전체"' + (toVal === '전체' ? ' selected' : '') + '>전체</option>' + MEMBERS.map(function (m) {
+        return '<option value="' + esc(m.name) + '"' + (toVal === m.name ? ' selected' : '') + '>' + esc(m.short || m.name) + '</option>';
+      }).join('');
+      toHTML = '<select class="chip-select" data-change="chat-to" aria-label="받는이">' + toOpts + '</select>';
+    }
+
+    return '<div class="composer-dock">'
+      + '<form class="composer" data-submit="send-chat">'
+      + '  <div class="composer-meta">'
+      + '    <select class="chip-select" data-change="chat-from" aria-label="보낸이">' + fromOpts + '</select>'
+      + '    <span class="meta-arrow">→</span>'
+      + toHTML
+      + '    <select class="chip-select" data-change="chat-status" aria-label="상태 태그">' + stOpts + '</select>'
       + '  </div>'
-      + '</section>'
-      + '<section class="card">'
-      + '  <div class="sec-title">✏️ 새 메시지 <span class="hint">보낸이 · 받는이 · 상태 태그</span></div>'
-      + '  <form class="compose" data-submit="send-chat">'
-      + '    <div class="compose-row">'
-      + '      <div class="field"><label>보낸이</label><select data-change="chat-from">' + fromOpts + '</select></div>'
-      + '      <div class="field"><label>받는이</label><select data-change="chat-to">' + toOpts + '</select></div>'
-      + '      <div class="field"><label>상태 태그</label><select data-change="chat-status">' + stOpts + '</select></div>'
-      + '    </div>'
-      + '    <div class="field"><label>내용</label><textarea id="chatText" data-input="chat-text" placeholder="요청·진행·완수 내용을 적어 주세요.">' + esc(state.draft.chatText) + '</textarea></div>'
-      + '    <button type="submit" class="btn btn-accent btn-full">채팅방에 남기기</button>'
-      + '  </form>'
-      + '</section>'
-      + '<div class="chips scroll" style="margin-bottom:8px">' + chips + '</div>'
-      + '<input class="search" id="chatQuery" type="search" data-input="chat-query" value="' + esc(state.ui.chatQuery || '') + '" placeholder="메시지·보낸이·받는이 검색" style="margin-bottom:10px">'
-      + listHTML;
+      + '  <div class="composer-pill">'
+      + '    <textarea id="chatText" rows="1" data-input="chat-text" placeholder="' + esc(meta.approval ? '결재 요청·의견·재승인 메시지…' : '메시지 보내기…') + '" autocomplete="off">' + esc(state.draft.chatText) + '</textarea>'
+      + '    <button type="submit" class="send-btn">전송</button>'
+      + '  </div>'
+      + '</form>'
+      + '</div>';
   }
 
   function chatMsgHTML(m) {
+    var isOwner = m.from === '예나님';
     var isDone = m.status === '완수 ✅';
-    var statusTag = m.status === '완수 ✅' ? 't-green' : (m.status === '진행 중' ? 't-blue' : (m.status === '결재 필요' ? 't-amber' : 't-gray'));
-    var toggleLabel = isDone ? '완수 ✅ · 되돌리기' : (m.status === '진행 중' ? '진행 중 → 완수 ✅' : '미완 → 진행 중');
-    return ''
-      + '<article class="msg' + (isDone ? ' done' : '') + '">'
-      + '  <div class="msg-top">'
-      + '    <span class="msg-from">' + esc(m.from) + '</span><span class="msg-arrow">→</span><span class="msg-to">' + esc(m.to) + '</span>'
-      + '    <span class="tag ' + statusTag + '">' + esc(m.status) + '</span>'
-      + '    <span class="msg-time">' + esc(fmtTime(m.ts)) + '</span>'
-      + '  </div>'
-      + '  <div class="msg-text">' + esc(m.text) + '</div>'
-      + '  <div class="msg-acts">'
-      + '    <button type="button" class="btn ' + (isDone ? 'btn-green on' : (m.status === '진행 중' ? 'btn-blue' : '')) + '" data-act="chat-toggle" data-id="' + esc(m.id) + '">' + toggleLabel + '</button>'
-      + '    <button type="button" class="btn btn-amber" data-act="chat-to-approval" data-id="' + esc(m.id) + '">결재로 올리기</button>'
-      + '    <button type="button" class="btn" data-act="chat-delete" data-id="' + esc(m.id) + '">삭제</button>'
-      + '  </div>'
-      + '</article>';
+    var mem = memberOf(m.from);
+    var chipCls = 'todo', chipTxt = '미완';
+    if (m.status === '완수 ✅') { chipCls = 'done'; chipTxt = '완수 ✅'; }
+    else if (m.status === '진행 중') { chipCls = 'doing'; chipTxt = '진행 중'; }
+    else if (m.status === '결재 필요') { chipCls = 'wait'; chipTxt = '결재 필요'; }
+    var time = '<span class="dm-time" title="' + esc(fmtDateTime(m.ts)) + '">' + esc(fmtClock(m.ts)) + '</span>';
+    var ava = isOwner ? '' : '<span class="dm-ava" style="background:' + (mem ? mem.color : '#737373') + '">' + esc(mem ? mem.ava : String(m.from || '').slice(0, 1)) + '</span>';
+    var meta = isOwner ? '' : '<div class="dm-meta"><span class="dm-name">' + esc(m.from) + '</span><span class="dm-to">→ ' + esc(m.to) + '</span></div>';
+    var bubble = '<div class="dm-bubble">' + esc(m.text) + '</div>';
+    var line = isOwner ? (time + bubble) : (bubble + time);
+
+    return '<article class="dm-row ' + (isOwner ? 'me' : 'them') + (isDone ? ' done' : '') + '" data-id="' + esc(m.id) + '">'
+      + ava
+      + '<div class="dm-main">'
+      + meta
+      + '<div class="dm-line">' + line + '</div>'
+      + '<div class="dm-acts">'
+      + '  <button type="button" class="dm-chip ' + chipCls + '" data-act="chat-toggle" data-id="' + esc(m.id) + '" title="누를 때마다 다음 단계로 (미완 → 진행 중 → 완수 ✅)">' + chipTxt + '</button>'
+      + '  <button type="button" class="dm-link" data-act="chat-to-approval" data-id="' + esc(m.id) + '">결재로 올리기</button>'
+      + '  <button type="button" class="dm-link quiet" data-act="chat-delete" data-id="' + esc(m.id) + '">삭제</button>'
+      + '</div></div></article>';
+  }
+
+  function openRoom(roomId) {
+    if (roomId !== 'all' && roomId !== 'approval' && String(roomId).indexOf('dm:') !== 0) roomId = 'all';
+    state.ui.tab = 'chat';
+    state.ui.chatView = 'room';
+    state.ui.roomId = roomId;
+    state.ui.chatFilter = 'all';
+    state.ui.chatQuery = '';
+    markRoomSeen(roomId);
+    if (roomId.indexOf('dm:') === 0) {
+      var peer = roomId.slice(3);
+      if (state.draft.chatFrom !== peer) state.draft.chatFrom = '예나님';
+      state.draft.chatTo = peer;
+    } else if (roomId === 'approval') {
+      state.draft.chatTo = '예나님';
+    } else {
+      state.draft.chatTo = '전체';
+    }
+    saveSoon();
+    render({ scrollBottom: true });
+  }
+
+  function backToInbox() {
+    state.ui.chatView = 'list';
+    saveSoon(); render(); window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function toggleChatStatus(id) {
@@ -921,8 +1189,9 @@
     state.customApprovals.push(item);
     state.approvals[item.id] = { status: 'todo', opinion: '', updatedAt: new Date().toISOString() };
     m.status = '결재 필요';
+    m.approvalId = item.id;
     saveSoon(); markDirty(); render();
-    toast('✅ 결재 대기에 올렸어! (탭 ✅ 결재 대기)');
+    toast('✅ 결재 대기에 올렸어! (결재 탭 · 결재 요청 방에도 표시)');
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -992,10 +1261,9 @@
     }
 
     return ''
-      + '<section class="hero">'
-      + '  <div class="hero-top"><div><h1>✅ 결재 대기</h1>'
-      + '  <p class="hero-sub">승인 · 거절 · 의견 · 재승인 요청까지 한 곳에서 (기기명 표기)</p></div>'
-      + '  <div class="hero-acts"><span class="hero-badge">' + items.length + '건</span></div></div>'
+      + '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">결재 대기</h1><span class="ph-badge">' + items.length + '건</span></div>'
+      + '  <p class="ph-sub">승인 · 거절 · 의견 · 재승인 요청까지 한 곳에서 (기기명 표기)</p>'
       + '  <div class="progress-wrap"><div class="progress-meta"><span>승인·거절 완료 <strong>' + closed + '</strong> / ' + items.length + '건</span><span>' + pct + '%</span></div>'
       + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div></div>'
       + '  <div class="metrics three">'
@@ -1004,8 +1272,8 @@
       + '    <button type="button" class="metric" data-act="ap-filter" data-val="closed"><div class="metric-val">' + closed + '<span>건</span></div><div class="metric-lbl">승인·거절 완료</div></button>'
       + '  </div>'
       + '</section>'
-      + '<div class="chips scroll" style="margin-bottom:8px">' + chips + '</div>'
-      + '<input class="search" id="apQuery" type="search" data-input="ap-query" value="' + esc(state.ui.apQuery || '') + '" placeholder="기기 이름·캠페인·사이트 검색 (예: 맥북, 4blog, 레노버)" style="margin-bottom:10px">'
+      + '<div class="chips scroll">' + chips + '</div>'
+      + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="apQuery" type="search" data-input="ap-query" value="' + esc(state.ui.apQuery || '') + '" placeholder="기기 이름·캠페인·사이트 검색 (예: 맥북, 4blog, 레노버)" autocomplete="off"></div>'
       + bodyHTML;
   }
 
@@ -1057,7 +1325,7 @@
   }
 
   function apLog(toDevice, text, status) {
-    addChat('예나님', toDevice || '전체', text, status || '요청');
+    addChat('예나님', toDevice || '전체', text, status || '요청', 'approval');
   }
 
   function apSetStatus(id, status) {
@@ -1082,7 +1350,7 @@
     setApState(id, { status: 'opinion', opinion: text });
     state.ui.opEditing = null;
     apLog(it.device && it.device !== '공통' ? it.device : '전체', '[결재 의견] ' + it.title + '\n' + text, '요청');
-    toast('의견을 저장했어. 상태 → 의견 대기 · 채팅방에 로그 남김');
+    toast('의견을 저장했어. 상태 → 의견 대기 · 결재 요청 방에 로그 남김');
     render();
   }
 
@@ -1093,8 +1361,8 @@
     setApState(id, { status: 'reask' });
     addChat('폴드 레노버 노트북 피클', '예나님',
       '[재승인 요청] ' + it.title + ' — 예나님 의견을 반영해 수정 후 다시 올렸어요.' + (st.opinion ? '\n(반영 의견: ' + st.opinion + ')' : ''),
-      '결재 필요');
-    toast('재승인 요청으로 올렸어! 채팅방에도 남겼어.');
+      '결재 필요', 'approval');
+    toast('재승인 요청으로 올렸어! 결재 요청 방에 남겼어.');
     render();
   }
 
@@ -1115,23 +1383,22 @@
     var cards = list.length ? list.map(function (k) {
       return ''
         + '<div class="moji-card">'
-        + '  <div class="moji-char">' + esc(k.char) + '</div>'
+        + '  <button type="button" class="moji-char" data-act="moji-copy" data-idx="' + k._i + '" title="눌러서 복사">' + esc(k.char) + '</button>'
         + '  <div class="moji-name">' + esc(k.name) + ' · ' + esc(k.cat) + '</div>'
         + '  <div class="moji-acts">'
-        + '    <button type="button" class="btn btn-accent" data-act="moji-copy" data-idx="' + k._i + '">복사</button>'
-        + '    <button type="button" class="btn" data-act="moji-send" data-idx="' + k._i + '">채팅에 넣기</button>'
+        + '    <button type="button" class="moji-btn primary" data-act="moji-copy" data-idx="' + k._i + '">복사</button>'
+        + '    <button type="button" class="moji-btn" data-act="moji-send" data-idx="' + k._i + '" title="채팅 입력창에 넣기">채팅</button>'
         + '  </div>'
         + '</div>';
     }).join('') : '<div class="empty" style="grid-column:1/-1">조건에 맞는 카오모지가 없어.</div>';
 
     return ''
-      + '<section class="hero">'
-      + '  <div class="hero-top"><div><h1>(•͈ᴗ•͈) 카오모지 복사판</h1>'
-      + '  <p class="hero-sub">' + KAOMOJI.length + '종 · 누르면 복사, 「채팅에 넣기」로 채팅방 입력창에 바로 들어가요</p></div>'
-      + '  <div class="hero-acts"><span class="hero-badge">˙ᵕ˙</span></div></div>'
+      + '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">카오모지</h1><span class="ph-badge">' + KAOMOJI.length + '종</span></div>'
+      + '  <p class="ph-sub">스티커처럼 꺾어 쓰기 · 캐릭터를 누르면 복사, 「채팅」으로 입력창에 바로 넣어요</p>'
       + '</section>'
-      + '<div class="chips scroll" style="margin-bottom:8px">' + cats + '</div>'
-      + '<input class="search" id="mojiQuery" type="search" data-input="moji-query" value="' + esc(state.ui.mojiQuery || '') + '" placeholder="이름·분위기 검색 (예: 토끼, 화이팅)" style="margin-bottom:10px">'
+      + '<div class="chips scroll">' + cats + '</div>'
+      + '<div class="search-wrap" style="margin-top:10px">' + ICON_SEARCH + '<input class="search" id="mojiQuery" type="search" data-input="moji-query" value="' + esc(state.ui.mojiQuery || '') + '" placeholder="이름·분위기 검색 (예: 토끼, 화이팅)" autocomplete="off"></div>'
       + '<div class="moji-grid">' + cards + '</div>';
   }
 
@@ -1142,17 +1409,17 @@
     var cats = SHORTCUTS.map(function (c) {
       var items = c.items.map(function (it) {
         return '<a class="shortcut" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">'
-          + '<span class="shortcut-top">' + esc(it.name) + '<span class="ext">↗</span></span>'
+          + '<span class="shortcut-top"><span class="shortcut-name">' + esc(it.name) + '</span><span class="ext">↗</span></span>'
           + '<span class="shortcut-url">' + esc(it.note || '') + '</span>'
           + '</a>';
       }).join('');
-      return '<div><div class="sc-cat-title">' + esc(c.cat) + '</div><div class="shortcut-grid">' + items + '</div></div>';
+      return '<div class="sc-cat"><div class="sc-cat-title">' + esc(c.cat) + '</div><div class="shortcut-grid">' + items + '</div></div>';
     }).join('');
     return ''
-      + '<section class="card anchor-flash" id="shortcuts">'
-      + '  <div class="sec-title">🔗 전체 바로가기 <span class="hint">한눈에 보고 1클릭으로 열기 · 공개 안전 URL만</span></div>'
+      + '<section class="sec-block" id="shortcuts">'
+      + '  <div class="sec-head"><h2 class="sec-title">전체 바로가기</h2><span class="sec-sub">한눈에 보고 1클릭으로 열기 · 공개 안전 URL만</span></div>'
       + '  <div class="shortcut-cats">' + cats + '</div>'
-      + '  <p class="tiny muted" style="margin-top:9px">🔒 구글 시트·드라이브는 예나님 계정 권한이 있어야 열려요. 이 페이지에는 이메일·전화번호·토큰을 넣지 않습니다.</p>'
+      + '  <p class="tiny muted" style="margin-top:10px">🔒 구글 시트·드라이브는 예나님 계정 권한이 있어야 열려요. 이 페이지에는 이메일·전화번호·토큰을 넣지 않습니다.</p>'
       + '</section>';
   }
 
@@ -1177,18 +1444,17 @@
   function syncHTML() {
     var s = state.sync;
     return shortcutsHTML()
-      + '<section class="hero">'
-      + '  <div class="hero-top"><div><h1>⚙️ 연동·관리</h1>'
-      + '  <p class="hero-sub">Google Apps Script 웹앱 URL 1줄로 「예나 현황판」과 실시간 동기화</p></div>'
-      + '  <div class="hero-acts"><span class="hero-badge">' + (s.url && s.lastSync ? '동기화 중' : '설정 1단계') + '</span></div></div>'
+      + '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">연동·관리</h1><span class="ph-badge">' + (s.url && s.lastSync ? '동기화 중' : '설정 1단계') + '</span></div>'
+      + '  <p class="ph-sub">Google Apps Script 웹앱 URL 1줄로 「예나 현황판」과 실시간 동기화</p>'
       + '</section>'
-      + '<section class="card">'
-      + '  <div class="sec-title">🔌 Apps Script 웹앱 연결 <span class="hint">GET / POST · JSON</span></div>'
-      + '  <div class="field" style="margin-bottom:8px">'
-      + '    <label>Apps Script 웹앱 URL (…/exec)</label>'
+      + '<section class="card set-card">'
+      + '  <div class="set-head"><span class="set-title">Apps Script 웹앱 연결</span><span class="set-sub">GET / POST · JSON</span></div>'
+      + '  <div class="set-field">'
+      + '    <label for="syncUrl">웹앱 URL (…/exec)</label>'
       + '    <input id="syncUrl" type="url" inputmode="url" data-input="sync-url" value="' + esc(s.url) + '" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" autocomplete="off" spellcheck="false">'
       + '  </div>'
-      + '  <label class="small muted" style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" data-change="sync-auto"' + (s.auto ? ' checked' : '') + '> 바뀌면 자동으로 동기화 (2.5초 디바운스)</label>'
+      + '  <label class="set-row"><span class="set-lb">자동 동기화<small>바뀌면 2.5초 뒤 자동으로 (디바운스)</small></span><input class="switch" type="checkbox" role="switch" data-change="sync-auto"' + (s.auto ? ' checked' : '') + '></label>'
       + '  <div class="btn-row">'
       + '    <button type="button" class="btn btn-accent" data-act="sync-ping">연결 테스트</button>'
       + '    <button type="button" class="btn btn-green" data-act="sync-now">지금 동기화</button>'
@@ -1197,7 +1463,7 @@
       + '    <button type="button" class="btn btn-blue" data-act="sync-restore">JSON 복원</button>'
       + '    <input id="restoreFile" type="file" accept="application/json,.json" data-change="restore-file" hidden>'
       + '  </div>'
-      + '  <div id="syncStatusBox" style="margin-top:12px">' + syncStatusHTML() + '</div>'
+      + '  <div id="syncStatusBox" class="status-box">' + syncStatusHTML() + '</div>'
       + '</section>'
       + '<details class="acc">'
       + '  <summary>📋 표준 JSON 프로토콜 (앱 ↔ Apps Script)</summary>'
@@ -1205,9 +1471,10 @@
       + '    <table class="proto-table"><thead><tr><th>호출</th><th>요청</th><th>응답</th></tr></thead><tbody>'
       + '      <tr><td>GET <code>?action=ping</code></td><td>—</td><td><code>{ok, app, time, spreadsheet, counts}</code></td></tr>'
       + '      <tr><td>GET <code>?action=pull</code></td><td>—</td><td><code>{ok, chat[], approvals[]}</code></td></tr>'
+      + '      <tr><td>GET <code>?action=calendar</code></td><td>—</td><td><code>{ok, updatedAt, items[{date, title, status, platform, reward}]}</code> (읽기 전용)</td></tr>'
       + '      <tr><td>POST</td><td><code>{action:"sync", chat[], approvals[]}</code></td><td><code>{ok, chat[], approvals[], message}</code></td></tr>'
       + '    </tbody></table>'
-      + '    <p style="margin-top:8px"><b>시트 탭</b> · <code>💬 AI채팅로그</code>(id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각) 와 <code>✅ 결재동기화</code>(id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각)에 id 기준 upsert. <code>🗄️ 기준·규칙</code>·<code>🤖 AI 업무판</code>은 읽기 전용으로 상태 확인만 합니다. (시트 원본 디자인은 건드리지 않아요.)</p>'
+      + '    <p style="margin-top:8px"><b>시트 탭</b> · <code>💬 AI채팅로그</code>(id·시각·보낸이·받는이·상태·완수·메시지·결재연동·갱신시각) 와 <code>✅ 결재동기화</code>(id·구분·그룹·기기·제목·설명·추천·상태·의견·갱신시각)에 id 기준 upsert. <code>🗄️ 기준·규칙</code>·<code>🤖 AI 업무판</code>·<code>🔥 제작</code>·<code>🎬 상세</code>는 읽기 전용으로만 읽습니다. (시트 원본 디자인은 건드리지 않아요.)</p>'
       + '    <p style="margin-top:6px">코드: <a href="apps-script/Code.gs" target="_blank" rel="noopener noreferrer"><code>apps-script/Code.gs</code></a> · <a href="https://github.com/yexnax/ai-hub" target="_blank" rel="noopener noreferrer">github.com/yexnax/ai-hub</a></p>'
       + '  </div>'
       + '</details>'
@@ -1219,6 +1486,7 @@
       + '      <li>함수 <code>setupHubSync</code> 한 번 실행 → <code>💬 AI채팅로그</code>·<code>✅ 결재동기화</code> 탭이 자동 생성</li>'
       + '      <li>배포 → 새 배포 → 유형 «웹 앱» → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → <code>…/exec</code> URL 복사</li>'
       + '      <li>이 페이지 맨 위 URL 칸에 붙여넣고 <b>연결 테스트</b> → <b>지금 동기화</b></li>'
+      + '      <li>📅 달력은 같은 URL로 <code>?action=calendar</code>를 읽어 <code>🔥 제작</code>·<code>🎬 상세</code>에서 자동으로 채워집니다. (읽기 전용)</li>'
       + '    </ol>'
       + '  </div>'
       + '</details>';
@@ -1296,11 +1564,10 @@
       : '지금은 확정된 <b>코드 체계 선택기</b>예요. 실제 data.js(개별 이름·썸네일·FFmpeg 수치)가 이 저장소에 올라오면 ' + '<code>design-data.js</code> 위치에서 자동으로 꽂혀 확장됩니다.';
 
     return ''
-      + '<section class="hero">'
-      + '  <div class="hero-top"><div><h1>🎬 편집 견본판 <span class="tiny muted">v3</span></h1>'
-      + '  <p class="hero-sub">캡컷형 UI + FFmpeg 직결 주문판 · 고른 조합으로 2단 주문서를 자동 생성</p></div>'
-      + '  <div class="hero-acts"><span class="hero-badge">' + (connected ? 'data.js 연결됨' : 'design-data.js · 대표 세트') + '</span></div></div>'
-      + '  <div class="sel-sum" style="margin-top:11px">' + selSummary + '</div>'
+      + '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">편집 견본판 <span class="ver">v3</span></h1><span class="ph-badge">' + (connected ? 'data.js 연결됨' : 'design-data.js · 대표 세트') + '</span></div>'
+      + '  <p class="ph-sub">캡컷형 UI + FFmpeg 직결 주문판 · 고른 조합으로 2단 주문서를 자동 생성</p>'
+      + '  <div class="sel-sum">' + selSummary + '</div>'
       + '  <p class="tiny muted" style="margin-top:9px">' + note + '</p>'
       + '  <p class="tiny muted" style="margin-top:4px">구성: 제목 ' + (counts.layout || 55) + '종(A-1~F-2 도입 10 + L-xxx 45) · 자막 ' + (counts.sub_tpl || 12) + '종 · 색감·무드 ' + (counts.color || 44) + '종 · 폰트 ' + (counts.font || 169) + '종 · 장평 4종 · 총 ' + (counts.optionGroups || 39) + '개 옵션 그룹</p>'
       + '</section>'
@@ -1325,13 +1592,13 @@
       + '  <div class="picker-sub" style="margin-top:11px">무드 12종</div>'
       + '  <div class="opt-wrap">' + moodOpts + '</div>'
       + '  <div class="picker-sub" style="margin-top:11px">강도 (약 / 기본 / 강)</div>'
-      + '  <div class="seg" style="max-width:240px">' + strengthOpts + '</div>'
+      + '  <div class="seg" style="max-width:260px">' + strengthOpts + '</div>'
       + '</section>'
 
       + '<section class="picker">'
       + '  <div class="picker-head"><span class="picker-code">pick.font</span><span class="picker-title">④ 폰트</span><span class="hint tiny muted">전체 169종 = 한글 정품 123 + 대표 영문 46 · 18종에 「굴림 느낌」 태그</span></div>'
       + '  <div class="font-tools">'
-      + '    <input class="search" id="fontQuery" type="search" data-input="font-query" value="' + esc(state.ui.fontQuery || '') + '" placeholder="폰트 이름·분위기 검색 (예: 굴림, 라운드, 명조)">'
+      + '    <div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="fontQuery" type="search" data-input="font-query" value="' + esc(state.ui.fontQuery || '') + '" placeholder="폰트 이름·분위기 검색 (예: 굴림, 라운드, 명조)" autocomplete="off"></div>'
       + '    <div class="chips">' + fontLangs + '</div>'
       + '  </div>'
       + '  <div class="font-list">' + fontOpts + '</div>'
@@ -1383,10 +1650,222 @@
 
   function editSend() {
     var o = buildOrderSheet();
-    var m = addChat('예나님', '전체', o.full, '요청');
+    var m = addChat('예나님', '전체', o.full, '요청', 'all');
     if (!m) { toast('주문서가 비어 있어.'); return; }
     render();
-    toast('💬 채팅방에 주문서를 올렸어! (상태: 요청)');
+    toast('💬 전체 공용 방에 주문서를 올렸어! (상태: 요청)');
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     15-B. 📅 캠페인 달력 (예나 현황판 🔥 제작 · 🎬 상세 읽기 전용)
+     ══════════════════════════════════════════════════════════════ */
+  var calRuntime = { busy: false };
+
+  function sheetUrl() {
+    var first = SHORTCUTS[0] && SHORTCUTS[0].items && SHORTCUTS[0].items[0];
+    return (first && first.url) || 'https://docs.google.com/spreadsheets/d/1IL-dNjLFc302cbzRKONWGnPjGIwIHSfVuN0K4wBNe8w/edit';
+  }
+  function calParseYmd(s) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s || ''));
+    if (!m) return null;
+    return { y: +m[1], m: +m[2], d: +m[3], key: m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]) };
+  }
+  function normCalItems(arr) {
+    var out = [];
+    (arr || []).forEach(function (x) {
+      if (!x) return;
+      var dt = calParseYmd(x.date);
+      if (!dt || !x.title) return;
+      var item = { date: dt.key, title: String(x.title), status: String(x.status || ''), platform: String(x.platform || '') };
+      if (x.reward != null && String(x.reward).trim() !== '') item.reward = String(x.reward).trim();
+      out.push(item);
+    });
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.title < b.title ? -1 : (a.title > b.title ? 1 : 0);
+    });
+    return out;
+  }
+  function calItemsOn(dateKey) {
+    return (state.cal.items || []).filter(function (x) { return x.date === dateKey; });
+  }
+  function calStatusColor(status) {
+    var s = String(status || '');
+    if (s.indexOf('취소') >= 0) return 'red';
+    if (s.indexOf('제출') >= 0) return 'green';
+    if (s.indexOf('개인') >= 0) return 'teal';
+    if (s.indexOf('편집') >= 0) return 'purple';
+    if (s.indexOf('촬영 중') >= 0) return 'amber';
+    if (s.indexOf('촬영') >= 0) return 'blue';
+    if (s.indexOf('승인') >= 0) return 'amber';
+    return 'gray';
+  }
+  function calViewState() {
+    var c = state.cal;
+    var today = new Date();
+    var year = c.year || 0, month = c.month || 0;
+    var items = c.items || [];
+    if (!year || !month) {
+      var tc = today.getFullYear() + '-' + pad2(today.getMonth() + 1);
+      var hasThis = items.some(function (x) { return x.date.slice(0, 7) === tc; });
+      if (hasThis || !items.length) { year = today.getFullYear(); month = today.getMonth() + 1; }
+      else { year = +items[0].date.slice(0, 4); month = +items[0].date.slice(5, 7); }
+    }
+    var monthPrefix = year + '-' + pad2(month);
+    var selected = c.selected || '';
+    if (!selected || selected.slice(0, 7) !== monthPrefix) {
+      var todayKey = fmtYmd(today);
+      var inMonth = items.filter(function (x) { return x.date.slice(0, 7) === monthPrefix; });
+      if (todayKey.slice(0, 7) === monthPrefix && calItemsOn(todayKey).length) selected = todayKey;
+      else if (inMonth.length) selected = inMonth[0].date;
+      else selected = monthPrefix + '-01';
+    }
+    return { year: year, month: month, selected: selected, monthPrefix: monthPrefix };
+  }
+  function ensureCalendar(force) {
+    var url = syncUrl();
+    if (!url) return;
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) return;
+    var c = state.cal;
+    var fresh = c.updatedAt && (Date.now() - Date.parse(c.updatedAt) < 30000);
+    if (!force && fresh && c.items && c.items.length) return;
+    loadCalendar(!!force);
+  }
+  function loadCalendar(manual) {
+    var url = syncUrl();
+    if (!url) { if (manual) toast('연동 탭에서 Apps Script URL을 먼저 연결해 주세요.'); return Promise.resolve(false); }
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url)) {
+      if (manual) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
+      return Promise.resolve(false);
+    }
+    if (calRuntime.busy) return Promise.resolve(false);
+    calRuntime.busy = true;
+    if (manual) toast('캠페인 달력을 불러오는 중…');
+    return getJson(withQuery(url, 'action=calendar&t=' + Date.now()))
+      .then(function (data) {
+        if (!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+        var items = normCalItems(data.items);
+        state.cal.items = items;
+        state.cal.updatedAt = data.updatedAt || new Date().toISOString();
+        state.cal.lastMsg = '달력 ' + items.length + '건 불러옴 ✅';
+        saveState();
+        if (state.ui.tab === 'calendar') render();
+        if (manual) toast('📅 캠페인 달력 ' + items.length + '건 불러오기 완료');
+        return true;
+      })
+      .catch(function (err) {
+        state.cal.lastMsg = '불러오기 실패 ❌ ' + (err && err.message ? err.message : err);
+        saveState();
+        if (state.ui.tab === 'calendar') render();
+        if (manual) toast('달력 불러오기 실패 — 연동 URL·배포를 확인해 주세요.');
+        return false;
+      })
+      .then(function (v) { calRuntime.busy = false; return v; });
+  }
+
+  function calendarHTML() {
+    var url = syncUrl();
+    var urlOk = !!url && /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url);
+    var c = state.cal;
+    var head = '<section class="page-head">'
+      + '  <div class="ph-top"><h1 class="ph-title">📅 캠페인 달력</h1>'
+      + (urlOk ? '<span class="ph-badge">' + (c.items ? c.items.length : 0) + '건</span>' : '') + '</div>'
+      + '  <p class="ph-sub">예나 현황판 <b>🔥 제작</b> · <b>🎬 상세</b>를 읽기 전용으로 불러와 마감일·상태·플랫폼·예상 보상을 보여줘요</p>'
+      + '</section>';
+
+    if (!urlOk) {
+      return head
+        + '<section class="cal-empty">'
+        + '  <div class="cal-empty-ic">📅</div>'
+        + '  <p class="cal-empty-msg">연동 탭에서 Apps Script URL을 연결하면 예나 현황판 캠페인 달력이 실시간으로 표시돼요</p>'
+        + '  <div class="cal-empty-acts">'
+        + '    <button type="button" class="btn btn-accent" data-act="goto-sync">연동 설정 바로가기</button>'
+        + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
+        + '  </div>'
+        + '  <p class="tiny muted">아직 URL이 연결되지 않아 가짜 캠페인 데이터는 표시하지 않아요.</p>'
+        + '</section>';
+    }
+
+    if (!c.items || !c.items.length) {
+      var failed = /실패/.test(c.lastMsg || '');
+      if (failed) {
+        return head
+          + '<section class="cal-empty">'
+          + '  <div class="cal-empty-ic">⚠️</div>'
+          + '  <p class="cal-empty-msg">캠페인 달력을 불러오지 못했어요.<br><span class="tiny muted">' + esc(c.lastMsg || '') + '</span></p>'
+          + '  <div class="cal-empty-acts">'
+          + '    <button type="button" class="btn btn-accent" data-act="cal-refresh">↻ 다시 불러오기</button>'
+          + '    <button type="button" class="btn" data-act="goto-sync">연동 설정</button>'
+          + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
+          + '  </div>'
+          + '</section>';
+      }
+      return head
+        + '<section class="cal-empty">'
+        + '  <div class="cal-empty-ic">📅</div>'
+        + '  <p class="cal-empty-msg">캠페인 달력을 불러오는 중…</p>'
+        + '  <div class="cal-empty-acts"><button type="button" class="btn btn-accent" data-act="cal-refresh">↻ 새로고침</button></div>'
+        + '</section>';
+    }
+
+    var v = calViewState();
+    var firstDow = new Date(v.year, v.month - 1, 1).getDay();
+    var days = new Date(v.year, v.month, 0).getDate();
+    var todayKey = fmtYmd(new Date());
+    var wds = ['일', '월', '화', '수', '목', '금', '토'];
+    var cells = wds.map(function (w, i) { return '<div class="cal-wd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</div>'; }).join('');
+    for (var b = 0; b < firstDow; b++) cells += '<span class="cal-blank"></span>';
+    var monthItems = [];
+    for (var d = 1; d <= days; d++) {
+      var key = v.year + '-' + pad2(v.month) + '-' + pad2(d);
+      var its = calItemsOn(key);
+      monthItems = monthItems.concat(its);
+      var marks = its.slice(0, 3).map(function (it) { return '<span class="cal-dot ' + calStatusColor(it.status) + '"></span>'; }).join('');
+      if (its.length > 3) marks += '<span class="cal-plus">+' + (its.length - 3) + '</span>';
+      cells += '<button type="button" class="cal-day' + (v.selected === key ? ' selected' : '') + (key === todayKey ? ' today' : '') + (its.length ? ' has' : '') + '" data-act="cal-day" data-date="' + key + '">'
+        + '<span class="cal-num">' + d + '</span>'
+        + '<span class="cal-marks">' + marks + '</span></button>';
+    }
+    var tail = (firstDow + days) % 7;
+    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<span class="cal-blank"></span>';
+
+    var legendKeys = [];
+    monthItems.forEach(function (it) { var s = it.status || '기타'; if (legendKeys.indexOf(s) < 0) legendKeys.push(s); });
+    var legend = legendKeys.length ? '<div class="cal-legend">' + legendKeys.map(function (s) {
+      return '<span><i class="cal-dot ' + calStatusColor(s) + '"></i>' + esc(s) + '</span>';
+    }).join('') + '</div>' : '';
+
+    var selItems = calItemsOn(v.selected);
+    var selDate = calParseYmd(v.selected);
+    var selDow = selDate ? ['일', '월', '화', '수', '목', '금', '토'][new Date(selDate.y, selDate.m - 1, selDate.d).getDay()] : '';
+    var selLabel = selDate ? (selDate.m + '월 ' + selDate.d + '일 (' + selDow + ')') : v.selected;
+    var cards = selItems.length ? selItems.map(function (it) {
+      return '<article class="cal-card">'
+        + '<div class="cal-card-top">'
+        + (it.status ? '<span class="cal-pill ' + calStatusColor(it.status) + '">' + esc(it.status) + '</span>' : '')
+        + (it.reward ? '<span class="cal-reward">💰 ' + esc(it.reward) + '</span>' : '')
+        + '</div>'
+        + '<div class="cal-card-title">' + esc(it.title) + '</div>'
+        + (it.platform ? '<div class="cal-card-sub">' + esc(it.platform) + '</div>' : '')
+        + '</article>';
+    }).join('') : '<div class="empty">이 날짜에는 캠페인이 없어요.</div>';
+
+    return head
+      + '<section class="cal-wrap">'
+      + '  <div class="cal-bar">'
+      + '    <div class="cal-month"><button type="button" class="cal-nav" data-act="cal-move" data-dir="-1" aria-label="이전 달">‹</button>'
+      + '      <strong>' + v.year + '년 ' + v.month + '월</strong>'
+      + '      <button type="button" class="cal-nav" data-act="cal-move" data-dir="1" aria-label="다음 달">›</button></div>'
+      + '    <div class="cal-bar-acts"><button type="button" class="cal-mini" data-act="cal-today">오늘</button><button type="button" class="cal-mini" data-act="cal-refresh">↻ 새로고침</button></div>'
+      + '  </div>'
+      + '  <div class="cal-grid">' + cells + '</div>'
+      + legend
+      + '  <p class="cal-src">예나 현황판 🔥 제작 · 🎬 상세 읽기 전용' + (c.updatedAt ? ' · ' + esc(fmtDateTime(c.updatedAt)) + ' 불러옴' : '') + '</p>'
+      + '</section>'
+      + '<section class="cal-daysec">'
+      + '  <div class="cal-dayhead"><strong>' + esc(selLabel) + '</strong><span>' + selItems.length + '건</span></div>'
+      + '  <div class="cal-cards">' + cards + '</div>'
+      + '</section>';
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -1399,7 +1878,9 @@
 
     /* 탭 */
     if (act === 'tab') {
-      state.ui.tab = el.getAttribute('data-key');
+      var tabKey = el.getAttribute('data-key');
+      if (tabKey === 'chat') state.ui.chatView = 'list';
+      state.ui.tab = tabKey;
       saveSoon(); render();
       window.scrollTo({ top: 0, behavior: 'auto' });
       return;
@@ -1412,8 +1893,21 @@
       }, 40);
       return;
     }
+    if (act === 'goto-sync') {
+      state.ui.tab = 'sync'; saveSoon(); render();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+    if (act === 'open-calendar') {
+      state.ui.tab = 'calendar'; saveSoon(); render();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      ensureCalendar(false);
+      return;
+    }
 
-    /* 채팅방 */
+    /* 채팅방 (인스타 DM 2단계) */
+    if (act === 'room-open') { openRoom(el.getAttribute('data-room')); return; }
+    if (act === 'room-back') { backToInbox(); return; }
     if (act === 'chat-filter') { state.ui.chatFilter = el.getAttribute('data-val'); saveSoon(); render(); return; }
     if (act === 'chat-toggle') { toggleChatStatus(el.getAttribute('data-id')); return; }
     if (act === 'chat-to-approval') { chatToApproval(el.getAttribute('data-id')); return; }
@@ -1453,8 +1947,10 @@
       if (!k2) return;
       var t = state.draft.chatText || '';
       state.draft.chatText = (t ? (t.replace(/\s+$/, '') + ' ') : '') + k2.char;
-      state.ui.tab = 'chat'; saveSoon(); render({ focusId: 'chatText' });
-      toast('채팅방 입력창에 넣었어! ' + k2.char);
+      state.ui.tab = 'chat';
+      if (state.ui.chatView !== 'room') { state.ui.chatView = 'room'; state.ui.roomId = state.ui.roomId || 'all'; markRoomSeen(state.ui.roomId); }
+      saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
+      toast('채팅 입력창에 넣었어! ' + k2.char);
       return;
     }
 
@@ -1496,6 +1992,27 @@
       saveSoon(); render(); toast('선택을 초기화했어.');
       return;
     }
+
+    /* 📅 캠페인 달력 */
+    if (act === 'cal-refresh') { ensureCalendar(true); return; }
+    if (act === 'cal-move') {
+      var dir = Number(el.getAttribute('data-dir')) || 1;
+      var cv = calViewState();
+      var nm = cv.month + dir, ny = cv.year;
+      if (nm < 1) { nm = 12; ny--; } else if (nm > 12) { nm = 1; ny++; }
+      state.cal.year = ny; state.cal.month = nm;
+      var prefix = ny + '-' + pad2(nm);
+      var inMonth = (state.cal.items || []).filter(function (x) { return x.date.slice(0, 7) === prefix; });
+      state.cal.selected = inMonth.length ? inMonth[0].date : (prefix + '-01');
+      saveSoon(); render();
+      return;
+    }
+    if (act === 'cal-today') {
+      var nowD = new Date();
+      state.cal.year = nowD.getFullYear(); state.cal.month = nowD.getMonth() + 1; state.cal.selected = fmtYmd(nowD);
+      saveSoon(); render(); return;
+    }
+    if (act === 'cal-day') { state.cal.selected = el.getAttribute('data-date'); saveSoon(); render(); return; }
   });
 
   /* input 이벤트 */
@@ -1504,7 +2021,12 @@
     if (!el || !el.getAttribute) return;
     var key = el.getAttribute('data-input');
     if (!key) return;
-    if (key === 'chat-text') { state.draft.chatText = el.value; saveSoon(); return; }
+    if (key === 'chat-text') {
+      state.draft.chatText = el.value; saveSoon();
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 108) + 'px';
+      return;
+    }
     if (key === 'chat-query') { state.ui.chatQuery = el.value; saveSoon(); render({ focusId: 'chatQuery' }); return; }
     if (key === 'ap-query') { state.ui.apQuery = el.value; saveSoon(); render({ focusId: 'apQuery' }); return; }
     if (key === 'moji-query') { state.ui.mojiQuery = el.value; saveSoon(); render({ focusId: 'mojiQuery' }); return; }
@@ -1530,7 +2052,11 @@
     }
     var key = el.getAttribute('data-change');
     if (!key) return;
-    if (key === 'chat-from') { state.draft.chatFrom = el.value; saveSoon(); return; }
+    if (key === 'chat-from') {
+      state.draft.chatFrom = el.value; saveSoon();
+      if (state.ui.tab === 'chat' && state.ui.chatView === 'room' && String(state.ui.roomId || '').indexOf('dm:') === 0) render();
+      return;
+    }
     if (key === 'chat-to') { state.draft.chatTo = el.value; saveSoon(); return; }
     if (key === 'chat-status') { state.draft.chatStatus = el.value; saveSoon(); return; }
     if (key === 'sync-auto') { state.sync.auto = el.checked; saveSoon(); render(); if (el.checked && state.sync.url) scheduleAutoSync(); return; }
@@ -1546,10 +2072,19 @@
       var ta = $('chatText');
       var text = ta ? ta.value.trim() : '';
       if (!text) { toast('메시지 내용을 적어 주세요.'); return; }
-      addChat(state.draft.chatFrom, state.draft.chatTo, text, state.draft.chatStatus);
+      var roomId = state.ui.roomId || 'all';
+      if (roomId !== 'all' && roomId !== 'approval' && roomId.indexOf('dm:') !== 0) roomId = 'all';
+      var from = state.draft.chatFrom, to = state.draft.chatTo, status = state.draft.chatStatus;
+      if (roomId.indexOf('dm:') === 0) {
+        var peer = roomId.slice(3);
+        if (from === peer) { to = '예나님'; } else { from = '예나님'; to = peer; }
+      }
+      addChat(from, to, text, status, roomId);
+      markRoomSeen(roomId);
       state.draft.chatText = '';
-      saveSoon(); render();
-      toast('채팅방에 남겼어! ' + (state.draft.chatStatus === '완수 ✅' ? '' : '˙ᵕ˙'));
+      saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
+      var roomLabel = roomId === 'all' ? '전체 공용 방' : (roomId === 'approval' ? '결재 요청 방' : '1:1 DM');
+      toast(roomLabel + '에 보냈어! ' + (status === '완수 ✅' ? '' : '˙ᵕ˙'));
     }
   });
 
@@ -1564,9 +2099,22 @@
   /* ══════════════════════════════════════════════════════════════
      17. 시작
      ══════════════════════════════════════════════════════════════ */
+  function seedRoomSeen() {
+    if (state.ui.roomSeenInit) return;
+    state.ui.roomSeen = state.ui.roomSeen || {};
+    var now = Date.now();
+    allRoomIds().forEach(function (id) { if (!state.ui.roomSeen[id]) state.ui.roomSeen[id] = now; });
+    state.ui.roomSeenInit = true;
+    saveSoon();
+  }
+
   function init() {
-    if (!state.ui.tab || !TABS.some(function (t) { return t.key === state.ui.tab; })) state.ui.tab = 'chat';
+    var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
+    if (!state.ui.tab || !validTab) state.ui.tab = 'chat';
+    if (state.ui.tab === 'chat') state.ui.chatView = 'list';
+    seedRoomSeen();
     render();
+    if (state.ui.tab === 'calendar' && state.sync.url) ensureCalendar(false);
     if (state.sync.url && state.sync.auto && state.sync.dirty > 0) scheduleAutoSync();
   }
 

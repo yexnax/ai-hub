@@ -13,13 +13,14 @@
  *      ai-hub 의 ⚙️ 연동·관리 → Apps Script 웹앱 URL 칸에 붙여넣기
  *
  * 표준 JSON 프로토콜
- *   GET  ?action=ping  → { ok, app, time, spreadsheet:{name, tabs}, counts }   연결 테스트
- *   GET  ?action=pull  → { ok, chat:[…], approvals:[…] }                    시트 → 허브
+ *   GET  ?action=ping     → { ok, app, time, spreadsheet:{name, tabs}, counts }   연결 테스트
+ *   GET  ?action=pull     → { ok, chat:[…], approvals:[…] }                    시트 → 허브
+ *   GET  ?action=calendar → { ok, updatedAt, items:[{date,title,status,platform,reward}] }  달력(읽기 전용)
  *   POST { action:"sync", chat:[…], approvals:[…] }  → { ok, chat, approvals, message }  허브 → 시트
  *
  * 시트 쓰기 범위
  *   · 쓰기: `💬 AI채팅로그` · `✅ 결재동기화` 두 탭만 (id 기준 upsert, 디자인 보존)
- *   · 읽기 전용: `🗄️ 기준·규칙` · `🤖 AI 업무판` 은 상태 확인(ping)만 하고 절대 수정하지 않습니다.
+ *   · 읽기 전용: `🗄️ 기준·규칙` · `🤖 AI 업무판` · `🔥 제작` · `🎬 상세` 는 절대 수정하지 않습니다.
  *   · 개인 전화번호·이메일·토큰은 저장하지 마세요. (허브는 공개 GitHub Pages 입니다)
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -31,6 +32,10 @@ var CONFIG = {
   APP_ID: 'yexna-ai-hub',
   CHAT_SHEET: '💬 AI채팅로그',
   AP_SHEET: '✅ 결재동기화',
+  CAL_SHEET: '🔥 제작',
+  CAL_DETAIL_SHEET: '🎬 상세',
+  CAL_DETAIL_CANDIDATES: ['🎬 상세', '🎬 캠페인 상세'],
+  CAL_BOARD_CANDIDATES: ['🔥 제작', '🔥 제작 현황', '🔥 제작 현황판'],
   RULES_TABS: ['🗄️ 기준·규칙', '🗄️ 규칙'],
   BOARD_TABS: ['🤖 AI 업무판'],
   ACCENT: '#1F5F4A',
@@ -46,6 +51,7 @@ function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) || 'ping';
     if (action === 'pull') return json_(pullAll_());
+    if (action === 'calendar') return json_(calendar_());
     return json_(ping_());
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -64,6 +70,7 @@ function doPost(e) {
     var action = body.action || 'sync';
     if (action === 'ping') return json_(ping_());
     if (action === 'pull') return json_(pullAll_());
+    if (action === 'calendar') return json_(calendar_());
     if (action !== 'sync') return json_({ ok: false, error: 'unknown action: ' + action });
 
     lock.waitLock(25000);
@@ -255,6 +262,192 @@ function upsertRows_(sh, headers, rows) {
     stats.added = appends.length;
   }
   return stats;
+}
+
+/* ───────────────────────── 📅 캠페인 달력 (읽기 전용) ─────────────────────────
+ * `🎬 상세`(DB)를 먼저 읽고, `🔥 제작`(달력 카드) 중 상세에 없는 항목만 보충합니다.
+ * 두 시트 모두 getValues 로만 읽으며 어떤 셀도 수정하지 않습니다.
+ */
+
+function calendar_() {
+  var ss = getSS_();
+  var items = [];
+  var seen = {};
+  readDetailCalendar_(ss).forEach(function (it) { addCalItem_(items, seen, it); });
+  readBoardCalendar_(ss).forEach(function (it) {
+    if (!seen[calDedupeKey_(it)]) addCalItem_(items, seen, it);
+  });
+  items.sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return a.title < b.title ? -1 : (a.title > b.title ? 1 : 0);
+  });
+  return { ok: true, app: CONFIG.APP_ID, updatedAt: new Date().toISOString(), items: items };
+}
+
+function addCalItem_(items, seen, it) {
+  if (!it || !it.date || !it.title) return;
+  var key = calDedupeKey_(it);
+  if (seen[key]) return;
+  seen[key] = true;
+  var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
+  if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
+  items.push(out);
+}
+
+function calDedupeKey_(it) {
+  return String(it.date || '') + '|' + String(it.title || '').replace(/\s+/g, '');
+}
+
+function pad2_(n) {
+  var s = String(n);
+  return s.length < 2 ? '0' + s : s;
+}
+
+function findCalendarSheet_(ss, candidates, keyword) {
+  for (var i = 0; i < candidates.length; i++) {
+    var sh = ss.getSheetByName(candidates[i]);
+    if (sh) return sh;
+  }
+  var sheets = ss.getSheets();
+  for (var s = 0; s < sheets.length; s++) {
+    var n = sheets[s].getName();
+    if (n.indexOf(keyword) >= 0 && n.indexOf('지난달') < 0) return sheets[s];
+  }
+  return null;
+}
+
+function calDateToYmd_(v) {
+  if (v == null || v === '') return '';
+  if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime())) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone() || 'Asia/Seoul', 'yyyy-MM-dd');
+  }
+  var s = String(v).trim();
+  var m = /^(\d{4})[-.\/]\s*(\d{1,2})[-.\/]\s*(\d{1,2})/.exec(s);
+  if (!m) return '';
+  return m[1] + '-' + pad2_(m[2]) + '-' + pad2_(m[3]);
+}
+
+function readDetailCalendar_(ss) {
+  var sh = findCalendarSheet_(ss, CONFIG.CAL_DETAIL_CANDIDATES, '상세');
+  if (!sh) return [];
+  var lastRow = sh.getLastRow();
+  var lastCol = Math.min(sh.getLastColumn(), 30);
+  if (lastRow < 2) return [];
+  var values = sh.getRange(1, 1, Math.min(lastRow, 400), lastCol).getValues();
+
+  // 헤더 행을 이름으로 찾아 열을 유연하게 잡는다 (열 순서가 바뀌어도 동작)
+  var headerRow = -1;
+  var col = {};
+  for (var r = 0; r < Math.min(values.length, 8) && headerRow < 0; r++) {
+    var map = {};
+    for (var c = 0; c < values[r].length; c++) {
+      var h = String(values[r][c] || '').replace(/\s+/g, '');
+      if (!h) continue;
+      if (map.title == null && h.indexOf('캠페인명') >= 0) map.title = c;
+      if (map.date == null && h.indexOf('마감일') >= 0) map.date = c;
+      if (map.status == null && h.indexOf('상태') === 0) map.status = c;
+      if (map.platform == null && h.indexOf('유형') === 0) map.platform = c;
+      if (map.reward == null && h.indexOf('보상') === 0) map.reward = c;
+    }
+    if (map.title != null && map.date != null) { headerRow = r; col = map; }
+  }
+  if (headerRow < 0) return [];
+
+  var out = [];
+  for (var i = headerRow + 1; i < values.length; i++) {
+    var row = values[i];
+    var title = String(row[col.title] != null ? row[col.title] : '').trim();
+    if (!title) continue;
+    var date = calDateToYmd_(row[col.date]);
+    if (!date) continue;
+    out.push({
+      date: date,
+      title: title,
+      status: col.status != null ? String(row[col.status] || '').trim() : '',
+      platform: col.platform != null ? String(row[col.platform] || '').trim() : '',
+      reward: col.reward != null ? String(row[col.reward] || '').trim() : ''
+    });
+  }
+  return out;
+}
+
+function readBoardCalendar_(ss) {
+  var sh = findCalendarSheet_(ss, CONFIG.CAL_BOARD_CANDIDATES, '제작');
+  if (!sh) return [];
+  var lastRow = sh.getLastRow();
+  var lastCol = Math.min(sh.getLastColumn(), 32);
+  if (lastRow < 2 || lastCol < 2) return [];
+  var values = sh.getRange(1, 1, Math.min(lastRow, 200), lastCol).getValues();
+
+  // 기준 연·월 (예: '2027년 1월')
+  var baseYear = 0, baseMonth = 0;
+  for (var r = 0; r < Math.min(values.length, 20) && !baseYear; r++) {
+    for (var c = 0; c < values[r].length; c++) {
+      var ym = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(String(values[r][c] || ''));
+      if (ym) { baseYear = parseInt(ym[1], 10); baseMonth = parseInt(ym[2], 10); break; }
+    }
+  }
+  if (!baseYear) baseYear = new Date().getFullYear();
+
+  // 날짜 헤더 셀: '1/4 (월) · 3건' 같은 형식
+  var headers = [];
+  var headerRowSet = {};
+  for (var r2 = 0; r2 < values.length; r2++) {
+    for (var c2 = 0; c2 < values[r2].length; c2++) {
+      var cell = String(values[r2][c2] || '').trim();
+      var dm = /^(\d{1,2})\/(\d{1,2})\s*\([일월화수목금토]\)/.exec(cell);
+      if (!dm) continue;
+      var mo = parseInt(dm[1], 10), da = parseInt(dm[2], 10);
+      var yr = baseYear;
+      if (mo - baseMonth > 6) yr = baseYear - 1;
+      else if (baseMonth - mo > 6) yr = baseYear + 1;
+      headers.push({ row: r2, col: c2, date: yr + '-' + pad2_(mo) + '-' + pad2_(da) });
+      headerRowSet[r2] = true;
+    }
+  }
+  if (!headers.length) return [];
+  var headerRows = Object.keys(headerRowSet).map(function (x) { return parseInt(x, 10); }).sort(function (a, b) { return a - b; });
+
+  var STATUSES = ['촬영 전', '촬영 중', '편집 중', '제출 완료', '개인 일정', '취소', '승인 대기'];
+  var out = [];
+  headers.forEach(function (h) {
+    var endRow = values.length - 1;
+    for (var k = 0; k < headerRows.length; k++) {
+      if (headerRows[k] > h.row) { endRow = headerRows[k] - 1; break; }
+    }
+    var titleCol = h.col + 1;
+    for (var rr = h.row + 1; rr <= endRow; rr++) {
+      var row = values[rr];
+      if (!row || titleCol >= row.length) continue;
+      var raw = String(row[titleCol] || '').trim();
+      if (!raw) continue;
+      // 카드 타이틀만: 📍 주소 줄이 있거나 [지역/유형] 대괄호로 시작 (보상·제공·버튼·플랫폼 행 제외)
+      var firstLine = String(raw.split('\n')[0] || '').trim();
+      if (firstLine.indexOf('[') !== 0 && raw.indexOf('\n📍') < 0 && raw.indexOf('📍') < 0) continue;
+      if (STATUSES.indexOf(firstLine) >= 0) continue;
+
+      var bracket = '';
+      var title = firstLine;
+      var bm = /^\[([^\]]+)\]\s*(.+)$/.exec(firstLine);
+      if (bm) { bracket = bm[1]; title = bm[2].trim(); }
+      if (!title) continue;
+
+      var next = values[rr + 1] || [];
+      var reward = '';
+      var platform = '';
+      var status = '';
+      var v1 = String(next[titleCol] || '').trim();
+      if (v1.indexOf('💰') === 0) reward = v1.replace(/^💰\s*/, '').trim();
+      else if (v1 && !/^[🎁🎙️🗺️💬📁🔗]/.test(v1) && STATUSES.indexOf(v1) < 0) platform = v1;
+      for (var cc = h.col; cc <= Math.min(h.col + 3, next.length - 1); cc++) {
+        var sv = String(next[cc] || '').trim();
+        if (STATUSES.indexOf(sv) >= 0) { status = sv; break; }
+      }
+      if (!platform && /자체|개인|협업/.test(bracket)) platform = bracket;
+      out.push({ date: h.date, title: title, status: status, platform: platform, reward: reward });
+    }
+  });
+  return out;
 }
 
 /* ───────────────────────── 공통 도우미 ───────────────────────── */
