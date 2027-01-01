@@ -2334,6 +2334,13 @@
       + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
       + '</section>';
   }
+  function parsePlatform(raw) {
+    var parts = String(raw || '').split('·').map(function (x) { return x.trim(); }).filter(Boolean);
+    var rest = parts.length >= 3 ? parts.slice(2).join(' · ') : (parts[parts.length - 1] || '');
+    var m = rest.match(/^(.*?)\s*(@[\w.]+.*)$/);
+    if (m) return { platform: m[1].trim(), channel: m[2].trim() };
+    return { platform: rest, channel: '' };
+  }
   function feedSheetHTML() {
     var key = state.ui.feedOpenId;
     if (!key) return '';
@@ -2402,8 +2409,8 @@
         + '<div class="fd-sheet-meta">마감 ' + esc(it.date + ' (' + calDowName(it.date) + ')') + (loc ? ' · ' + esc(loc) : '') + '</div>'
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
         + '<dl class="fd-info">'
-        + '<div><dt>플랫폼</dt><dd>' + esc(it.platform || '—') + '</dd></div>'
-        + '<div><dt>올리는 채널</dt><dd>' + esc(it.channel || it.platform || '—') + '</dd></div>'
+        + '<div><dt>플랫폼</dt><dd>' + esc(parsePlatform(it.platform).platform || '—') + '</dd></div>'
+        + '<div><dt>올리는 채널</dt><dd>' + esc(it.channel || parsePlatform(it.platform).channel || '—') + '</dd></div>'
         + '<div><dt>원고료</dt><dd>' + esc(it.reward || '—') + '</dd></div>'
         + '<div><dt>제공 내역</dt><dd>' + esc(it.provision || it.desc || '—') + '</dd></div>'
         + '</dl>'
@@ -4017,8 +4024,8 @@
     var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
     return '<div class="' + cls + '">'
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
-      + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
-      + '<span class="mc-num">' + d + '</span>'
+      + (its[0] && /제출 완료|완료/.test(its[0].status || '') ? '<span class="mc-done-check">✓ 제출 완료</span>' : '') + (its[0] && its[0].thumb ? '<img class="mc-photo" src="' + esc(its[0].thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
+      + '<span class="mc-num">' + d + '</span>' + (key === todayKey ? '<span class="mc-today-lb">오늘</span>' : '')
       + (its[0] ? '<span class="mc-photo-name">' + esc(its[0].title) + (its.length > 1 ? ' +' + (its.length - 1) : '') + '</span>' : '')
       + '<span class="mc-pills">' + dots + '</span>'
       + '</button>'

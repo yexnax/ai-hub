@@ -1775,3 +1775,14 @@ html[data-theme="dark"] .rg-leaflet .leaflet-tile{filter:invert(90%) hue-rotate(
 
 .mc-grid{grid-template-columns:repeat(7,minmax(0,1fr))!important;width:100%}
 .mc-cell,.mc-daybtn{min-width:0;overflow:hidden}
+
+/* 오늘 표시: 파란 동그라미 대신 검은 테두리 + '오늘' 글자 */
+.mc-cell.today{border:2px solid var(--text)!important;border-radius:12px;background:var(--surface)}
+.mc-cell.today .mc-num{background:transparent;color:var(--text);font-weight:900;font-size:15px}
+.mc-today-lb{font-size:9px;font-weight:900;letter-spacing:.08em;color:var(--text);line-height:1}
+.mc-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px;opacity:.92}
+.mc-cell.has .mc-daybtn{position:relative;overflow:hidden;border-radius:12px;min-height:76px}
+.mc-photo-name{position:relative;z-index:1;font-size:10px;font-weight:800;line-height:1.25;color:var(--text);background:color-mix(in srgb,var(--card) 82%,transparent);border-radius:6px;padding:2px 4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-num{position:relative;z-index:1}
+.mc-done-check{position:absolute;z-index:2;top:3px;right:3px;font-size:8.5px;font-weight:900;background:#111;color:#fff;border-radius:999px;padding:2px 5px}
+@media(max-width:760px){.mc-chips{display:none}.mc-cell,.mc-blank{min-height:76px}.mc-wd{font-size:12px;color:var(--text)}}
