@@ -1924,3 +1924,5 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .mc-chips{display:flex!important;flex-direction:column;gap:3px;padding:2px 5px 6px;overflow:hidden}
 .mc-chip{display:flex!important}
 @media(max-width:760px){.mc-grid{grid-auto-rows:128px}.mc-cell,.mc-blank{height:128px;min-height:128px}}
+
+.tb-dot{width:9px;height:9px;min-width:9px;padding:0;border-radius:50%;background:#0095f6;color:transparent}

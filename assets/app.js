@@ -1270,7 +1270,7 @@
       var active = state.ui.tab === t.key ? ' active' : '';
       var badge = '';
       /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
-      if (t.key === 'chat' && (unread + pendingAp) > 0) badge = '<span class="tb-badge">' + ((unread + pendingAp) > 99 ? '99+' : (unread + pendingAp)) + '</span>';
+      if (t.key === 'chat' && (unread + pendingAp) > 0) badge = '<span class="tb-badge tb-dot" aria-label="안 읽음"></span>';
       return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
         + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
@@ -1493,7 +1493,7 @@
       var pend = apPendingCount();
       if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if ((unread + pendN) > 0) badges += '<span class="room-unread-count" aria-label="안 읽음 ' + (unread + pendN) + '개">' + (unread + pendN) + '</span>';
+    if ((unread + pendN) > 0) badges += '<span class="room-unread-dot" aria-label="안 읽음"></span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
     var isUnread = (unread + pendN) > 0;
@@ -4780,7 +4780,6 @@
       state.draft.chatText = '';
       saveSoon(); render({ focusId: 'chatText', scrollBottom: true });
       var roomLabel = roomId === 'all' ? '전체 채팅방' : (roomId === 'approval' ? '결재 요청 방' : (isAiRoomId(roomId) ? 'AI 대화방' : '1:1 DM'));
-      toast(roomLabel + '에 보냈어! ' + (status === '완수 ✅' ? '' : '˙ᵕ˙'));
     }
     if (act === 'feed-post') { submitFeedPost(); }
   });
