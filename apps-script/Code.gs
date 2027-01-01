@@ -651,7 +651,7 @@ function addCalItem_(items, seen, it) {
   seen[key] = true;
   var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
   if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
-  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
+  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline','submitUrl'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
   items.push(out);
 }
 
@@ -721,6 +721,7 @@ function readDetailCalendar_(ss) {
       if (map.caption == null && h.indexOf('캡션(제미나이)') === 0) map.caption = c;
       if (map.guideline == null && h.indexOf('상세 가이드라인') === 0) map.guideline = c;
       if (map.folderUrl == null && h.indexOf('폴더') >= 0) map.folderUrl = c;
+      if (map.submitUrl == null && h.indexOf('제출링크') >= 0) map.submitUrl = c;
     }
     if (map.title != null && map.date != null) { headerRow = r; col = map; }
   }
@@ -747,6 +748,7 @@ function readDetailCalendar_(ss) {
       caption: col.caption != null ? String(row[col.caption] || '').trim() : '',
       guideline: col.guideline != null ? String(row[col.guideline] || '').trim() : '',
       folderUrl: col.folderUrl != null ? extractUrl_(row[col.folderUrl]) : '',
+      submitUrl: col.submitUrl != null ? extractUrl_(row[col.submitUrl]) : '',
       thumb: col.thumb != null ? (extractUrl_(row[col.thumb]) || extractUrl_(formulas[i][col.thumb]) || richTextUrl_(richTexts[i][col.thumb])) : ''
     });
   }
