@@ -1480,7 +1480,7 @@
       var pend = apPendingCount();
       if (pend > 0 && !totalBadge) totalBadge = pend;
     }
-    if (unread > 0) badges += '<span class="room-unread-dot" aria-label="안 읽음"></span>';
+    if (unread > 0) badges += '<span class="room-unread-count" aria-label="안 읽음 ' + unread + '개">' + unread + '</span>';
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
     var isUnread = unread > 0;
