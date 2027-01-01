@@ -4383,14 +4383,18 @@
         function geo(qq){ return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq)).then(function(r){ return r.json(); }).then(function(a){ return a && a[0] ? { lng: a[0].lon, lat: a[0].lat, name: it.title } : null; }).catch(function(){ return null; }); }
         return geo(q).then(function(pt){ if (pt) return pt; var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').replace(/\s+\S+구\s+/, ' ').replace(/\s*\([^)]*\)/g, ''); return q2 && q2 !== q ? geo(q2) : null; });
       })).then(function(pts){
+        var missing = pts.filter(function(pt){ return !pt; }).length;
         pts = pts.filter(Boolean);
-        if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); toast('좌표를 못 찾아 네이버 검색으로 열었어요.'); return; }
+        if (missing) toast('좌표를 못 찾은 캠페인 ' + missing + '개는 동선에서 빠졌어요.');
+        if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); return; }
+        if (pts.length > 7) { toast('네이버 길찾기는 경유지 5개까지라 처음 7곳만 넣었어요.'); pts = pts.slice(0, 7); }
+        function seg(pt){ return pt.lng + ',' + pt.lat + ',' + encodeURIComponent(String(pt.name || '').replace(/[,\/:]/g, ' ')) + ',,'; }
         var start = pts[0];
         var dest = pts[pts.length - 1];
-        var vias = pts.slice(1, -1).slice(0, 5);
-        var url = 'nmap://route/car?slat=' + start.lat + '&slng=' + start.lng + '&sname=' + encodeURIComponent(start.name) + '&dlat=' + dest.lat + '&dlng=' + dest.lng + '&dname=' + encodeURIComponent(dest.name)
-          + vias.map(function(pt,i){ return '&v' + (i+1) + 'lat=' + pt.lat + '&v' + (i+1) + 'lng=' + pt.lng + '&v' + (i+1) + 'name=' + encodeURIComponent(pt.name); }).join('')
-          + '&appname=' + encodeURIComponent(location.href);
+        var vias = pts.slice(1, -1);
+        var url = pts.length === 1
+          ? 'https://map.naver.com/p/directions/-/' + seg(dest) + '/-/car'
+          : 'https://map.naver.com/p/directions/' + seg(start) + '/' + seg(dest) + '/' + (vias.length ? vias.map(seg).join(':') : '-') + '/car';
         if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
       });
       return;
