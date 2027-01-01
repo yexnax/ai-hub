@@ -314,7 +314,8 @@
     { key: 'feed', label: '📷 피드', short: '피드', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
-    { key: 'posted', label: '완료', short: '완료', icon: 'calendar' },
+    { key: 'posted', label: '피드', short: '피드', icon: 'calendar' },
+    { key: 'shorts', label: '숏폼', short: '숏폼', icon: 'film' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '⚙️ 연동·관리', short: '연동', icon: 'gear' }
   ];
@@ -1320,7 +1321,8 @@
     else if (tab === 'sync') html = syncHTML();
     else if (tab === 'edit') html = editHTML();
     else if (tab === 'calendar') html = calendarHTML();
-    else if (tab === 'posted') html = postedHTML();
+    else if (tab === 'posted') html = postedHTML('feed');
+    else if (tab === 'shorts') html = postedHTML('shorts');
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
     if (noteRuntime.open) renderNoteSheet();
@@ -4106,8 +4108,8 @@
       + '</section>'
       + src;
   }
-  function postedHTML() {
-    var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); })
+  function postedHTML(kind) {
+    var items = (state.cal.items || []).filter(function (it) { if (!/제출 완료|완료/.test(it.status || '')) return false; var short = /릴스|쇼츠|틱톡|샤오홍슈|숏폼|클립/.test((it.platform || '') + ' ' + (it.channel || '')); return kind === 'shorts' ? short : !short; })
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
     return '<section class="posted-grid">' + items.map(function (it) {
