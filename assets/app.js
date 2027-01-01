@@ -3430,13 +3430,13 @@
         its.forEach(function(it,i){
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var pin=L.divIcon({className:'rg-pin-wrap',html:'<button type="button" class="rg-pin" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-act="feed-open" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title)+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':''),iconSize:[40,40],iconAnchor:[20,20]});
-          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
+          (function(it){ L.marker([z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r],{icon:pin}).addTo(pinLayer).on('click',function(){ if (state.ui.routeMode) { state.ui.routeSel = state.ui.routeSel || {}; state.ui.routeSel[it.title] = !state.ui.routeSel[it.title]; saveSoon(); render(); return; } state.ui.feedOpenId = feedKeyOfCampaign(it); state.ui.feedNarrOpen = false; state.ui.feedCapOpen = false; render(); }); })(it);
         });
       });
       var sel2 = state.ui.routeSel || {};
       var chosen2 = (state.cal.items || []).filter(function(it){ return sel2[it.title] && calRegionKey(it); });
       if (chosen2.length > 1) {
-        var rest2 = chosen2.slice(), pts = [[37.54, 126.73]], cur2 = { lat: 37.54, lng: 126.73 };
+        var rest2 = chosen2.slice(), pts = [], cur2 = rgZoneByKey(calRegionKey(chosen2[0]));
         while (rest2.length) {
           var bi2 = 0, bd2 = 1e9;
           rest2.forEach(function(it, i){ var z2 = rgZoneByKey(calRegionKey(it)) || cur2; var d2 = Math.hypot(z2.lat-cur2.lat, z2.lng-cur2.lng); if (d2 < bd2) { bd2 = d2; bi2 = i; } });
@@ -3444,7 +3444,7 @@
           pts.push([zz2.lat, zz2.lng]); cur2 = zz2;
         }
         L.polyline(pts, { color: '#111', weight: 3 }).addTo(leafletMap);
-        pts.forEach(function(pt, i){ if (i) L.circleMarker(pt, { radius: 11, color: '#111', fillColor: '#fff', fillOpacity: 1 }).addTo(leafletMap).bindTooltip(String(i), { permanent: true, direction: 'center', className: 'route-num' }); });
+        pts.forEach(function(pt, i){ L.circleMarker(pt, { radius: 11, color: '#111', fillColor: '#fff', fillOpacity: 1 }).addTo(leafletMap).bindTooltip(String(i+1), { permanent: true, direction: 'center', className: 'route-num' }); });
         leafletMap.fitBounds(pts, { padding: [40, 40] });
       }
       setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); },50);
@@ -3591,27 +3591,11 @@
       + '</section>';
   }
   function routePlannerHTML() {
-    var items = (state.cal.items || []).filter(function (it) { return !isCancelledCampaign(it) && calRegionKey(it); });
     var sel = state.ui.routeSel || {};
-    var chosen = items.filter(function (it) { return sel[it.title]; });
-    var plan = '';
-    if (chosen.length > 1) {
-      var rest = chosen.slice(), order = [], cur = { lat: 37.54, lng: 126.73 };
-      while (rest.length) {
-        var bi = 0, bd = 1e9;
-        rest.forEach(function (it, i) { var z = rgZoneByKey(calRegionKey(it)) || cur; var d = Math.hypot(z.lat - cur.lat, z.lng - cur.lng); if (d < bd) { bd = d; bi = i; } });
-        var next = rest.splice(bi, 1)[0]; order.push(next); cur = rgZoneByKey(calRegionKey(next)) || cur;
-      }
-      var t = 11 * 60;
-      plan = '<ol class="route-plan">' + order.map(function (it) {
-        var hh = String(Math.floor(t / 60)).padStart(2, '0'), mm = String(t % 60).padStart(2, '0'); t += 150;
-        return '<li><strong>' + hh + ':' + mm + '</strong> ' + esc(it.title) + ' <span>' + esc(it.address || it.region || '') + '</span></li>';
-      }).join('') + '</ol><p class="route-note">인천 계산역 출발 기준, 촬영 1시간 30분 + 이동 1시간으로 잡은 간단 스케줄이에요.</p>';
-    }
-    return '<section class="route-box"><h2>동선 짜기</h2><p>한 번에 갈 캠페인을 선택하면 최적 순서와 간단한 스케줄을 알려드려요.</p>'
-      + items.map(function (it) {
-        return '<label class="route-item"><input type="checkbox" data-route="' + esc(it.title) + '"' + (sel[it.title] ? ' checked' : '') + '> ' + esc(it.title) + ' <span>' + esc(calRegionKey(it)) + '</span></label>';
-      }).join('') + plan + '</section>';
+    var chosen = Object.keys(sel).filter(function(k){ return sel[k]; });
+    return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 선택 중 · 핀을 눌러 선택' : '동선 짜기') + '</button>'
+      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : '<span>지도 핀을 눌러 선택하면 선으로 이어져요</span>')
+      + '</div>';
   }
   function calItemsOn(dateKey) {
     return calVisibleItems().filter(function (x) { return x.date === dateKey; });
@@ -4295,6 +4279,8 @@
       state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
       state.ui.profileEditing = false; saveSoon(); render(); return;
     }
+    if (act === 'route-mode') { state.ui.routeMode = !state.ui.routeMode; render(); return; }
+    if (act === 'route-clear') { state.ui.routeSel = {}; saveSoon(); render(); return; }
     if (act === 'profile-posted') { var ph = document.querySelector('.posted-history'); if (ph) ph.scrollIntoView({ behavior: 'smooth' }); return; }
     if (act === 'profile-active') { state.ui.tab = 'calendar'; try { history.pushState({ tab: 'calendar' }, '', '#calendar'); } catch (e) {} render(); return; }
     if (act === 'memo-del') { state.ui.memos = (state.ui.memos || []).filter(function(m){ return String(m.ts) !== el.getAttribute('data-ts'); }); saveSoon(); render(); return; }
