@@ -4131,14 +4131,15 @@
     var moreN = groups.slice(3).reduce(function (a, g) { return a + g.n; }, 0);
     var dots = shown.map(function (g) { return '<span class="mc-p tone-' + g.tone + '">' + g.n + '</span>'; }).join('');
     if (moreN) dots += '<span class="mc-p more">+' + moreN + '</span>';
-    var chips = its.slice(0, 4).map(function (it) {
+    var activeIts = its.filter(function(it){ return !/제출 완료|완료|취소/.test(it.status || ''); });
+    var chips = activeIts.slice(0, 4).map(function (it) {
       var tone = calTone(it.status);
       return '<button type="button" class="mc-chip" style="border-left:3px solid ' + (CAT_COLORS[catOf(it)] || '#111') + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" title="' + esc((it.brand ? it.brand + ' · ' : '') + it.title + (it.status ? ' · ' + it.status : '')) + '">'
         + '<span class="mc-chip-top">' + (it.status ? '<i class="mc-dot tone-' + tone + '"></i>' : '') + (it.brand ? '<span class="mc-chip-brand">' + esc(it.brand) + '</span>' : '') + '</span>'
         + '<span class="mc-chip-title">' + esc(it.title) + '</span>'
         + '</button>';
     }).join('');
-    var moreC = its.length > 4 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (its.length - 4) + '건 더</button>' : '';
+    var moreC = activeIts.length > 4 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (activeIts.length - 4) + '건 더</button>' : '';
     var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
     return '<div class="' + cls + '">'
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
