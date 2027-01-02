@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 132;
+  var APP_VERSION = 133;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '132';
+  var APP_VERSION = '133';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -3876,8 +3876,14 @@
       });
       var home = homeLoad();
       if (home && isFinite(home.lat) && isFinite(home.lng)) {
-        var homePin = { content: '<div class="rg-home-pin" title="집"><span>집</span></div>', size: new naver.maps.Size(36, 36), anchor: new naver.maps.Point(18, 18) };
-        rgOverlays.push(new naver.maps.Marker({ position: new naver.maps.LatLng(home.lat, home.lng), map: naverMap, icon: homePin, title: '집', zIndex: 200 }));
+        pinPts['집'] = [home.lat, home.lng];
+        var homeChecked = state.ui.routeMode && state.ui.routeSel && state.ui.routeSel['집'];
+        var homePin = { content: '<div class="rg-home-pin' + (homeChecked ? ' checked' : '') + '" title="집"><span>집</span>' + (state.ui.routeMode ? '<span class="rg-check">' + (homeChecked ? '✓' : '') + '</span>' : '') + '</div>', size: new naver.maps.Size(44, 44), anchor: new naver.maps.Point(22, 22) };
+        var homeMarker = new naver.maps.Marker({ position: new naver.maps.LatLng(home.lat, home.lng), map: naverMap, icon: homePin, title: '집', zIndex: 200 });
+        rgOverlays.push(homeMarker);
+        naver.maps.Event.addListener(homeMarker, 'click', function () {
+          if (state.ui.routeMode) { routeToggle('집'); saveSoon(); render(); }
+        });
       }
       var sel2 = state.ui.routeSel || {};
       var order2 = (state.ui.routeOrder || []).filter(function(t){ return sel2[t] && pinPts[t]; });
@@ -3885,7 +3891,7 @@
       if (state.ui.routeMode && order2.length > 1) {
         function dist2(a,b){ var x=pinPts[a],y=pinPts[b]; return Math.hypot(x[0]-y[0],x[1]-y[1]); }
         function routeLen(arr){ var n=0; for(var i=1;i<arr.length;i++) n+=dist2(arr[i-1],arr[i]); return n; }
-        var rest=order2.slice(1), eff=[order2[0]];
+        var startT = order2.indexOf('집') >= 0 ? '집' : order2[0]; var rest=order2.filter(function(t){ return t !== startT; }), eff=[startT];
         while(rest.length){
           var cur=eff[eff.length-1], bi=0, bd=1e9;
           rest.forEach(function(t,i){ var d=dist2(cur,t); if(d<bd){bd=d;bi=i;} });
@@ -4826,7 +4832,7 @@
       var selN = state.ui.routeSel || {};
       var orderN = (state.ui.routeOrder || []).filter(function(k){ return selN[k]; });
       if (!orderN.length) orderN = Object.keys(selN).filter(function(k){ return selN[k]; });
-      var itemsN = orderN.map(function(k){ var cands = (state.cal.items || []).filter(function(it){ return it.title === k; }); return cands.filter(function(it){ return it.address; })[0] || cands[0] || { title: k }; });
+      var itemsN = orderN.map(function(k){ if (k === '집') { var h = homeLoad(); return { title: '집', address: h && h.address ? h.address : '' }; } var cands = (state.cal.items || []).filter(function(it){ return it.title === k; }); return cands.filter(function(it){ return it.address; })[0] || cands[0] || { title: k }; });
       var winN = window.open('', '_blank');
       function finishRoute(opened) {
         if (!opened) { toast('새 창이 막혔어요. 팝업을 허용하고 다시 눌러주세요.'); return; }
