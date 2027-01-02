@@ -31,9 +31,9 @@ if(mf==='plat'){plat=b.getAttribute('data-id');feed();return;}
 if(mf==='filt'){filt=b.getAttribute('data-id');feed();return;}
 if(mf==='add'){var t=document.getElementById('mf-text'),au=document.getElementById('mf-author');if(!t||!t.value.trim())return;var s=st();var p=s.ui.profile;p.memoData=p.memoData||{rooms:{}};var r=p.memoData.rooms=p.memoData.rooms||{};r[room]=r[room]||[];r[room].push({author:au?au.value:'예나님',text:t.value.trim(),time:new Date().toLocaleString('ko-KR')});try{localStorage.setItem('yexna_ai_hub_v1',JSON.stringify(s));}catch(e){}memo();return;}
 var label=(b.getAttribute('aria-label')||'')+' '+b.textContent;
-if(label.indexOf('메모장')>=0)setTimeout(memo,50);
+if(label.indexOf('메모장')>=0){memo();setTimeout(memo,300);setTimeout(memo,1000);}
 else if(label.indexOf('플랫폼 피드')>=0||label.trim().endsWith('피드'))setTimeout(feed,50);
 });
 if(location.hash==='#memo')setTimeout(memo,300);
-if(location.hash==='#platform')setTimeout(feed,300);
+if(location.hash==='#platform'){setTimeout(feed,300);setTimeout(feed,1000);setTimeout(feed,2000);}
 })();
