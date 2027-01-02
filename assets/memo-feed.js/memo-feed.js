@@ -5,7 +5,7 @@ function st(){try{var a=window.__AI_HUB__&&window.__AI_HUB__.getState&&window.__
 function av(m){return '<span style="width:48px;height:48px;border-radius:50%;background:'+m[2]+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">'+esc(m[1])+'</span>';}
 var room='',plat='instagram',filt='all';
 function memo(){
-var s=st();if(!s)return;var p=s.ui.profile=s.ui.profile||{};p.memoData=p.memoData||{rooms:{}};var r=p.memoData.rooms=p.memoData.rooms||{};
+var s=st()||{};s.ui=s.ui||{};var p=s.ui.profile=s.ui.profile||{};p.memoData=p.memoData||{rooms:{}};var r=p.memoData.rooms=p.memoData.rooms||{};
 var h='<h1>메모장</h1><p>예나님이 메모해줘라고 하신 내용을 뮤즈가 기재합니다. 채팅방이 아닙니다.</p>';
 if(!room){h+=[['전체 메모방','전체','#8b5cf6']].concat(MEMBERS).map(function(m){var a=r[m[0]]||[];return '<button data-mf="room" data-id="'+esc(m[0])+'" style="display:flex;gap:12px;align-items:center;width:100%;padding:14px;background:#fff;border:0;border-bottom:1px solid #eee;text-align:left">'+av(m)+'<span style="flex:1"><b>'+esc(m[0])+'</b><br><small>'+esc(a.length?a[a.length-1].text:'기재된 메모 없음')+'</small></span><small>'+a.length+'개</small></button>';}).join('');}
 else{var a=r[room]||[];h+='<button data-mf="back">← 목록</button><h2>'+esc(room)+'</h2>';
@@ -14,7 +14,7 @@ h+='<label>기재한 뮤즈</label><select id="mf-author" style="width:100%;padd
 document.getElementById('app').innerHTML=h;}
 function pf(it){var s=((it.platform||'')+' '+(it.postUrl||it.submitUrl||it.link||'')+' '+(it.category||'')).toLowerCase();if(s.indexOf('youtube')>=0||s.indexOf('youtu')>=0)return 'youtube';if(s.indexOf('tiktok')>=0)return 'tiktok';if(s.indexOf('naver')>=0||s.indexOf('클립')>=0)return 'clip';return 'instagram';}
 function feed(){
-var s=st();if(!s)return;var tabs=[['instagram','인스타그램'],['youtube','유튜브'],['tiktok','틱톡'],['clip','네이버 클립']];
+var s=st()||{};var tabs=[['instagram','인스타그램'],['youtube','유튜브'],['tiktok','틱톡'],['clip','네이버 클립']];
 var items=((s.cal&&s.cal.items)||[]).filter(function(it){return pf(it)===plat;});
 if(plat==='instagram'&&filt!=='all')items=items.filter(function(it){var x=(it.category||'')+(it.type||'');if(filt==='collab')return x.indexOf('협')>=0;if(filt==='reels')return x.indexOf('릴스')>=0;return x.indexOf('릴스')<0;});
 var h='<h1>피드</h1><p>플랫폼별로 따로 봅니다.</p><div>'+tabs.map(function(t){return '<button data-mf="plat" data-id="'+t[0]+'" style="padding:10px 14px;border-radius:999px;font-weight:'+(plat===t[0]?'800':'400')+'">'+t[1]+'</button>';}).join(' ')+'</div>';
