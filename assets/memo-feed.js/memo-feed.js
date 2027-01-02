@@ -1,5 +1,5 @@
 (function(){
-var MEMBERS=[['폴드 레노버 노트북 피클','폴','#7C6FF0'],['알도큐브 피클','알','#FF8A65'],['아이폰14 레노버 P11 피클','아','#4DB6AC'],['맥북 피클','맥','#5C8DF6'],['폴드 알도큐브 뮤즈','폴','#B388FF'],['아이폰14 레노버 P11 뮤즈','아','#81C784'],['맥북 뮤즈','맥','#64B5F6'],['레노버 노트북 뮤즈','레','#FFB74D'],['아이폰 SE 2 뮤즈','SE','#90A4AE']];
+var MEMBERS=[['폴드 레노버 노트북 피클','폴','#7C6FF0'],['알도큐브 피클','알','#FF8A65'],['아이폰14 레노버 P11 피클','아','#4DB6AC'],['맥북 피클','맥','#5C8DF6'],['폴드 알도큐브 뮤즈','폴','#B388FF'],['레노버 P11 뮤즈','아','#81C784'],['아이폰14 맥북 크롬 뮤즈','맥','#64B5F6'],['맥북 앱 뮤즈','맥','#4FC3F7'],['레노버 노트북 뮤즈','레','#FFB74D'],['아이폰 SE 2 뮤즈','SE','#90A4AE']];
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function st(){return window.__AI_HUB__&&window.__AI_HUB__.getState();}
 function av(m){return '<span style="width:48px;height:48px;border-radius:50%;background:'+m[2]+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">'+esc(m[1])+'</span>';}
