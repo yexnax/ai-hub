@@ -3906,6 +3906,7 @@
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
       + '<div class="rg-map-wrap"><div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
+      + (function(){ var selM = state.ui.routeSel || {}; var nM = Object.keys(selM).filter(function(k){ return selM[k]; }).length; return (state.ui.routeMode && nM) ? '<button type="button" class="rg-route-go" data-act="route-naver">네이버 지도에서 길찾기 · ' + nM + '개</button>' : ''; })()
       + '<button type="button" class="rg-route-fab' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 끝내기' : '동선 짜기') + '</button></div>'
       + '<div class="rg-geo-note">' + esc(geoNote) + '</div>'
       + homeBarHTML()
@@ -3923,7 +3924,7 @@
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
         + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
-        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 눌러도 체크는 그대로 남아요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 누르면 체크가 풀리고 처음 지도로 돌아가요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
       + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" class="route-clear-btn small" data-act="route-clear">전부 해제</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
@@ -4634,6 +4635,11 @@
       if (!orderN.length) orderN = Object.keys(selN).filter(function(k){ return selN[k]; });
       var itemsN = orderN.map(function(k){ var cands = (state.cal.items || []).filter(function(it){ return it.title === k; }); return cands.filter(function(it){ return it.address; })[0] || cands[0] || { title: k }; });
       var winN = window.open('', '_blank');
+      function finishRoute(opened) {
+        if (!opened) { toast('새 창이 막혔어요. 팝업을 허용하고 다시 눌러주세요.'); return; }
+        state.ui.routeSel = {}; state.ui.routeOrder = []; state.ui.routeMode = false;
+        saveSoon(); render();
+      }
       toast('경유지 ' + itemsN.length + '개 주소 찾는 중…');
       itemsN.reduce(function(chain, it){
         return chain.then(function(acc){
@@ -4649,7 +4655,7 @@
         var missing = pts.filter(function(pt){ return !pt; }).length;
         pts = pts.filter(Boolean);
         if (missing) toast('좌표를 못 찾은 캠페인 ' + missing + '개는 동선에서 빠졌어요.');
-        if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) winN.location = u0; else window.open(u0, '_blank', 'noopener'); return; }
+        if (!pts.length) { var q0 = String(itemsN[0].address || itemsN[0].place || itemsN[0].title || ''); var u0 = 'https://map.naver.com/p/search/' + encodeURIComponent(q0); if (winN) { winN.location = u0; finishRoute(true); } else finishRoute(!!window.open(u0, '_blank', 'noopener')); return; }
         if (pts.length > 7) { toast('네이버 길찾기는 경유지 5개까지라 처음 7곳만 넣었어요.'); pts = pts.slice(0, 7); }
         function seg(pt){ return pt.lng + ',' + pt.lat + ',' + encodeURIComponent(String(pt.name || '').replace(/[,\/:]/g, ' ')) + ',,'; }
         var start = pts[0];
@@ -4658,7 +4664,7 @@
         var url = pts.length === 1
           ? 'https://map.naver.com/p/directions/-/' + seg(dest) + '/-/car'
           : 'https://map.naver.com/p/directions/' + seg(start) + '/' + seg(dest) + '/' + (vias.length ? vias.map(seg).join(':') : '-') + '/car';
-        if (winN) winN.location = url; else window.open(url, '_blank', 'noopener');
+        if (winN) { winN.location = url; finishRoute(true); } else finishRoute(!!window.open(url, '_blank', 'noopener'));
       });
       return;
     }
