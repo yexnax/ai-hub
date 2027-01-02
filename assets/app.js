@@ -36,9 +36,9 @@
     { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈', short: '레노버 P11 뮤즈', ava: 'P11', color: '#E1306C', aliases: ['P11 뮤즈', '피11 뮤즈'] },
     { name: '아이폰14 맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14 맥북 크롬 뮤즈', short: '아이폰14 맥북 뮤즈', ava: '아뮤', color: '#C13584', aliases: ['아이폰14·맥북 크롬 뮤즈', '아이폰 14 맥북 크롬 뮤즈', '아이폰 14. 맥북 크롬 뮤즈'] },
     { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈', short: '맥북 앱 뮤즈', ava: '맥뮤', color: '#8E44AD' },
-    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '스프레드시트 관리자 · 시트 확인 · 아지트 관리', device: '레노버 노트북 뮤즈', short: '레노버 노트북 뮤즈', ava: '레뮤', color: '#D81B60' }
+    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '스프레드시트 관리자 · 시트 확인 · 아지트 관리 · 이메일 폴더링', device: '레노버 노트북 뮤즈', short: '레노버 노트북 뮤즈', ava: '레뮤', color: '#D81B60' }
   ];
-  MEMBERS.push({ name: '아이폰 SE 2 뮤즈', kind: 'muse', role: '뮤즈', device: '아이폰 SE 2 뮤즈', short: 'SE2 뮤즈', ava: 'SE', color: '#0EA5A4', aliases: ['아이폰SE2 뮤즈', '아이폰 SE2 뮤즈'] }); var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
+  MEMBERS.push({ name: '아이폰 SE 2 뮤즈', kind: 'muse', role: '담당 미정', device: '아이폰 SE 2 뮤즈', short: 'SE2 뮤즈', ava: 'SE', color: '#0EA5A4', aliases: ['아이폰SE2 뮤즈', '아이폰 SE2 뮤즈'] }); var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
   var AI_MEMBERS = MEMBERS.filter(function (m) { return m.kind !== 'owner'; });
   /* 이름 비교용 키: 'Y ' 접두(시트식)·공백·가운데점(·ㆍ•)…·마침표·쉼표를 모두 제거하고 소문자 */
   function nameKey(s) {
@@ -325,7 +325,7 @@
   var TABS = [
     { key: 'calendar', label: '캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'feed', label: '지도', short: '지도', icon: 'map' },
-    { key: 'chat', label: 'AI 실시간 채팅', short: 'AI 채팅', icon: 'chat' },
+    { key: 'chat', label: 'AI 업무판', short: 'AI 업무', icon: 'chat' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
     { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
@@ -1581,7 +1581,7 @@
   }
 
   function chatHTML() {
-    if (state.ui.chatView === 'room' && chatRuntime.roomOpened) return '<button class="btn ghost sm" data-act="room-back">‹ AI 업무판</button>' + chatRoomHTML(); return chatInboxHTML();
+    if (true) return aiWorkBoardHTML();
   }
 
   /* ── 💭 인스타 DM 메모(Notes) 트레이 (v1.5.3) ──
@@ -1632,7 +1632,8 @@
       + '</div>';
   }
 
-  function chatInboxHTML() {
+  function aiWorkBoardHTML() { var cards = AI_MEMBERS.map(function (m) { var msgs = roomMessages('dm:' + m.name); var last = msgs.length ? msgs[msgs.length - 1] : null; var pend = memberPendingApprovals(m.name); var status = pend.length ? '결정 필요' : (last && last.status ? last.status : '대기'); var now = last ? noteClean(last.text, 180) : '아직 기록된 업무 업데이트가 없어요.'; var blocked = pend.length ? pend.map(function (a) { return a.title; }).join(' · ') : '없음'; var updated = last ? fmtListTime(last.ts) : '기록 없음'; return '<article class="work-card"><div class="work-card-head"><span class="work-avatar" style="background:' + esc(m.color) + '">' + esc(m.short) + '</span><h3>' + esc(m.name) + '</h3><span class="work-status">' + esc(status) + '</span></div><dl><dt>담당 업무</dt><dd>' + esc(m.role) + '</dd><dt>지금 하는 일 · 최근 업무 업데이트</dt><dd>' + esc(now) + '</dd><dt>상태</dt><dd>' + esc(status) + '</dd><dt>마지막 업데이트</dt><dd>' + esc(updated) + '</dd><dt>막힌 점 / 결정 필요</dt><dd>' + esc(blocked) + '</dd></dl></article>'; }).join(''); return '<section class="work-board"><h2>AI 업무판</h2><p class="work-intro">채팅방이 아니라, 전체 AI ' + AI_MEMBERS.length + '명의 담당 업무와 진행 상태를 확인하는 업무 목록입니다.</p><div class="work-grid">' + cards + '</div><p class="work-note">제미나이 AI 실시간 채팅은 이 업무판과 분리된 별도 기능입니다.</p></section>'; }
+function chatInboxHTML() {
     var total = state.chat.length;
     var done = chatDoneCount();
     var pct = total ? Math.round((done / total) * 100) : 0;
@@ -2698,8 +2699,8 @@ function profileStamp(p) { if (!p) return 0; if (p.updatedAt) return Number(p.up
 var profileShrinkBusy = false;
 function profileForSync() { var p = state.ui.profile || {}; var stamp = profileStamp(p); if (!stamp) return null; if (p.photo && p.photo.length > 70000 && !profileShrinkBusy) { profileShrinkBusy = true; shrinkPhotoDataUrl(p.photo, function (small) { profileShrinkBusy = false; if (small && small.length < (state.ui.profile.photo || '').length) { state.ui.profile.photo = small; touchProfile(); markDirty(); render(); } }); } return { name: p.name || '', bio: p.bio || '', photo: p.photo || '', updatedAt: stamp }; }
 function reservationsForSync() { var m = reserveMap(); var stamp = Number(state.ui.visitReservationsUpdatedAt) || 0; if (!stamp && !Object.keys(m).length) return null; return { items: m, updatedAt: stamp || 1 }; }
-function applySyncedProfile(p) { if (!p || profileStamp(p) <= profileStamp(state.ui.profile)) return false; state.ui.profile = { name: p.name || '한예나', bio: p.bio || '', photo: p.photo || '', updatedAt: Number(p.updatedAt) || 1 }; return true; }
-function applySyncedReservations(r) { if (!r || !r.items || typeof r.items !== 'object') return false; var stamp = Number(r.updatedAt) || 0; if (stamp <= (Number(state.ui.visitReservationsUpdatedAt) || 0)) return false; state.ui.visitReservations = r.items; state.ui.visitReservationsUpdatedAt = stamp; return true; }
+function applySyncedProfile(p) { if (!p || profileStamp(p) <= profileStamp(state.ui.profile)) return false; state.ui.profile = { narrData: p.narrData || state.ui.profile.narrData || {}, name: p.name || '한예나', bio: p.bio || '', photo: p.photo || '', updatedAt: Number(p.updatedAt) || 1 }; return true; }
+function applySyncedReservations(r) { if (!r || !r.items || typeof r.items !== 'object') return false; var stamp = Number(r.updatedAt) || 0; if (!window.__aihubGuest && Object.keys(reserveMap()).length && stamp <= (Number(state.ui.visitReservationsUpdatedAt) || 0)) return false; state.ui.visitReservations = r.items; state.ui.visitReservationsUpdatedAt = stamp; return true; }
 function applySyncedExtras(res) { if (!res) return; var changed = false; try { changed = applySyncedProfile(res.profile) || changed; } catch (e) {} try { changed = applySyncedReservations(res.visitReservations) || changed; } catch (e) {} if (changed) { saveSoon(); render(); } }
 function touchProfile() { var p = state.ui.profile || {}; p.updatedAt = Date.now(); state.ui.profile = p; }
 function shrinkPhotoDataUrl(src, cb) {
@@ -2723,6 +2724,12 @@ function shrinkPhotoDataUrl(src, cb) {
   img.onerror = function () { cb(src); };
   img.src = src;
 }
+function narrEntry(key, create) { if (!state.ui.profile.narrData) state.ui.profile.narrData = {}; if (create && !state.ui.profile.narrData[key]) state.ui.profile.narrData[key] = { sets: [], selected: null }; return state.ui.profile.narrData[key] || { sets: [], selected: null }; }
+function narrSeedSet(it, narr, cap) { return (narr || cap) ? { v: 1, ts: 0, items: [{ taste: '기존', title: it.title || '', narration: narr || '', caption: cap || '' }] } : null; }
+function narrCardHTML(key, set, item, selected, pinned) { var sel = selected && selected.v === set.v && selected.taste === item.taste; return '<article class="narr-card taste-' + esc(item.taste) + (sel ? ' is-selected' : '') + '"><div class="narr-card-head"><span class="narr-taste">' + esc(item.taste) + '</span><span class="narr-ver">버전 ' + set.v + ' 세트</span>' + (sel ? '<span class="narr-selected-badge">✓ 선택됨</span>' : '') + '</div><h4>' + esc(item.title || '후킹 제목 없음') + '</h4><div class="narr-label">내레이션</div><p class="narr-text">' + esc(item.narration || '') + '</p><div class="narr-label">캡션</div><p class="narr-text">' + esc(item.caption || '') + '</p><div class="narr-actions">' + (pinned ? '' : '<button type="button" class="btn primary narr-select-btn" data-act="narr-select" data-key="' + esc(key) + '" data-v="' + set.v + '" data-taste="' + esc(item.taste) + '">' + (sel ? '✓ 이 내레이션으로 선택됨' : '이 내레이션으로 선택') + '</button>') + '<button type="button" class="btn ghost narr-copy-btn" data-act="narr-copy" data-key="' + esc(key) + '" data-v="' + set.v + '" data-taste="' + esc(item.taste) + '" data-kind="narration">내레이션 복사</button><button type="button" class="btn ghost narr-copy-btn" data-act="narr-copy" data-key="' + esc(key) + '" data-v="' + set.v + '" data-taste="' + esc(item.taste) + '" data-kind="caption">캡션 복사</button></div></article>'; }
+function narrSetsHTML(c, it, narr, cap) { var key = c.key; var entry = narrEntry(key, false); var sets = (entry.sets && entry.sets.length) ? entry.sets : (narrSeedSet(it, narr, cap) ? [narrSeedSet(it, narr, cap)] : []); var selected = entry.selected || null; var pinned = ''; if (selected) { for (var i = 0; i < sets.length; i++) { var found = (sets[i].items || []).filter(function (x) { return sets[i].v === selected.v && x.taste === selected.taste; })[0]; if (found) pinned = '<section class="narr-pinned"><h3>📌 선택된 내레이션</h3>' + narrCardHTML(key, sets[i], found, selected, true) + '</section>'; } } var body = sets.map(function (set) { return '<section class="narr-set"><div class="narr-set-head"><h3>버전 ' + set.v + ' 세트</h3><span>' + (set.ts ? new Date(set.ts).toLocaleString('ko-KR') : '기존 내레이션') + '</span></div><div class="narr-grid">' + (set.items || []).map(function (item) { return narrCardHTML(key, set, item, selected, false); }).join('') + '</div></section>'; }).join(''); var loading = state.ui.narrLoading === key; return '<section class="narr-versions"><div class="narr-versions-head"><h3>🎙 내레이션 · 캡션 버전</h3><button type="button" class="btn primary narr-next-btn" data-act="narr-next" data-key="' + esc(key) + '"' + (loading ? ' disabled' : '') + '>' + (loading ? '새 버전 만드는 중…' : '다음 버전 보기') + '</button></div><p class="narr-help">한 번 요청하면 순한맛 · 중간맛 · 매운맛 한 세트가 새로 쌓입니다. 예전 세트는 사라지지 않아요.</p>' + pinned + (body || '<p class="narr-empty">아직 내레이션이 없어요. 다음 버전 보기를 눌러 첫 세트를 만들어보세요.</p>') + '</section>'; }
+function narrMaterializeSeed(key) { var entry = narrEntry(key, true); if (!entry.sets.length) { var it = findCalItemByKey(key); var seed = it ? narrSeedSet(it, it.narration, it.caption) : null; if (seed) entry.sets.push(seed); } return entry; }
+function requestNarrNextSet(key) { var gk = (typeof geminiKey === 'function') ? geminiKey() : ''; if (!gk) { toast('제미나이 키를 먼저 연결하면 다음 버전을 만들 수 있어요.'); return; } var it = findCalItemByKey(key) || {}; var entry = narrMaterializeSeed(key); var nextV = entry.sets.reduce(function (m, s) { return Math.max(m, s.v || 0); }, 0) + 1; state.ui.narrLoading = key; render(); var info = JSON.stringify({ title: it.title || '', store: it.store || '', benefit: it.benefit || '', desc: it.desc || it.description || '', narration: it.narration || '', caption: it.caption || '' }); var prompt = '프롬프트 강력 버전 v2. 광고 릴스 다이렉트 리스폰스용 내레이션과 캡션을 만들어라. 후킹 후보 10개를 내부적으로 만든 뒤 가장 강한 것만 선택하라. 후킹 공식은 손해·경고 / 반전·대비 / 내부자 정보 / 실수 지적 / 결과 먼저 중 캠페인에 맞는 것을 쓴다. 구조: 0~3초 후킹, 3~10초 문제와 손해, 중간 증거, 뒤쪽 반전, 마지막 저장·공유·리포스트 이유. 약한 말 금지, 지어내기 금지, 주어진 캠페인 정보에 없는 사실·수치·혜택을 만들지 마라. 순한맛·중간맛·매운맛은 강도 차이로 한 세트씩, 총 세 가지를 출력하라. 반드시 JSON만 출력: {"items":[{"taste":"순한맛","title":"후킹 제목","narration":"내레이션","caption":"캡션"},{"taste":"중간맛","title":"후킹 제목","narration":"내레이션","caption":"캡션"},{"taste":"매운맛","title":"후킹 제목","narration":"내레이션","caption":"캡션"}]} 캠페인 정보: ' + info; fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(gk), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) }).then(function (r) { return r.json(); }).then(function (j) { var text = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('') : ''; var parsed = JSON.parse(text.replace(/```json|```/g, '').trim()); var items = (parsed.items || []).filter(function (x) { return x && x.taste; }); if (items.length !== 3) throw new Error('세트 형식 오류'); entry.sets.push({ v: nextV, ts: Date.now(), items: items }); state.ui.narrLoading = null; touchProfile(); saveSoon(); render(); toast('버전 ' + nextV + ' 세트가 쌓였어요!'); }).catch(function () { state.ui.narrLoading = null; render(); toast('새 버전을 만들지 못했어요. 키와 연결을 확인해주세요.'); }); }
 function feedSheetHTML() {
     var key = state.ui.feedOpenId;
     if (!key) return '';
@@ -2803,14 +2810,14 @@ function feedSheetHTML() {
         + ((it.channel || parsePlatform(it.platform).channel) ? '<span class="fd-chip">' + esc(it.channel || parsePlatform(it.platform).channel) + '</span>' : '')
         + (it.provision ? '<span class="fd-chip">' + esc(it.provision) + '</span>' : '')
         + '</div>'
-        + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
-        + (narr && state.ui.feedNarrOpen
+        + '<div class="fd-sheet-acts">' + folderHTML + mapHTML + '</div>'
+        + (false && narr && state.ui.feedNarrOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>내레이션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
           : '')
-        + (cap && state.ui.feedCapOpen
+        + (false && cap && state.ui.feedCapOpen
           ? '<div class="fd-narr"><div class="fd-narr-head"><strong>캡션·블로그 글</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
           : '')
-        + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
+        + narrSetsHTML(c, it, narr, cap) + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
         + '</div>';
     }
     return '<div class="fd-sheet-wrap"><div class="fd-sheet-ov" data-act="feed-close" aria-hidden="true"></div><div class="fd-sheet" role="dialog" aria-modal="true" aria-label="캠페인 상세">' + inner + '</div></div>';
@@ -4912,9 +4919,9 @@ function feedSheetHTML() {
   function calSheetHTML(src) {
     var v = calViewState();
     var todayKey = fmtYmd(new Date());
-    var firstDow = (new Date(v.year, v.month - 1, 1).getDay() + 6) % 7; /* 월요일 시작 */
+    var firstDow = new Date(v.year, v.month - 1, 1).getDay(); /* 일요일 시작 */
     var days = new Date(v.year, v.month, 0).getDate();
-    var wds = ['월', '화', '수', '목', '금', '토', '일'];
+    var wds = ['일', '월', '화', '수', '목', '금', '토'];
     var cells = wds.map(function (w, i) { return '<div class="mc-wd' + (i >= 5 ? ' wknd' : '') + '">' + w + '</div>'; }).join('');
     for (var b = 0; b < firstDow; b++) cells += '<div class="mc-blank" aria-hidden="true"></div>';
     var monthItems = [];
@@ -4954,7 +4961,7 @@ function feedSheetHTML() {
     /* 게시 달력은 캠페인 마감일(it.date)이 아니라 실제 업로드일(postedDate) 기준. 게시일 데이터가 없으면 표시하지 않음. */
   var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && calParseYmd(it.postedDate || ''); })
     .map(function (it) { var c = Object.assign({}, it); c.date = calParseYmd(it.postedDate).key; c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; });
-    var undated = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && !calParseYmd(it.postedDate || '') && (it.postUrl || it.submitUrl || it.link); }).map(function (it) { var c = Object.assign({}, it); c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; }); if (!items.length) { var _now = new Date(), _y = _now.getFullYear(), _mo = _now.getMonth() + 1, _fd = (new Date(_y, _mo - 1, 1).getDay() + 6) % 7, _days = new Date(_y, _mo, 0).getDate(), _cells = ['월','화','수','목','금','토','일'].map(function (w) { return '<div class="posted-wd">' + w + '</div>'; }).join(''); for (var _b = 0; _b < _fd; _b++) _cells += '<div class="posted-day blank"></div>'; for (var _d = 1; _d <= _days; _d++) _cells += '<div class="posted-day"><span class="posted-dnum">' + _d + '</span></div>'; return '<section class="posted-month"><h3 class="posted-month-title">' + _y + '년 ' + _mo + '월</h3><div class="posted-cal">' + _cells + '</div></section>' + (undated.length ? '<section class="posted-month"><h3 class="posted-month-title">게시일 미기록 · 게시 링크 있음 ' + undated.length + '개</h3><p class="cs-hint">실제 업로드일이 시트에 없어 달력 날짜에는 올리지 않았어요. 누르면 게시 링크로 가요.</p><div class="posted-reels">' + undated.map(reel).join('') + '</div></section>' : '<div class="empty">실제 게시일 데이터가 있는 콘텐츠가 아직 없어요. 게시 달력은 캠페인 마감일이 아니라 실제 업로드한 날짜로만 표시해요.</div>'); }
+    var undated = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && !calParseYmd(it.postedDate || '') && (it.postUrl || it.submitUrl || it.link); }).map(function (it) { var c = Object.assign({}, it); c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; }); if (!items.length) { var _now = new Date(), _y = _now.getFullYear(), _mo = _now.getMonth() + 1, _fd = new Date(_y, _mo - 1, 1).getDay(), _days = new Date(_y, _mo, 0).getDate(), _cells = ['일','월','화','수','목','금','토'].map(function (w) { return '<div class="posted-wd">' + w + '</div>'; }).join(''); for (var _b = 0; _b < _fd; _b++) _cells += '<div class="posted-day blank"></div>'; for (var _d = 1; _d <= _days; _d++) _cells += '<div class="posted-day"><span class="posted-dnum">' + _d + '</span></div>'; return '<section class="posted-month"><h3 class="posted-month-title">' + _y + '년 ' + _mo + '월</h3><div class="posted-cal">' + _cells + '</div></section>' + (undated.length ? '<section class="posted-month"><h3 class="posted-month-title">게시일 미기록 · 게시 링크 있음 ' + undated.length + '개</h3><p class="cs-hint">실제 업로드일이 시트에 없어 달력 날짜에는 올리지 않았어요. 누르면 게시 링크로 가요.</p><div class="posted-reels">' + undated.map(reel).join('') + '</div></section>' : '<div class="empty">실제 게시일 데이터가 있는 콘텐츠가 아직 없어요. 게시 달력은 캠페인 마감일이 아니라 실제 업로드한 날짜로만 표시해요.</div>'); }
     function reel(it) {
       var yt = (it.submitUrl||'').match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/);
       var ig = (it.submitUrl||'').match(/instagram\.com\/(?:reel|p)\/([\w-]+)/);
@@ -4970,9 +4977,9 @@ function feedSheetHTML() {
     months.sort().reverse();
     return months.map(function (mp) {
       var y = Number(mp.slice(0, 4)), mo = Number(mp.slice(5, 7));
-      var firstDow = (new Date(y, mo - 1, 1).getDay() + 6) % 7;
+      var firstDow = new Date(y, mo - 1, 1).getDay();
       var days = new Date(y, mo, 0).getDate();
-      var cells = ['월','화','수','목','금','토','일'].map(function (w) { return '<div class="posted-wd">' + w + '</div>'; }).join('');
+      var cells = ['일','월','화','수','목','금','토'].map(function (w) { return '<div class="posted-wd">' + w + '</div>'; }).join('');
       for (var b = 0; b < firstDow; b++) cells += '<div class="posted-day blank"></div>';
       for (var d = 1; d <= days; d++) {
         var key = y + '-' + pad2(mo) + '-' + pad2(d);
@@ -5349,7 +5356,10 @@ function feedSheetHTML() {
     if (act === 'feed-narr-toggle') { var sc1 = document.querySelector('.fd-sheet'); var y1 = sc1 ? sc1.scrollTop : 0; state.ui.feedNarrOpen = !state.ui.feedNarrOpen; saveSoon(); render(); var ns1 = document.querySelector('.fd-sheet'); if (ns1) { ns1.scrollTop = y1; requestAnimationFrame(function(){ ns1.scrollTop = y1; }); } return; }
     if (act === 'feed-cap-toggle') { var sc2 = document.querySelector('.fd-sheet'); var y2 = sc2 ? sc2.scrollTop : 0; state.ui.feedCapOpen = !state.ui.feedCapOpen; saveSoon(); render(); var ns2 = document.querySelector('.fd-sheet'); if (ns2) { ns2.scrollTop = y2; requestAnimationFrame(function(){ ns2.scrollTop = y2; }); } return; }
     if (act === 'feed-copy-cap') { var cit = findCalItemByKey(el.getAttribute('data-key')); if (cit && cit.caption) copyText(cit.caption).then(function (ok) { toast(ok ? '캡션을 복사했어!' : '복사가 막혔어요.'); }); return; }
-    if (act === 'feed-copy-narr') {
+    if (act === 'narr-next') { requestNarrNextSet(el.getAttribute('data-key')); return; }
+if (act === 'narr-select') { var nkey = el.getAttribute('data-key'); var nentry = narrMaterializeSeed(nkey); nentry.selected = { v: Number(el.getAttribute('data-v')), taste: el.getAttribute('data-taste') }; touchProfile(); saveSoon(); render(); toast('선택된 내레이션을 맨 위에 고정했어요!'); return; }
+if (act === 'narr-copy') { var ckey = el.getAttribute('data-key'); var centry = narrMaterializeSeed(ckey); var cset = centry.sets.filter(function (s) { return s.v === Number(el.getAttribute('data-v')); })[0]; var citem = cset ? (cset.items || []).filter(function (x) { return x.taste === el.getAttribute('data-taste'); })[0] : null; var ckind = el.getAttribute('data-kind'); if (citem && citem[ckind]) copyText(citem[ckind]).then(function (ok) { toast(ok ? '복사했어요!' : '복사가 막혔어요.'); }); return; }
+if (act === 'feed-copy-narr') {
       var nk = el.getAttribute('data-key');
       var nit = findCalItemByKey(nk);
       if (!nit || !nit.narration) return;

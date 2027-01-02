@@ -131,7 +131,7 @@
     return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function inviteLink(token) {
-    return location.origin + location.pathname + '?v=148#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
+    return location.origin + location.pathname + '?v=149#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
   }
   function fmtDate(s) { if (!s) return '무기한'; var d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('ko-KR') + '까지'; }
   function createInvite(panel, label, days) {
