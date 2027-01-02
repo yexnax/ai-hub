@@ -34,6 +34,6 @@ var label=(b.getAttribute('aria-label')||'')+' '+b.textContent;
 if(label.indexOf('AI 업무')>=0){work();setTimeout(work,300);setTimeout(work,1000);}else if(label.indexOf('메모장')>=0){memo();setTimeout(memo,300);setTimeout(memo,1000);}
 else if(label.indexOf('플랫폼 피드')>=0||label.trim().endsWith('피드'))setTimeout(feed,50);
 });
-setInterval(function(){var a=document.getElementById('app');if(location.hash==='#chat'&&a&&a.textContent.indexOf('막힌 점')>=0)work();if(location.hash==='#memo'&&a&&a.textContent.indexOf('memoHTML is not defined')>=0)memo();if(location.hash==='#platform'&&a&&a.textContent.indexOf('platformFeedHTML is not defined')>=0)feed();},700); if(location.hash==='#memo')setTimeout(memo,300);
+setInterval(function(){var a=document.getElementById('app');if(a&&a.textContent.indexOf('막힌 점 / 결정 필요')>=0)work();if(location.hash==='#memo'&&a&&a.textContent.indexOf('memoHTML is not defined')>=0)memo();if(location.hash==='#platform'&&a&&a.textContent.indexOf('platformFeedHTML is not defined')>=0)feed();},700); if(location.hash==='#memo')setTimeout(memo,300);
 if(location.hash==='#platform'){setTimeout(feed,300);setTimeout(feed,1000);setTimeout(feed,2000);}
 })();
