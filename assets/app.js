@@ -3900,7 +3900,8 @@
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
-      + '<div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
+      + '<div class="rg-map-wrap"><div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
+      + '<button type="button" class="rg-route-fab' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 끝내기' : '동선 짜기') + '</button></div>'
       + '<div class="rg-geo-note">' + esc(geoNote) + '</div>'
       + homeBarHTML()
       + '<div class="rg-legend">' + chips + '</div>'
