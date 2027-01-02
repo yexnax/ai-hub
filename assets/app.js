@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 135;
+  var APP_VERSION = 136;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '135';
+  var APP_VERSION = '136';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -685,11 +685,14 @@
       action: 'sync', key: readApiKey(), client: 'ai-hub-web', appVersion: APP_VERSION,
       syncedAt: new Date().toISOString(),
       chat: state.chat,
-      approvals: approvalSyncArray()
+      approvals: approvalSyncArray(),
+      profile: profileForSync(),
+      visitReservations: reservationsForSync()
     }).then(function (data) {
       if (!data || data.ok !== true) throw apiError(data);
       if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
       if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
+      applySyncedExtras(data);
       state.sync.lastSync = new Date().toISOString();
       state.sync.dirty = 0;
       state.sync.lastMsg = '동기화 완료 ✅ ' + (data.message || ('채팅 ' + state.chat.length + ' · 결재 ' + allApprovals().length + '건'));
@@ -1314,7 +1317,7 @@
     var inp = e.target;
     if (inp && inp.hasAttribute && inp.hasAttribute('data-profile-photo') && inp.files && inp.files[0]) {
       var rd = new FileReader();
-      rd.onload = function () { state.ui.profile = Object.assign({}, state.ui.profile || {}, { photo: rd.result }); saveSoon(); render(); };
+      rd.onload = function () { shrinkPhotoDataUrl(String(rd.result || ''), function (small) { state.ui.profile = Object.assign({}, state.ui.profile || {}, { photo: small }); touchProfile(); markDirty(); render(); toast('프로필 사진을 저장했어요. 다른 기기에도 동기화돼요.'); }); };
       rd.readAsDataURL(inp.files[0]);
     }
   });
@@ -2674,7 +2677,53 @@
       + '<button type="button" class="fd-sheet-btn" data-act="visit-save" data-key="' + esc(feedKeyOfCampaign(it)) + '">이 기기에 저장</button>'
       + '<p class="fd-sheet-hint">시트 방문 가능 시간·담당자 연락처가 있으면 그 값을 먼저 쓰고, 여기서 입력한 값으로 보정해요.</p></details>';
   }
-  function feedSheetHTML() {
+  /* 방문 예약 + 프로필 동기화 (v136) */
+var reserveRuntime = { openKey: null };
+function reserveMap() { if (!state.ui.visitReservations || typeof state.ui.visitReservations !== 'object') state.ui.visitReservations = {}; return state.ui.visitReservations; }
+function reservationOf(it) { var m = reserveMap(); return m[visitKeyOf(it)] || m[it.title] || null; }
+function reservationsOn(dateKey) { var m = reserveMap(); return Object.keys(m).map(function (k) { return m[k]; }).filter(function (r) { return r && r.date === dateKey; }).sort(function (a, b) { return String(a.time || '').localeCompare(String(b.time || '')); }); }
+function reserveHTML(it) {
+  var r = reservationOf(it); var key = feedKeyOfCampaign(it); var open = reserveRuntime.openKey === key;
+  var summary = r ? '<div class="reserve-current">📅 방문 일정 ' + esc(r.date) + (r.time ? ' ' + esc(r.time) : '') + ' · 달력에 표시돼요</div>' : '';
+  if (!open) return '<div class="reserve-box">' + summary + '<button type="button" class="fd-sheet-btn reserve-btn' + (r ? ' on' : '') + '" data-act="reserve-open" data-key="' + esc(key) + '">📌 ' + (r ? '예약 변경' : '예약') + '</button></div>';
+  return '<div class="reserve-box is-open">' + summary
+    + '<div class="reserve-form"><label>방문 날짜 <input type="date" id="reserveDate" value="' + esc(r ? r.date : '') + '"></label>'
+    + '<label>방문 시간 <input type="time" id="reserveTime" value="' + esc(r && r.time ? r.time : '') + '"></label></div>'
+    + '<div class="reserve-acts"><button type="button" class="fd-sheet-btn reserve-save" data-act="reserve-save" data-key="' + esc(key) + '">방문 일정 저장</button>'
+    + '<button type="button" class="fd-sheet-btn" data-act="reserve-cancel">닫기</button>'
+    + (r ? '<button type="button" class="fd-sheet-btn reserve-clear" data-act="reserve-clear" data-key="' + esc(key) + '">일정 삭제</button>' : '')
+    + '</div><p class="fd-sheet-hint">업체에 예약 신청하는 기능이 아니에요. 이미 정한 방문 날짜를 표시하면 달력 해당 날짜에 보라색 「방문 일정」으로 나타나요. 캠페인 마감일 표시와 따로 보여요.</p></div>';
+}
+function profileStamp(p) { if (!p) return 0; if (p.updatedAt) return Number(p.updatedAt) || 0; return (p.photo || (p.name && p.name !== '한예나') || (p.bio && p.bio.indexOf('Instagram @yetable') !== 0)) ? 1 : 0; }
+var profileShrinkBusy = false;
+function profileForSync() { var p = state.ui.profile || {}; var stamp = profileStamp(p); if (!stamp) return null; if (p.photo && p.photo.length > 70000 && !profileShrinkBusy) { profileShrinkBusy = true; shrinkPhotoDataUrl(p.photo, function (small) { profileShrinkBusy = false; if (small && small.length < (state.ui.profile.photo || '').length) { state.ui.profile.photo = small; touchProfile(); markDirty(); render(); } }); } return { name: p.name || '', bio: p.bio || '', photo: p.photo || '', updatedAt: stamp }; }
+function reservationsForSync() { var m = reserveMap(); var stamp = Number(state.ui.visitReservationsUpdatedAt) || 0; if (!stamp && !Object.keys(m).length) return null; return { items: m, updatedAt: stamp || 1 }; }
+function applySyncedProfile(p) { if (!p || profileStamp(p) <= profileStamp(state.ui.profile)) return false; state.ui.profile = { name: p.name || '한예나', bio: p.bio || '', photo: p.photo || '', updatedAt: Number(p.updatedAt) || 1 }; return true; }
+function applySyncedReservations(r) { if (!r || !r.items || typeof r.items !== 'object') return false; var stamp = Number(r.updatedAt) || 0; if (stamp <= (Number(state.ui.visitReservationsUpdatedAt) || 0)) return false; state.ui.visitReservations = r.items; state.ui.visitReservationsUpdatedAt = stamp; return true; }
+function applySyncedExtras(res) { if (!res) return; var changed = false; try { changed = applySyncedProfile(res.profile) || changed; } catch (e) {} try { changed = applySyncedReservations(res.visitReservations) || changed; } catch (e) {} if (changed) { saveSoon(); render(); } }
+function touchProfile() { var p = state.ui.profile || {}; p.updatedAt = Date.now(); state.ui.profile = p; }
+function shrinkPhotoDataUrl(src, cb) {
+  var img = new Image();
+  img.onload = function () {
+    try {
+      var sizes = [320, 256, 192, 144]; var out = src;
+      for (var i = 0; i < sizes.length; i++) {
+        var scale = Math.min(1, sizes[i] / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * scale)); var h = Math.max(1, Math.round(img.height * scale));
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+        out = cv.toDataURL('image/jpeg', 0.82);
+        if (out.length <= 60000) break;
+        out = cv.toDataURL('image/jpeg', 0.65);
+        if (out.length <= 60000) break;
+      }
+      cb(out);
+    } catch (e) { cb(src); }
+  };
+  img.onerror = function () { cb(src); };
+  img.src = src;
+}
+function feedSheetHTML() {
     var key = state.ui.feedOpenId;
     if (!key) return '';
     var c = null;
@@ -2746,7 +2795,8 @@
         + roadHTML
         + '<div class="fd-sheet-meta ct-box">' + contactHTML(it) + '</div>'
         + '<div class="fd-sheet-meta">방문 가능 ' + esc(visitSummaryText(it)) + '</div>'
-        + visitEditHTML(it)
+        + reserveHTML(it)
+      + visitEditHTML(it)
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
         + '<div class="fd-chips">'
         + (parsePlatform(it.platform).platform ? '<span class="fd-chip">' + esc(parsePlatform(it.platform).platform) + '</span>' : '')
@@ -3567,6 +3617,10 @@
       if (!dt || !x.title) return;
       var ch = x.platform || x.channel || x.media || '';
       var item = { date: dt.key, title: String(x.title), status: String(x.status || ''), platform: String(ch || '') };
+    var pd = calParseYmd(x.postedDate || x.uploadDate || x.publishedAt || x.postDate || x['게시일'] || x['업로드일'] || '');
+    if (pd) item.postedDate = pd.key;
+    var pu = String(x.postUrl || x.postedUrl || x.uploadUrl || x['게시링크'] || '').trim();
+    if (/^https?:\/\//i.test(pu)) item.postUrl = pu;
       if (x.reward != null && String(x.reward).trim() !== '') item.reward = String(x.reward).trim();
       var br = x.brand != null ? x.brand : x.brandName;
       if (br != null && String(br).trim() !== '') item.brand = String(br).trim();
@@ -3847,7 +3901,7 @@
   function geoFetch(q) {
     var cache = geoLoad();
     var c = cache[q];
-    if (c && isFinite(c.lat)) {
+    if (c && isFinite(c.lat) && !c.approx) {
       if (c.road || (c.roadFail && (Date.now() - c.roadFail < 7 * 86400000))) return Promise.resolve({ lat: c.lat, lng: c.lng });
       return geoReverseRoad(c.lat, c.lng).then(function (road) {
         if (road) c.road = road; else c.roadFail = Date.now();
@@ -3855,7 +3909,7 @@
         return { lat: c.lat, lng: c.lng };
       });
     }
-    if (c && c.fail && (Date.now() - c.fail < 7 * 86400000)) return Promise.resolve(null);
+    if (c && c.fail && (Date.now() - c.fail < 3600000)) return Promise.resolve(null);
     return geoFetchCandidates(q).then(function (pt) {
       if (!pt || !isFinite(pt.lat) || !isFinite(pt.lng)) { cache[q] = { fail: Date.now() }; geoSave(); return pt; }
       return new Promise(function (res) { setTimeout(res, 1100); })
@@ -3874,7 +3928,7 @@
       if (!q || geoQueued[q]) return;
       var c = geoLoad()[q];
       var needRoad = c && isFinite(c.lat) && !c.road && !(c.roadFail && (Date.now() - c.roadFail < 7 * 86400000));
-      if ((geoCached(it) && !needRoad) || geoKnownFail(it)) return;
+      if ((geoCached(it) && !(c && c.approx) && !needRoad) || geoKnownFail(it)) return;
       geoQueued[q] = true; geoQueue.push(q); added = true;
     });
     if (!added || geoRunning) return;
@@ -3936,7 +3990,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=cachedPt || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+''+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -4579,6 +4633,7 @@
         if (!data || data.ok !== true) throw apiError(data);
         if (Array.isArray(data.chat)) state.chat = normalizeChat(data.chat);
         if (Array.isArray(data.approvals)) mergeServerApprovals(data.approvals);
+      applySyncedExtras(data);
         state.sync.lastSync = new Date().toISOString();
         state.sync.dirty = 0;
         state.sync.lastMsg = '시트에서 불러오기 완료 ✅ 채팅 ' + state.chat.length + ' · 결재 ' + allApprovals().length + '건';
@@ -4810,14 +4865,17 @@
         + (calDayDiff(it.date) < 0 && !calIsDone(it) ? '<span class="mc-overdue-lb">⚠ 마감일 지남</span>' : '') + '<span class="mc-chip-title">' + esc(it.title) + '</span>'
         + '</button>';
     }).join('');
-    var moreC = activeIts.length > 4 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (activeIts.length - 4) + '건 더</button>' : '';
+    var reserves = reservationsOn(key);
+  var reserveChips = reserves.map(function (r) { return '<span class="mc-chip mc-reserve" title="방문 일정 ' + (r.time ? esc(r.time) + ' ' : '') + esc(r.title || '') + '">📅 방문 일정' + (r.time ? ' ' + esc(r.time) : '') + '<span class="mc-chip-title">' + esc(r.title || '') + '</span></span>'; }).join('');
+  var reserveDots = reserves.length ? '<span class="mc-p mc-reserve-dot"></span>' : '';
+  var moreC = activeIts.length > 4 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (activeIts.length - 4) + '건 더</button>' : '';
     var lbl = v.month + '월 ' + d + '일 (' + ['월', '화', '수', '목', '금', '토', '일'][wdIdx] + ') · ' + its.length + '건' + (its.length ? ' — 이 날 캠페인 보기' : '');
     return '<div class="' + cls + '">'
       + '<button type="button" class="mc-daybtn" data-act="cal-day" data-date="' + key + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">'
       + '<span class="mc-num">' + d + '</span>' + (key === todayKey ? '<span class="mc-today-lb">오늘</span>' : '')
-      + '<span class="mc-pills">' + dots + '</span>'
+      + '<span class="mc-pills">' + dots + reserveDots + '</span>'
       + '</button>'
-      + '<div class="mc-chips">' + chips + moreC + '</div>'
+      + '<div class="mc-chips">' + reserveChips + chips + moreC + '</div>'
       + '</div>';
   }
   function calMonthListHTML(v) {
@@ -4825,10 +4883,11 @@
     if (v.selected) {
       var selItems = calItemsOn(v.selected).slice().sort(function(a,b){return (/제출 완료|완료|취소/.test(a.status||'')?1:0)-(/제출 완료|완료|취소/.test(b.status||'')?1:0);});
       var sd = calParseYmd(v.selected);
+    var reserveRows = reservationsOn(v.selected).map(function (r) { return '<div class="cal-reserve-row">📅 <strong>방문 일정</strong>' + (r.time ? ' ' + esc(r.time) : '') + ' · ' + esc(r.title || '') + '</div>'; }).join('');
       return '<section class="cal-daylist" aria-label="선택한 날짜 캠페인">'
         + '<div class="cal-daylist-head"><strong>' + (sd ? sd.m + '월 ' + sd.d + '일 (' + calDowName(v.selected) + ')' : esc(v.selected)) + '</strong><span>' + selItems.length + '건</span>'
         + '<button type="button" class="cal-daylist-clear" data-act="cal-day-clear">이번 달 전체</button></div>'
-        + '<div class="cc-list">' + (selItems.length ? selItems.map(calDayCardHTML).join('') : '<div class="empty">이 날에는 캠페인이 없어요.</div>') + '</div></section>';
+        + reserveRows + '<div class="cc-list">' + (selItems.length ? selItems.map(calDayCardHTML).join('') : '<div class="empty">이 날에는 캠페인이 없어요.</div>') + '</div></section>';
     }
     if (!all.length) {
       var lp = calLatestMonthPrefix(calVisibleItems());
@@ -4892,8 +4951,10 @@
       + src;
   }
   function postedHTML() {
-    var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); });
-    if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
+    /* 게시 달력은 캠페인 마감일(it.date)이 아니라 실제 업로드일(postedDate) 기준. 게시일 데이터가 없으면 표시하지 않음. */
+  var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && calParseYmd(it.postedDate || ''); })
+    .map(function (it) { var c = Object.assign({}, it); c.date = calParseYmd(it.postedDate).key; c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; });
+    if (!items.length) return '<div class="empty">실제 게시일 데이터가 있는 콘텐츠가 아직 없어요. 게시 달력은 캠페인 마감일이 아니라 실제 업로드한 날짜로만 표시해요.</div>';
     function reel(it) {
       var yt = (it.submitUrl||'').match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/);
       var ig = (it.submitUrl||'').match(/instagram\.com\/(?:reel|p)\/([\w-]+)/);
@@ -5090,7 +5151,8 @@
     if (act === 'profile-save') {
       var pr2 = state.ui.profile || {};
       state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
-      state.ui.profileEditing = false; saveSoon(); render(); return;
+      touchProfile(); state.ui.profileEditing = false; markDirty(); render(); toast('프로필을 저장했어요. 다른 기기에도 동기화돼요.'); return;
+  }
     }
     if (act === 'route-mode') { state.ui.routeMode = !state.ui.routeMode; render(); return; }
     if (act === 'route-clear') { state.ui.routeSel = {}; state.ui.routeOrder = []; state.ui.routePlanApplied = false; saveSoon(); render(); return; }
@@ -5104,7 +5166,25 @@
       }
       return;
     }
-    if (act === 'visit-save') {
+    if (act === 'reserve-open') { reserveRuntime.openKey = el.getAttribute('data-key') || ''; render(); var rd = document.getElementById('reserveDate'); if (rd) { try { rd.focus(); } catch (e) {} } return; }
+  if (act === 'reserve-cancel') { reserveRuntime.openKey = null; render(); return; }
+  if (act === 'reserve-save') {
+    var rKey = el.getAttribute('data-key') || ''; var rItem = findCalItemByKey(rKey);
+    var rDateEl = document.getElementById('reserveDate'); var rTimeEl = document.getElementById('reserveTime');
+    var rDate = rDateEl ? rDateEl.value : ''; var rTime = rTimeEl ? rTimeEl.value : '';
+    if (!rDate) { toast('방문 날짜를 골라 주세요.'); return; }
+    var rMap = reserveMap();
+    rMap[rItem ? visitKeyOf(rItem) : rKey] = { date: rDate, time: rTime || '', title: rItem ? rItem.title : '', key: rKey };
+    state.ui.visitReservationsUpdatedAt = Date.now(); reserveRuntime.openKey = null;
+    markDirty(); render(); toast('방문 일정을 저장했어요. 달력에서 확인하세요.'); return;
+  }
+  if (act === 'reserve-clear') {
+    var cKey = el.getAttribute('data-key') || ''; var cItem = findCalItemByKey(cKey); var cMap = reserveMap();
+    if (cItem) delete cMap[visitKeyOf(cItem)]; delete cMap[cKey]; if (cItem) delete cMap[cItem.title];
+    state.ui.visitReservationsUpdatedAt = Date.now(); reserveRuntime.openKey = null;
+    markDirty(); render(); toast('방문 일정을 삭제했어요.'); return;
+  }
+  if (act === 'visit-save') {
       var vit = findCalItemByKey(el.getAttribute('data-key'));
       if (vit) {
         var daysV = Array.prototype.map.call(document.querySelectorAll('.visit-day:checked'), function (x) { return x.value; });

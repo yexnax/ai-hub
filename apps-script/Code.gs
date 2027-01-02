@@ -60,7 +60,10 @@ var CONFIG = {
   CHAT_HEADERS: ['id', '시각', '보낸이', '받는이', '상태', '완수', '메시지', '결재연동', '갱신시각', '방'],
   AP_HEADERS: ['id', '구분', '그룹', '기기', '제목', '설명', '추천', '상태', '의견', '갱신시각'],
   CHAT_WIDTHS: [190, 150, 150, 110, 90, 60, 420, 120, 150, 150],
-  AP_WIDTHS: [190, 80, 200, 140, 300, 360, 220, 110, 320, 150]
+  AP_WIDTHS: [190, 80, 200, 140, 300, 360, 220, 110, 320, 150],
+  SYNC_SHEET: '🔄 아지트동기화',
+  SYNC_HEADERS: ['항목', '값', '갱신시각'],
+  SYNC_WIDTHS: [220, 520, 180]
 };
 
 /* ───────────────────────── 진입점 ───────────────────────── */
@@ -250,7 +253,7 @@ function ping_() {
 }
 
 function pullAll_() {
-  return { ok: true, app: CONFIG.APP_ID, time: new Date().toISOString(), chat: readChat_(), approvals: readApprovals_() };
+  return { ok: true, app: CONFIG.APP_ID, time: new Date().toISOString(), chat: readChat_(), approvals: readApprovals_(), profile: readExtra_('profile'), visitReservations: readExtra_('visitReservations') };
 }
 
 function syncAll_(body) {
@@ -294,6 +297,8 @@ function syncAll_(body) {
 
   var cStats = upsertRows_(chatSheet, CONFIG.CHAT_HEADERS, chatRows);
   var aStats = upsertRows_(apSheet, CONFIG.AP_HEADERS, apRows);
+  writeExtra_('profile', body.profile);
+  writeExtra_('visitReservations', body.visitReservations);
 
   return {
     ok: true,
@@ -301,12 +306,48 @@ function syncAll_(body) {
     time: nowIso,
     message: '채팅 ' + chatRows.length + '건(신규 ' + cStats.added + '·갱신 ' + cStats.updated + ') · 결재 ' + apRows.length + '건(신규 ' + aStats.added + '·갱신 ' + aStats.updated + ')',
     chat: readChat_(),
-    approvals: readApprovals_()
+    approvals: readApprovals_(),
+    profile: readExtra_('profile'),
+    visitReservations: readExtra_('visitReservations')
   };
 }
 
 /* ───────────────────────── 시트 읽기 ───────────────────────── */
 
+/* 프로필·방문 일정 동기화 (🔄 아지트동기화 탭, 큰 값은 4만 자씩 나눠 저장) */
+function readExtra_(key) {
+  try {
+    var sh = getSpreadsheet_().getSheetByName(CONFIG.SYNC_SHEET);
+    if (!sh || sh.getLastRow() < 2) return null;
+    var values = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+    var chunks = {}; var meta = null;
+    values.forEach(function (r) {
+      var k = String(r[0] || '');
+      if (k === key + '#__meta') { try { meta = JSON.parse(String(r[1] || '{}')); } catch (e) {} }
+      else if (k.indexOf(key + '#') === 0) chunks[parseInt(k.slice(key.length + 1), 10)] = String(r[1] || '');
+    });
+    if (!meta) return null;
+    var s = '';
+    for (var i = 0; i < meta.chunks; i++) s += chunks[i] || '';
+    try { return JSON.parse(s); } catch (e) { return null; }
+  } catch (e) { return null; }
+}
+function writeExtra_(key, obj) {
+  if (!obj) return;
+  var cur = readExtra_(key);
+  var curStamp = cur ? Number(cur.updatedAt) || 0 : 0;
+  var stamp = Number(obj.updatedAt) || 0;
+  if (stamp <= curStamp) return;
+  var s = JSON.stringify(obj);
+  var size = 40000;
+  var n = Math.ceil(s.length / size) || 1;
+  var nowIso = new Date().toISOString();
+  var rows = [];
+  for (var i = 0; i < n; i++) rows.push({ id: key + '#' + i, '항목': key + '#' + i, '값': s.slice(i * size, (i + 1) * size), '갱신시각': nowIso });
+  rows.push({ id: key + '#__meta', '항목': key + '#__meta', '값': JSON.stringify({ chunks: n, updatedAt: stamp }), '갱신시각': nowIso });
+  var sh = ensureSheet_(getSpreadsheet_(), CONFIG.SYNC_SHEET, CONFIG.SYNC_HEADERS, CONFIG.SYNC_WIDTHS);
+  upsertRows_(sh, CONFIG.SYNC_HEADERS, rows);
+}
 function readChat_() {
   var ss = getSpreadsheet_();
   var sh = ss.getSheetByName(CONFIG.CHAT_SHEET);
@@ -651,7 +692,7 @@ function addCalItem_(items, seen, it) {
   seen[key] = true;
   var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
   if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
-  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline','submitUrl','category'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
+  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline','submitUrl','category','postedDate','postUrl'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
   items.push(out);
 }
 
@@ -723,6 +764,8 @@ function readDetailCalendar_(ss) {
       if (map.folderUrl == null && h.indexOf('폴더') >= 0) map.folderUrl = c;
       if (map.submitUrl == null && h.indexOf('제출링크') >= 0) map.submitUrl = c;
       if (map.category == null && h.indexOf('카테고리') >= 0) map.category = c;
+      if (map.postedDate == null && (h.indexOf('게시일') >= 0 || h.indexOf('업로드일') >= 0 || h.indexOf('게시날짜') >= 0 || h.indexOf('업로드날짜') >= 0)) map.postedDate = c;
+      if (map.postUrl == null && (h.indexOf('게시링크') >= 0 || h.indexOf('게시URL') >= 0 || h.indexOf('업로드링크') >= 0)) map.postUrl = c;
     }
     if (map.title != null && map.date != null) { headerRow = r; col = map; }
   }
@@ -750,6 +793,8 @@ function readDetailCalendar_(ss) {
       guideline: col.guideline != null ? String(row[col.guideline] || '').trim() : '',
       folderUrl: col.folderUrl != null ? extractUrl_(row[col.folderUrl]) : '',
       submitUrl: col.submitUrl != null ? extractUrl_(row[col.submitUrl]) : '',
+      postedDate: col.postedDate != null ? calDateToYmd_(row[col.postedDate]) : '',
+      postUrl: col.postUrl != null ? extractUrl_(row[col.postUrl]) : '',
       category: col.category != null ? String(row[col.category] || '').trim() : '',
       thumb: col.thumb != null ? (extractUrl_(row[col.thumb]) || extractUrl_(formulas[i][col.thumb]) || richTextUrl_(richTexts[i][col.thumb])) : ''
     });

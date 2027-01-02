@@ -2140,4 +2140,24 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .plan-warn{display:block;color:#d97706;font-size:12px;font-weight:700;margin-top:2px}
 .plan-trav{color:#737373;font-size:11.5px;text-align:right;white-space:nowrap}
 .route-apply-btn{margin-top:10px;width:100%;padding:10px;border:0;border-radius:10px;background:#0095f6;color:#fff;font-weight:800;cursor:pointer}
+/* v136 방문 일정 (마감일과 구분되는 보라색) */
+.reserve-box{margin:10px 0;padding:10px;border:1px solid #d8c8f5;border-radius:12px;background:#f7f2ff}
+.reserve-current{font-weight:800;color:#5b21b6;font-size:13px;margin-bottom:8px}
+.reserve-btn{width:100%;background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important;font-weight:800}
+.reserve-btn.on{background:#5b21b6!important}
+.reserve-form{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.reserve-form label{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#5b21b6}
+.reserve-form input{padding:8px;border:1px solid #c4b5fd;border-radius:8px;background:#fff;font-size:14px}
+.reserve-acts{display:flex;flex-wrap:wrap;gap:8px}
+.reserve-save{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important;font-weight:800}
+.reserve-clear{color:#b91c1c!important}
+.mc-chip.mc-reserve{background:#ede9fe!important;color:#5b21b6!important;border:1px solid #a78bfa;font-weight:800}
+.mc-chip-title{display:block;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-p.mc-reserve-dot{background:#7c3aed!important}
+.cal-reserve-row{margin:8px 0;padding:10px 12px;border:2px solid #7c3aed;border-radius:12px;background:#ede9fe;color:#4c1d95;font-size:13.5px;font-weight:700}
+.mc-chip.mc-reserve{background:#7c3aed!important;color:#fff!important;border:2px solid #5b21b6;box-shadow:0 1px 5px rgba(124,58,237,.45)}
+.mc-chip.is-overdue{background:#dc2626!important;color:#fff!important;border:2px solid #991b1b!important;font-weight:900!important;box-shadow:0 1px 5px rgba(220,38,38,.45)}
+.cc-card.is-overdue{border:2px solid #dc2626!important;background:#fef2f2!important;box-shadow:0 1px 6px rgba(220,38,38,.25)}
+.cc-card.is-done{opacity:.45;filter:grayscale(.6)}
+.rg-approx-badge{display:none!important}
 @media (max-width:430px){.plan-trav{white-space:normal}.route-cfg label{flex:1 1 42%}.route-cfg input,.route-cfg select{width:100%}}
