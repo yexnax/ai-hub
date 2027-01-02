@@ -3527,7 +3527,7 @@
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
 
   /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
-  var GEO_CACHE_KEY = 'aihub-geo-cache-v2';
+  var GEO_CACHE_KEY = 'aihub-geo-cache-v3';
   var geoCache = null, geoQueue = [], geoRunning = false, geoQueued = {};
   function geoLoad() {
     if (geoCache) return geoCache;
@@ -3541,6 +3541,11 @@
     var c = geoLoad()[q];
     return (c && isFinite(c.lat) && isFinite(c.lng)) ? [c.lat, c.lng] : null;
   }
+  function geoExact(it) {
+    var q = geoQueryOf(it); if (!q) return false;
+    var c = geoLoad()[q];
+    return !!(c && isFinite(c.lat) && isFinite(c.lng) && !c.approx);
+  }
   function geoKnownFail(it) {
     var q = geoQueryOf(it); if (!q) return true;
     var c = geoLoad()[q];
@@ -3549,7 +3554,7 @@
   function geoFetchOnce(qq) {
     return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq))
       .then(function (r) { return r.json(); })
-      .then(function (a) { return a && a[0] ? { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon) } : null; })
+      .then(function (a) { if (!a || !a[0]) return null; var coarse = /^(quarter|suburb|neighbourhood|city|town|village|county|state|country)$/.test(String(a[0].addresstype || a[0].type || '')); return { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon), approx: coarse || undefined }; })
       .catch(function () { return null; });
   }
   /* 주소 뒤 가게 이름·건물·층수가 붙으면 Nominatim이 못 찾음 → 도로명 주소까지만 자른 후보들을 차례로 시도 */
@@ -3565,6 +3570,9 @@
     var city = road.match(/(\S+(?:시|군))\s+(.*)$/);
     if (city) add(city[1] + ' ' + city[2].replace(/^(?:\S+(?:구|읍|면)\s+)+/, ''));
     add(road.replace(/^\S+\s+/, ''));
+    var expanded = road.replace(/^인천\s+/, '인천광역시 ').replace(/^서울\s+/, '서울특별시 ').replace(/^경기\s+/, '경기도 ');
+    add(expanded);
+    add(expanded.replace(/\s+\S+구\s+/, ' '));
     add(q);
     return out;
   }
@@ -3614,6 +3622,10 @@
       });
     })();
   }
+  /* ── 🏠 집 위치 — 주소는 이 브라우저 localStorage에만 저장 (공개 저장소에 적지 않음) ── */
+  var HOME_KEY = 'aihub-home-v1';
+  function homeLoad() { try { return JSON.parse(localStorage.getItem(HOME_KEY) || 'null'); } catch (e) { return null; } }
+  function homeSave(h) { try { if (h) localStorage.setItem(HOME_KEY, JSON.stringify(h)); else localStorage.removeItem(HOME_KEY); } catch (e) {} }
   function rgBind() {
     var el = $('rgNaver');
     if (el && !(window.naver && window.naver.maps)) {
@@ -3646,9 +3658,9 @@
         var its = rgZoneItems(z.key); if (!its.length) return;
         geoEnsure(its);
         its.forEach(function(it,i){
-          var exact=geoCached(it);
+          var exact=geoExact(it); var cachedPt=geoCached(it);
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
-          var latlng=exact || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
+          var latlng=cachedPt || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
           var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
@@ -3708,6 +3720,11 @@
           })(it,latlng);
         });
       });
+      var home = homeLoad();
+      if (home && isFinite(home.lat) && isFinite(home.lng)) {
+        var homePin = { content: '<div class="rg-home-pin" title="집"><span>집</span></div>', size: new naver.maps.Size(36, 36), anchor: new naver.maps.Point(18, 18) };
+        rgOverlays.push(new naver.maps.Marker({ position: new naver.maps.LatLng(home.lat, home.lng), map: naverMap, icon: homePin, title: '집', zIndex: 200 }));
+      }
       var sel2 = state.ui.routeSel || {};
       var order2 = (state.ui.routeOrder || []).filter(function(t){ return sel2[t] && pinPts[t]; });
       if (!order2.length) order2 = Object.keys(sel2).filter(function(t){ return sel2[t] && pinPts[t]; });
@@ -3821,6 +3838,16 @@
     }, true);
   }
 
+  function homeBarHTML() {
+    var home = homeLoad();
+    if (home && home.address) {
+      return '<div class="rg-home-bar"><span class="rg-home-label">집 위치 표시 중</span>'
+        + '<button type="button" data-act="home-change">주소 바꾸기</button>'
+        + '<button type="button" data-act="home-clear">지우기</button></div>';
+    }
+    return '<div class="rg-home-bar"><input type="text" id="homeAddrInput" class="rg-home-input" placeholder="집 주소 입력 (이 기기에만 저장돼요)" autocomplete="off">'
+      + '<button type="button" data-act="home-save">집 표시</button></div>';
+  }
   function regionMapHTML(showEmpty) {
     var info = calRegionCounts();
     if (!showEmpty && !info.total) return '';
@@ -3861,7 +3888,7 @@
     var mapLink = naverMapUrl(activeZone ? activeZone.query : '수도권');
     var sub = active ? '<b>' + esc(active) + '</b> 필터 중' : '핀을 누르면 캠페인 상세가 열려요';
     var geoExactN = 0, geoApproxN = 0;
-    REGION_ZONES.forEach(function (z) { rgZoneItems(z.key).forEach(function (it) { if (geoCached(it)) geoExactN++; else geoApproxN++; }); });
+    REGION_ZONES.forEach(function (z) { rgZoneItems(z.key).forEach(function (it) { if (geoExact(it)) geoExactN++; else geoApproxN++; }); });
     var geoNote = geoApproxN ? '실제 주소 위치 ' + geoExactN + '개 · 근사 위치(?) ' + geoApproxN + '개 — 주소 좌표를 찾는 중이거나 못 찾은 캠페인이에요' : '핀 ' + geoExactN + '개 모두 실제 주소 위치예요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
       + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
@@ -3875,6 +3902,7 @@
       + '</div>'
       + '<div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
       + '<div class="rg-geo-note">' + esc(geoNote) + '</div>'
+      + homeBarHTML()
       + '<div class="rg-legend">' + chips + '</div>'
       + '<div class="rg-acts">'
       + '<span class="rg-prov-legend"><i class="prov-incheon"></i>인천 <i class="prov-seoul"></i>서울 <i class="prov-gyeonggi"></i>경기</span>'
@@ -4757,6 +4785,22 @@
     }
     if (act === 'rg-zoom-in') { if (naverMap) naverMap.setZoom(Math.min(21, naverMap.getZoom()+1), true); else rgStepZoom(1); return; }
     if (act === 'rg-zoom-out') { if (naverMap) naverMap.setZoom(Math.max(6, naverMap.getZoom()-1), true); else rgStepZoom(-1); return; }
+    if (act === 'home-save') {
+      var inp = document.getElementById('homeAddrInput');
+      var addr = inp ? String(inp.value || '').trim() : '';
+      if (!addr) { toast('집 주소를 입력해 주세요.'); return; }
+      toast('집 주소 찾는 중…');
+      geoFetchCandidates(addr).then(function (pt) {
+        if (!pt) { toast('주소를 못 찾았어요. 도로명 주소로 다시 입력해 주세요.'); return; }
+        homeSave({ address: addr, lat: pt.lat, lng: pt.lng, approx: pt.approx });
+        naverView = { center: [pt.lat, pt.lng], zoom: Math.max(naverView.zoom, 12) };
+        toast(pt.approx ? '집 위치를 대략 표시했어요.' : '집 위치를 표시했어요.');
+        render();
+      });
+      return;
+    }
+    if (act === 'home-clear') { homeSave(null); toast('집 위치를 지웠어요.'); render(); return; }
+    if (act === 'home-change') { homeSave(null); render(); return; }
     if (act === 'rg-fit') { naverView = { center: [37.52, 126.98], zoom: 9 }; if (naverMap && window.naver) naverMap.morph(new naver.maps.LatLng(37.52, 126.98), 9); else rgFit(); return; }
     if (act === 'feed-compose-toggle') { state.feed.open = !state.feed.open; saveSoon(); render(); return; }
     if (act === 'feed-compose-cancel') { state.feed.open = false; saveSoon(); render(); return; }
