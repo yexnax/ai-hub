@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 124;
+  var APP_VERSION = 125;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -1547,13 +1547,17 @@
     addrRuntime.result = '찾는 중…'; render();
     var done = function (txt) { addrRuntime.result = txt; render(); };
     if (!(window.naver && naver.maps && naver.maps.Service && naver.maps.Service.geocode)) { done('네이버 지도가 아직 안 불러와졌어요. 지도 탭을 한 번 열었다가 다시 해 주세요.'); return; }
-    naver.maps.Service.geocode({ query: q }, function (status, response) {
-      var addrs = response && response.v2 && response.v2.addresses;
-      if (status === naver.maps.Service.Status.OK && addrs && addrs.length) {
-        var a = addrs[0];
-        done('도로명: ' + (a.roadAddress || '없음') + '\n지번: ' + (a.jibunAddress || q));
-      } else done('주소를 못 찾았어요. 동 이름과 번지를 정확히 넣어 주세요.');
-    });
+    var cands = geoCandidates(q), i = 0;
+    (function step() {
+      if (i >= cands.length) { done('주소를 못 찾았어요. 동 이름과 번지를 정확히 넣어 주세요.'); return; }
+      naver.maps.Service.geocode({ query: cands[i++] }, function (status, response) {
+        var addrs = response && response.v2 && response.v2.addresses;
+        if (status === naver.maps.Service.Status.OK && addrs && addrs.length) {
+          var a = addrs[0];
+          done('도로명: ' + (a.roadAddress || '없음') + '\n지번: ' + (a.jibunAddress || q));
+        } else step();
+      });
+    })();
   }
   function geminiSend(text) {
     var key = geminiKey();
