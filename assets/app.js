@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 121;
+  var APP_VERSION = 122;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -1583,7 +1583,7 @@
   }
 
   function chatHTML() {
-    return state.ui.chatView === 'room' ? chatRoomHTML() : chatInboxHTML();
+    state.ui.chatRoom = 'all'; return chatRoomHTML();
   }
 
   /* ── 💭 인스타 DM 메모(Notes) 트레이 (v1.5.3) ──
@@ -1764,17 +1764,8 @@
     var avaHTML = meta.id === 'all' ? ICON_GRID : meta.id === 'approval' ? ICON_CHECK : meta.avatar;
 
     return ''
-      + '<div class="room-bar">'
-      + '  <button type="button" class="room-back" data-act="room-back" aria-label="DM 목록으로">‹ 뒤로</button>'
-      + '  <span class="room-ava sm" style="background:' + meta.color + '">' + avaHTML + '</span>'
-      + '  <div class="room-info"><div class="room-name">' + esc(meta.name) + '</div><div class="room-sub">' + esc(meta.sub) + '</div></div>'
-      + (side ? '<div class="room-side">' + side + '</div>' : '')
-      + '</div>'
       + (roomId === 'all'
         ? aiChatHTML()
-          + '<details class="old-chat"><summary>옛 전체 채팅방 기록 보기 (' + total + '개)</summary>'
-          + roomLedgerHTML(roomId, all)
-          + '<div class="dm-list" id="dmList">' + listHTML + '</div></details>'
         : roomLedgerHTML(roomId, all)
           + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
           + composerDock(roomId));
