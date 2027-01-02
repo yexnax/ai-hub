@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 138;
+  var APP_VERSION = 139;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -3811,12 +3811,12 @@ function feedSheetHTML() {
   }
   function geoSave() { try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geoCache)); } catch (e) {} }
   function geoQueryOf(it) { return String((it && (it.address || it.place)) || '').trim(); }
-  function geoCached(it) {
+  function geoCached(it) { if (it && it.lat != null && it.lng != null && isFinite(it.lat) && isFinite(it.lng)) return [Number(it.lat), Number(it.lng)]; /* 서버(Apps Script Maps) 좌표 우선 */
     var q = geoQueryOf(it); if (!q) return null;
     var c = geoLoad()[q];
     return (c && isFinite(c.lat) && isFinite(c.lng)) ? [c.lat, c.lng] : null;
   }
-  function geoExact(it) {
+  function geoExact(it) { if (it && it.lat != null && it.lng != null) return !!it.geoExact;
     var q = geoQueryOf(it); if (!q) return false;
     var c = geoLoad()[q];
     return !!(c && isFinite(c.lat) && isFinite(c.lng) && !c.approx);
