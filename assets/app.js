@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 130;
+  var APP_VERSION = 131;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '130';
+  var APP_VERSION = '131';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -4069,8 +4069,7 @@
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
         + order.map(function(k,i){ var itR = (state.cal.items || []).filter(function(x){ return x.title === k; })[0]; var rd = itR ? geoRoadOf(itR) : ''; return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + (rd ? ' · ' + esc(rd) : '') + '</strong></div>'; }).join('')
-        + '<div class="route-pick-list">' + (state.cal.items || []).filter(function(it){ return !/제출 완료|완료|취소/.test(it.status||''); }).map(function(it){ return '<label class="route-pick"><input type="checkbox" data-change="route-pick" data-route="' + esc(it.title) + '"' + (sel[it.title] ? ' checked' : '') + '> ' + esc(it.title) + '</label>'; }).join('') + '</div>'
-        + (order.length ? '<button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">지도 핀이나 아래 목록에서 캠페인을 고르세요</span>')
+        + (order.length ? '<button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">지도 위 핀을 눌러 캠페인을 고르세요</span>')
         + '</div>' : '';
     return plan;
   }
