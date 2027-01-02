@@ -13,6 +13,16 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
+  var APP_VERSION = 119;
+  try {
+    fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/app\.js\?v=(\d+)/);
+      if (m && Number(m[1]) > APP_VERSION && !sessionStorage.getItem('aihub-reloaded-' + m[1])) {
+        sessionStorage.setItem('aihub-reloaded-' + m[1], '1');
+        location.replace(location.pathname + '?v=' + m[1]);
+      }
+    }).catch(function () {});
+  } catch (e) {}
   /* ── 멤버 10명 — 표시 이름 형식 통일: `[기기] 피클|뮤즈` · 가운데점(·) 없이 공백 구분 · 마침표 없음 ──
      기존 localStorage·시트에 남아 있는 가운데점/공백 변형(예: '아이폰14·레노버 P11 피클', '아이폰 14.')은
      aliases 와 nameKey() 정규화로 그대로 매칭하므로 roomId·sender 가 깨지지 않습니다. */
@@ -316,7 +326,6 @@
     { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
     { key: 'chat', label: 'AI 실시간 채팅', short: 'AI 채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
-    { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
     { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
@@ -1335,7 +1344,7 @@
     else if (tab === 'approvals') html = approvalsHTML();
     else if (tab === 'moji') html = mojiHTML();
     else if (tab === 'sync') html = syncHTML();
-    else if (tab === 'edit') html = editHTML();
+    else if (tab === 'edit') html = feedHTML();
     else if (tab === 'calendar') html = calendarHTML();
     else if (tab === 'posted') html = postedHTML();
     else if (tab === 'profile') html = profileHTML();
@@ -1608,9 +1617,8 @@
       + '<span class="note-lb">' + esc(label) + '</span></button>';
   }
   function notesTrayHTML() {
-    return '<div class="notes-tray" aria-label="인스타 DM 메모 — 프로필 위 말풍선을 눌러 메모·상태 확인">'
+    return '<div class="notes-tray" aria-label="내 메모">'
       + noteItemHTML('owner', '예나님', memberOf('예나님'))
-      + AI_MEMBERS.map(function (m) { return noteItemHTML(m.name, shortName(m.name), m); }).join('')
       + '</div>';
   }
 
@@ -2548,7 +2556,7 @@
       + '<form data-submit="feed-post"><button type="submit" class="btn btn-accent btn-full">피드에 올리기</button></form>'
       + '</section>';
   }
-  var CAT_COLORS = { '맛집':'#E0243A','카페':'#B7791F','팝업':'#7C3AED','마사지':'#0E7490','찜질방':'#0369A1','영화':'#111827','뷰티':'#DB2777','패션':'#2563EB','생활':'#16A34A','전시':'#9333EA' };
+  var CAT_COLORS = { '맛집':'#EA580C','카페':'#B7791F','팝업':'#7C3AED','마사지':'#0E7490','찜질방':'#0369A1','영화':'#111827','뷰티':'#DB2777','패션':'#2563EB','생활':'#16A34A','전시':'#9333EA' };
   function catOf(it) {
     var t = (it.category || '') + ' ' + (it.platform || '') + ' ' + (it.title || '');
     var keys = Object.keys(CAT_COLORS);
@@ -3627,7 +3635,7 @@
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
 
   /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
-  var GEO_CACHE_KEY = 'aihub-geo-cache-v3';
+  var GEO_CACHE_KEY = 'aihub-geo-cache-v4';
   var geoCache = null, geoQueue = [], geoRunning = false, geoQueued = {};
   function geoLoad() {
     if (geoCache) return geoCache;
@@ -3681,7 +3689,25 @@
     add(q);
     return out;
   }
+  function geoFetchNaver(q) {
+    return new Promise(function (resolve) {
+      if (!(window.naver && naver.maps && naver.maps.Service && naver.maps.Service.geocode)) { resolve(null); return; }
+      var cands = geoCandidates(q), i = 0;
+      (function step() {
+        if (i >= cands.length) { resolve(null); return; }
+        naver.maps.Service.geocode({ query: cands[i++] }, function (status, response) {
+          var addrs = response && response.v2 && response.v2.addresses;
+          if (status === naver.maps.Service.Status.OK && addrs && addrs.length) {
+            resolve({ lat: parseFloat(addrs[0].y), lng: parseFloat(addrs[0].x), road: addrs[0].roadAddress || undefined });
+          } else step();
+        });
+      })();
+    });
+  }
   function geoFetchCandidates(q) {
+    return geoFetchNaver(q).then(function (pt) { return pt || geoFetchCandidatesOSM(q); });
+  }
+  function geoFetchCandidatesOSM(q) {
     var cands = geoCandidates(q), i = 0;
     function step() {
       if (i >= cands.length) return Promise.resolve(null);
@@ -4053,21 +4079,19 @@
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
         + order.map(function(k,i){ var itR = (state.cal.items || []).filter(function(x){ return x.title === k; })[0]; var rd = itR ? geoRoadOf(itR) : ''; return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + (rd ? ' · ' + esc(rd) : '') + '</strong></div>'; }).join('')
-        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 누르면 체크가 풀리고 처음 지도로 돌아가요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + (order.length ? '<button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 누르면 체크가 풀리고 처음 지도로 돌아가요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
-    return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
-      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" class="route-clear-btn small" data-act="route-clear">전부 해제</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
-      + '</div>' + plan;
+    return plan;
   }
   function calItemsOn(dateKey) {
     return calVisibleItems().filter(function (x) { return x.date === dateKey; });
   }
   function calStatusColor(status) {
     var s = String(status || '');
-    if (s.indexOf('취소') >= 0) return 'red';
+    if (s.indexOf('취소') >= 0 || s.indexOf('마감') >= 0 || s.indexOf('보관') >= 0) return 'red';
     if (s.indexOf('제출') >= 0) return 'green';
     if (s.indexOf('개인') >= 0) return 'teal';
-    if (s.indexOf('편집') >= 0) return 'purple';
+    if (s.indexOf('편집') >= 0) return 'amber';
     if (s.indexOf('촬영 중') >= 0) return 'amber';
     if (s.indexOf('촬영') >= 0) return 'blue';
     if (s.indexOf('승인') >= 0) return 'amber';
@@ -4451,7 +4475,8 @@
     if (s.indexOf('승인') >= 0 && s.indexOf('대기') >= 0) return 'doing';
     if (s.indexOf('대기') >= 0) return 'before';
     if (s.indexOf('편집') >= 0 || s.indexOf('진행') >= 0 || s.indexOf('촬영 중') >= 0 || s.indexOf('승인') >= 0) return 'doing';
-    if (s.indexOf('마감') >= 0 || s.indexOf('보관') >= 0 || s.indexOf('개인') >= 0) return 'hold';
+    if (s.indexOf('개인') >= 0) return 'personal';
+    if (s.indexOf('마감') >= 0 || s.indexOf('보관') >= 0) return 'hold';
     return 'etc';
   }
   function calSummaryHTML() {
@@ -4480,7 +4505,7 @@
      · 데스크톱(>=761px): 7열 둥근 카드형 달력(셀 안 브랜드/캠페인명 + 상태 배지) · 칩/카드 클릭 → 상세 시트
      · 선택 날짜 없으면 이번 달 전체 캠페인을 마감순으로 아래에 표시 */
   function calDayToneGroups(its) {
-    var order = ['done', 'doing', 'before', 'hold', 'etc'];
+    var order = ['done', 'doing', 'before', 'personal', 'hold', 'etc'];
     var map = {};
     (its || []).forEach(function (it) { var t = calTone(it.status); map[t] = (map[t] || 0) + 1; });
     return order.filter(function (t) { return map[t]; }).map(function (t) { return { tone: t, n: map[t] }; });
