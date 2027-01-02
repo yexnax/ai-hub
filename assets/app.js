@@ -3936,7 +3936,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=cachedPt || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+((calDayDiff(it.date)<0&&!calIsDone(it))?'<span class="rg-overdue-badge" title="마감일이 지났어요">마감일 지남</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -4776,14 +4776,14 @@
     var tone = calTone(it.status);
     var done = calIsDone(it);
     var diff = calDayDiff(it.date);
-    var ddCls = diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : (done ? 'done' : 'later'));
+    var overdue = !done && diff < 0; var ddCls = overdue ? 'overdue' : (diff === 0 ? 'today' : (diff > 0 && diff <= 3 ? 'urgent' : (done ? 'done' : 'later')));
     var thumb = it.thumb
       ? '<span class="cc-thumb"><img src="' + esc(it.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'fail\');this.remove();"></span>'
       : '';
-    return '<article class="cc-card' + (done ? ' is-done' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 보기') + '">'
+    return '<article class="cc-card' + (done ? ' is-done' : overdue ? ' is-overdue' : '') + '" role="button" tabindex="0" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" aria-label="' + esc((it.brand ? it.brand + ' ' : '') + it.title + ' 상세 보기') + '">'
       + '<div class="cc-top">'
       + (it.status && !done ? '<span class="cc-st tone-' + tone + '"><i></i>' + esc(it.status) + '</span>' : (done ? '<span class="cc-st-done">제출 완료</span>' : ''))
-      + (done ? '' : '<span class="cal-dday ' + ddCls + '">' + esc(calDdayText(it.date)) + '</span>')
+      + (overdue ? '<span class="cc-overdue-lb">⚠ 마감일 지남</span>' : '') + (done ? '' : '<span class="cal-dday ' + ddCls + '">' + esc(calDdayText(it.date)) + '</span>')
       + (it.brand ? '<span class="cc-brand">' + esc(it.brand) + '</span>' : '')
       + (it.reward ? '<span class="cc-reward">💰 ' + esc(it.reward) + '</span>' : '')
       + '</div>'
@@ -4805,9 +4805,9 @@
     var activeIts = its.filter(function(it){ return !/제출 완료|완료|취소/.test(it.status || ''); });
     var chips = activeIts.slice(0, 4).map(function (it) {
       var tone = calTone(it.status);
-      return '<button type="button" class="mc-chip" style="border-left:3px solid ' + (CAT_COLORS[catOf(it)] || '#111') + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" title="' + esc((it.brand ? it.brand + ' · ' : '') + it.title + (it.status ? ' · ' + it.status : '')) + '">'
+      return '<button type="button" class="mc-chip' + (calDayDiff(it.date) < 0 && !calIsDone(it) ? ' is-overdue' : '') + '" style="border-left:3px solid ' + (CAT_COLORS[catOf(it)] || '#111') + '" data-act="feed-open" data-key="' + esc(feedKeyOfCampaign(it)) + '" title="' + esc((it.brand ? it.brand + ' · ' : '') + it.title + (it.status ? ' · ' + it.status : '')) + '">'
         + '<span class="mc-chip-top">' + (it.status ? '<i class="mc-dot tone-' + tone + '"></i>' : '') + (it.brand ? '<span class="mc-chip-brand">' + esc(it.brand) + '</span>' : '') + '</span>'
-        + '<span class="mc-chip-title">' + esc(it.title) + '</span>'
+        + (calDayDiff(it.date) < 0 && !calIsDone(it) ? '<span class="mc-overdue-lb">⚠ 마감일 지남</span>' : '') + '<span class="mc-chip-title">' + esc(it.title) + '</span>'
         + '</button>';
     }).join('');
     var moreC = activeIts.length > 4 ? '<button type="button" class="mc-more" data-act="cal-day" data-date="' + key + '">+' + (activeIts.length - 4) + '건 더</button>' : '';
