@@ -2543,35 +2543,29 @@
 
     var bodyHTML = '';
     if (!filtered.length) {
-      bodyHTML = '<div class="empty">조건에 맞는 결재 항목이 없어. ' + (q ? '검색어를 바꿔 봐.' : '여기 남은 항목이 없어! ˙ᵕ˙') + '</div>';
+      bodyHTML = '<div class="empty">조건에 맞는 결재 항목이 없어요.</div>';
     } else {
-      order.forEach(function (gname) {
-        var list = byGroup[gname];
-        var meta = GROUP_META[gname] || { dot: 'gray' };
-        var autoOpen = !!(q || state.ui.apFilter !== 'all');
-        var isOpen = autoOpen ? true : (Object.prototype.hasOwnProperty.call(state.ui.apOpen, gname) ? state.ui.apOpen[gname] : !!meta.defaultOpen);
-        bodyHTML += ''
-          + '<section class="group' + (isOpen ? ' open' : '') + '" data-group="' + esc(gname) + '">'
-          + '  <button type="button" class="group-head" data-act="ap-toggle-group" data-group="' + esc(gname) + '">'
-          + '    <span class="group-left"><span class="dot ' + meta.dot + '"></span><span class="group-title">' + esc(gname) + '</span></span>'
-          + '    <span class="group-right">' + list.length + '건 <span class="chev">⌄</span></span>'
-          + '  </button>'
-          + '  <div class="group-body">' + list.map(approvalItemHTML).join('') + '</div>'
-          + '</section>';
-      });
+      bodyHTML = '<div class="ap-dm-list">' + filtered.map(function (it) {
+        var st = getApState(it.id);
+        var openItem = state.ui.apOpenItem === it.id;
+        var initial = esc(String(it.device || it.title || '결').slice(0,1));
+        return '<div class="ap-dm-wrap">'
+          + '<button type="button" class="ap-dm-row" data-act="ap-open-item" data-id="' + esc(it.id) + '">'
+          + '<span class="ap-dm-ava">' + initial + '</span>'
+          + '<span class="ap-dm-main"><span class="ap-dm-name">' + esc(it.title) + '</span>'
+          + '<span class="ap-dm-preview">' + esc(it.device || '') + ' · ' + esc((AP_STATUS[st.status]||{}).label || '대기') + (it.desc ? ' · ' + esc(it.desc) : '') + '</span></span>'
+          + (st.status === 'todo' ? '<span class="ap-dm-dot"></span>' : '')
+          + '</button>'
+          + (openItem ? '<div class="ap-dm-detail">' + approvalItemHTML(it) + '</div>' : '')
+          + '</div>';
+      }).join('') + '</div>';
     }
 
     return ''
       + '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">결재 대기</h1><span class="ph-badge">' + items.length + '건</span></div>'
       + '  <p class="ph-sub">헤니 집처럼 편하게, 누가·무엇을·왜·얼마·언제까지 보고 눌러요</p>'
-      + '  <div class="progress-wrap"><div class="progress-meta"><span>승인·거절 완료 <strong>' + closed + '</strong> / ' + items.length + '건</span><span>' + pct + '%</span></div>'
-      + '  <div class="track"><div class="bar" style="width:' + pct + '%"></div></div></div>'
-      + '  <div class="metrics three">'
-      + '    <button type="button" class="metric" data-act="ap-filter" data-val="decide"><div class="metric-val">' + pendingCnt + '<span>건</span></div><div class="metric-lbl">대기 중</div></button>'
-      + '    <button type="button" class="metric" data-act="ap-filter" data-val="review"><div class="metric-val">' + opinionCnt + '<span>건</span></div><div class="metric-lbl">의견·재승인</div></button>'
-      + '    <button type="button" class="metric" data-act="ap-filter" data-val="closed"><div class="metric-val">' + closed + '<span>건</span></div><div class="metric-lbl">승인·거절 완료</div></button>'
-      + '  </div>'
+      + '  <div class="ap-dm-search-note">결재 요청을 누르면 상세와 버튼이 열려요</div>'
       + '</section>'
       + '<div class="chips scroll">' + chips + '</div>'
       + '<div class="search-wrap">' + ICON_SEARCH + '<input class="search" id="apQuery" type="search" data-input="ap-query" value="' + esc(state.ui.apQuery || '') + '" placeholder="기기 이름·캠페인·사이트 검색 (예: 맥북, 4blog, 레노버)" autocomplete="off"></div>'
@@ -4655,6 +4649,7 @@
       state.ui.apOpen[g] = open; saveSoon();
       return;
     }
+    if (act === 'ap-open-item') { state.ui.apOpenItem = state.ui.apOpenItem === el.getAttribute('data-id') ? null : el.getAttribute('data-id'); render(); return; }
     if (act === 'ap-status') { apSetStatus(el.getAttribute('data-id'), el.getAttribute('data-status')); return; }
     if (act === 'ap-reset') { apSetStatus(el.getAttribute('data-id'), 'todo'); return; }
     if (act === 'ap-opinion-open') { apOpenOpinion(el.getAttribute('data-id')); return; }
