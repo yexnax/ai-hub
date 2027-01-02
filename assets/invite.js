@@ -1,4 +1,4 @@
-/* 아지트 초대 링크 (보기 전용) — v147
+/* 아지트 초대 링크 (보기 전용) — v148
    초대 링크: #invite=<토큰>&api=<Apps Script URL> (해시는 서버로 전송되지 않음)
    토큰 원문은 서버에 저장하지 않고 SHA-256 해시만 저장 (Code.gs 참고)
    친구는 보기 전용: 쓰기 액션은 서버에서도, 이 파일에서도 차단
@@ -131,7 +131,7 @@
     return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function inviteLink(token) {
-    return location.origin + location.pathname + '?v=147#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
+    return location.origin + location.pathname + '?v=148#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
   }
   function fmtDate(s) { if (!s) return '무기한'; var d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('ko-KR') + '까지'; }
   function createInvite(panel, label, days) {
@@ -157,7 +157,7 @@
       }).join('');
       box.querySelectorAll('[data-revoke]').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (!confirm('이 초대를 취소할까요? 그 링크로는 더 이상 볼 수 없어요.')) return;
+          if (b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = '정말 취소?'; return; }
           inviteApi('invite_revoke', { id: b.getAttribute('data-revoke') }).then(function () { renderInviteList(panel); });
         });
       });
