@@ -2540,6 +2540,9 @@
         ? '<div class="fd-sheet-media"><img src="' + esc(it.thumb) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'img-fail\');this.remove();"></div>'
         : '<div class="fd-sheet-media fd-sheet-poster" style="background:' + calPosterBg(it) + '"><span>' + esc(calShortDate(it.date)) + (it.platform ? ' · ' + esc(it.platform) : '') + '</span><strong>' + esc(it.title) + '</strong></div>';
       var loc = [it.region, it.place, it.address].filter(Boolean).join(' · ');
+      var roadAddr = (typeof geoRoadOf === 'function') ? geoRoadOf(it) : '';
+      var roadHTML = (roadAddr && roadAddr !== String(it.address || '').trim())
+        ? '<div class="fd-sheet-meta">🛣 도로명주소 ' + esc(roadAddr) + '</div>' : '';
       inner = '<div class="fd-sheet-head"><span class="fd-sheet-kicker">📅 캠페인 상세</span><button type="button" class="fd-sheet-close" data-act="feed-close" aria-label="닫기">✕</button></div>'
         + '<div class="fd-sheet-body">'
         + media
@@ -2550,6 +2553,7 @@
         + '</div>'
         + '<div class="fd-sheet-title">' + esc(it.title) + '</div>'
         + '<div class="fd-sheet-meta">마감 ' + esc(it.date + ' (' + calDowName(it.date) + ')') + (loc ? ' · ' + esc(loc) : '') + '</div>'
+        + roadHTML
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
         + '<div class="fd-chips">'
         + '<span class="fd-chip">' + esc(parsePlatform(it.platform).platform || '') + '</span>'
@@ -3564,6 +3568,11 @@
     var c = geoLoad()[q];
     return !!(c && isFinite(c.lat) && isFinite(c.lng) && !c.approx);
   }
+  function geoRoadOf(it) {
+    var q = geoQueryOf(it); if (!q) return '';
+    var c = geoLoad()[q];
+    return (c && c.road) ? String(c.road) : '';
+  }
   function geoKnownFail(it) {
     var q = geoQueryOf(it); if (!q) return true;
     var c = geoLoad()[q];
@@ -3604,22 +3613,51 @@
     }
     return step();
   }
+  /* 좌표 → 도로명주소 (역지오코딩). 지번·대충 넣은 주소도 도로명으로 인식해 보여주기 위함 */
+  function geoReverseRoad(lat, lng) {
+    return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=ko&lat=' + lat + '&lon=' + lng)
+      .then(function (r) { return r.json(); })
+      .then(function (a) {
+        var ad = (a && a.address) || {};
+        if (!ad.road) return '';
+        var parts = [ad.state, ad.city || ad.county, ad.city_district || ad.borough, ad.road + (ad.house_number ? ' ' + ad.house_number : '')];
+        var out = [];
+        parts.forEach(function (p) { p = String(p || '').trim(); if (p && out.indexOf(p) < 0) out.push(p); });
+        return out.join(' ');
+      })
+      .catch(function () { return ''; });
+  }
   function geoFetch(q) {
     var cache = geoLoad();
     var c = cache[q];
-    if (c && isFinite(c.lat)) return Promise.resolve({ lat: c.lat, lng: c.lng });
+    if (c && isFinite(c.lat)) {
+      if (c.road || (c.roadFail && (Date.now() - c.roadFail < 7 * 86400000))) return Promise.resolve({ lat: c.lat, lng: c.lng });
+      return geoReverseRoad(c.lat, c.lng).then(function (road) {
+        if (road) c.road = road; else c.roadFail = Date.now();
+        geoSave();
+        return { lat: c.lat, lng: c.lng };
+      });
+    }
     if (c && c.fail && (Date.now() - c.fail < 7 * 86400000)) return Promise.resolve(null);
     return geoFetchCandidates(q).then(function (pt) {
-      if (pt && isFinite(pt.lat) && isFinite(pt.lng)) cache[q] = pt; else cache[q] = { fail: Date.now() };
-      geoSave();
-      return pt;
+      if (!pt || !isFinite(pt.lat) || !isFinite(pt.lng)) { cache[q] = { fail: Date.now() }; geoSave(); return pt; }
+      return new Promise(function (res) { setTimeout(res, 1100); })
+        .then(function () { return geoReverseRoad(pt.lat, pt.lng); })
+        .then(function (road) {
+          if (road) pt.road = road; else pt.roadFail = Date.now();
+          cache[q] = pt; geoSave();
+          return pt;
+        });
     });
   }
   function geoEnsure(items) {
     var added = false;
     (items || []).forEach(function (it) {
       var q = geoQueryOf(it);
-      if (!q || geoCached(it) || geoKnownFail(it) || geoQueued[q]) return;
+      if (!q || geoQueued[q]) return;
+      var c = geoLoad()[q];
+      var needRoad = c && isFinite(c.lat) && !c.road && !(c.roadFail && (Date.now() - c.roadFail < 7 * 86400000));
+      if ((geoCached(it) && !needRoad) || geoKnownFail(it)) return;
       geoQueued[q] = true; geoQueue.push(q); added = true;
     });
     if (!added || geoRunning) return;
@@ -3680,7 +3718,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=cachedPt || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -3936,7 +3974,7 @@
     if (!order.length) order = chosen;
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
-        + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
+        + order.map(function(k,i){ var itR = (state.cal.items || []).filter(function(x){ return x.title === k; })[0]; var rd = itR ? geoRoadOf(itR) : ''; return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + (rd ? ' · ' + esc(rd) : '') + '</strong></div>'; }).join('')
         + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 누르면 체크가 풀리고 처음 지도로 돌아가요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
@@ -4677,9 +4715,9 @@
         return chain.then(function(acc){
           var q = String(it.address || it.place || it.title || '').trim();
           var cached = geoCached(it);
-          if (cached) { acc.push({ lng: cached[1], lat: cached[0], name: it.title }); return acc; }
+          if (cached) { acc.push({ lng: cached[1], lat: cached[0], name: it.title + (geoRoadOf(it) ? ' ' + geoRoadOf(it) : '') }); return acc; }
           return geoFetch(q).then(function(pt){
-            acc.push(pt ? { lng: pt.lng, lat: pt.lat, name: it.title } : null);
+            acc.push(pt ? { lng: pt.lng, lat: pt.lat, name: it.title + (geoRoadOf(it) ? ' ' + geoRoadOf(it) : '') } : null);
             return new Promise(function(res){ setTimeout(function(){ res(acc); }, 1100); });
           });
         });
