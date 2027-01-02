@@ -1,5 +1,5 @@
 /*!
- * 아지트 (예나 · AI 9명 공용 · 피클 4 · 뮤즈 5 · 예나님 = 10명)
+ * 아지트 (예나 · AI 10명 공용 · 피클 4 · 뮤즈 6 · 예나님 = 11명)
  * v1.5.3 · 하단 탭 바 5개(피드 · 채팅 · 달력 · 견본판 · 연동) — 결재는 1:1 DM 인라인 카드에서, 카오모지는 채팅 입력창 토글
  * 📅 달력: 인스타 순정 미니멀 월간 달력(모바일 7×5 둥근 셀 · 데스크톱 7열 카드) + 날짜별/월전체 캠페인 카드 + 상세 시트(폴더·내레이션·지도) + D-day 리스트 + 20×22 수도권 지도(줌/팬)
  * 💬 채팅: 인스타 DM 2단계(수신함 목록 → 대화방) + 💭 상단 메모(Notes) 트레이 + 하단 시트(현재 상태·1:1 DM 열기) + 📷 피드
@@ -11,9 +11,9 @@
   'use strict';
 
   /* ══════════════════════════════════════════════════════════════
-     1. 상수 — 멤버 10명 (AI 9 + 예나님)
+     1. 상수 — 멤버 11명 (AI 10 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 140;
+  var APP_VERSION = 141;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -36,9 +36,9 @@
     { name: '레노버 P11 뮤즈', kind: 'muse', role: '체험단 신청 · 블로그 · 이벤트', device: '레노버 P11 뮤즈', short: '레노버 P11 뮤즈', ava: 'P11', color: '#E1306C', aliases: ['P11 뮤즈', '피11 뮤즈'] },
     { name: '아이폰14 맥북 크롬 뮤즈', kind: 'muse', role: '해외 협찬 · 웹 신청 · bletter.kr', device: '아이폰14 맥북 크롬 뮤즈', short: '아이폰14 맥북 뮤즈', ava: '아뮤', color: '#C13584', aliases: ['아이폰14·맥북 크롬 뮤즈', '아이폰 14 맥북 크롬 뮤즈', '아이폰 14. 맥북 크롬 뮤즈'] },
     { name: '맥북 앱 뮤즈', kind: 'muse', role: '맥북 로컬 정리 · 클린본 체크', device: '맥북 앱 뮤즈', short: '맥북 앱 뮤즈', ava: '맥뮤', color: '#8E44AD' },
-    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '가벼운 웹 · 메모 · 보조', device: '레노버 노트북 뮤즈', short: '레노버 노트북 뮤즈', ava: '레뮤', color: '#D81B60' }
+    { name: '레노버 노트북 뮤즈', kind: 'muse', role: '스프레드시트 관리자 · 시트 확인 · 아지트 관리', device: '레노버 노트북 뮤즈', short: '레노버 노트북 뮤즈', ava: '레뮤', color: '#D81B60' }
   ];
-  var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
+  MEMBERS.push({ name: '아이폰 SE 2 뮤즈', kind: 'muse', role: '뮤즈', device: '아이폰 SE 2 뮤즈', short: 'SE2 뮤즈', ava: 'SE', color: '#0EA5A4', aliases: ['아이폰SE2 뮤즈', '아이폰 SE2 뮤즈'] }); var MEMBER_NAMES = MEMBERS.map(function (m) { return m.name; });
   var AI_MEMBERS = MEMBERS.filter(function (m) { return m.kind !== 'owner'; });
   /* 이름 비교용 키: 'Y ' 접두(시트식)·공백·가운데점(·ㆍ•)…·마침표·쉼표를 모두 제거하고 소문자 */
   function nameKey(s) {
@@ -960,7 +960,7 @@
       return { id: r, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
     if (isAiRoomId(r)) return aiRoomMeta(r);
-    return { id: 'all', name: 'AI 실시간 채팅', short: 'AI 실시간 채팅', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '바로 물어보고 바로 답 받아요' };
+    return { id: 'all', name: '전체 채팅방', short: '전체 채팅방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '바로 물어보고 바로 답 받아요' };
   }
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
@@ -1581,7 +1581,7 @@
   }
 
   function chatHTML() {
-    state.ui.chatRoom = 'all'; return chatRoomHTML();
+    if (state.ui.chatView === 'room') return '<button class="btn ghost sm" data-act="room-back">‹ AI 업무판</button>' + chatRoomHTML(); return chatInboxHTML();
   }
 
   /* ── 💭 인스타 DM 메모(Notes) 트레이 (v1.5.3) ──
@@ -1671,8 +1671,8 @@
 
     return ''
       + notesTray
-      + '<div class="inbox-sec">AI 실시간 채팅</div>'
-      + commonRows;
+      + '<div class="inbox-sec">AI 업무판 · 전체 채팅방</div>'
+      + commonRows + '<div class="inbox-sec">AI 업무판 · AI ' + AI_MEMBERS.length + '명 DM</div>' + dmRows + '<div class="inbox-sec">AI끼리 채팅</div>' + aiRoomHTML;
   }
 
   function roomRowHTML(roomId) {
@@ -1690,9 +1690,9 @@
       if (isMemberDmId(r)) preview = (last.from === '예나님' ? '예나님: ' : '') + flat;
       else preview = (last.from === '예나님' ? '예나님' : shortName(last.from)) + ' · ' + flat;
     } else {
-      preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : '';
+      preview = r === 'approval' ? '결재 의견·재승인 요청 로그가 여기 모여요' : (meta.sub || '');
     }
-    var unread = unreadCount(r);
+    if (meta.sub && preview.indexOf(meta.sub) < 0) preview = meta.sub + (preview ? ' · ' + preview : ''); var unread = unreadCount(r);
     var totalBadge = unread + pendN;
     var badges = '';
     if (meta.approval) {
@@ -3202,7 +3202,7 @@ function feedSheetHTML() {
       + '      <li>배포 → 새 배포 → 유형 «웹 앱» → 실행 계정 «나» → 액세스 «모든 사용자(Anyone)» → 배포 → <code>…/exec</code> URL 복사</li>'
       + '      <li>이 페이지 맨 위 URL 칸과 <b>비밀 키 (토큰)</b> 칸에 붙여넣고 <b>연결 테스트</b> → <b>지금 동기화</b></li>'
       + '      <li>📅 달력은 같은 URL·키로 <code>?action=calendar</code>를 읽어 <code>🔥 제작</code>·<code>🎬 상세</code>에서 자동으로 채워집니다. (읽기 전용)</li>'
-      + '      <li>🤖 AI 9명은 같은 키로 <code>pending_feedback</code> 로 예나님 의견을 읽고, <code>chat_post</code> 로 답장, <code>approval_upsert</code> 로 재승인 요청을 올립니다.</li>'
+      + '      <li>🤖 AI 10명은 같은 키로 <code>pending_feedback</code> 로 예나님 의견을 읽고, <code>chat_post</code> 로 답장, <code>approval_upsert</code> 로 재승인 요청을 올립니다.</li>'
       + '    </ol>'
       + '  </div>'
       + '</details>';
