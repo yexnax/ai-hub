@@ -1394,13 +1394,94 @@
   function geminiSaveMsgs(m) { try { localStorage.setItem('aihub-gemini-msgs', JSON.stringify(m.slice(-50))); } catch (e) {} }
   /* 맥북 Open WebUI 주소: 코드에 적지 않고 이 브라우저 localStorage에만 저장 */
   function macChatUrl() { try { return localStorage.getItem('aihub-mac-chat-url') || ''; } catch (e) { return ''; } }
+  var freeRuntime = { sending: false };
+  var FREE_MODELS = [
+    { id: 'pollinations', label: '무료 GPT · 키 없음' },
+    { id: 'gpt-4o-mini', label: 'GPT-4o mini' },
+    { id: 'gpt-4o', label: 'GPT-4o' },
+    { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }
+  ];
+  function freeModel() { try { return localStorage.getItem('aihub-free-model') || 'pollinations'; } catch (e) { return 'pollinations'; } }
+  function freeMsgs() {
+    try { var m = JSON.parse(localStorage.getItem('aihub-free-msgs') || '[]'); return Array.isArray(m) ? m : []; }
+    catch (e) { return []; }
+  }
+  function freeSaveMsgs(m) { try { localStorage.setItem('aihub-free-msgs', JSON.stringify(m.slice(-50))); } catch (e) {} }
+  function freeHTML() {
+    var cur = freeModel();
+    var msgs = freeMsgs();
+    var chips = FREE_MODELS.map(function (m) {
+      return '<button type="button" class="free-chip' + (m.id === cur ? ' active' : '') + '" data-act="free-model" data-val="' + m.id + '">' + m.label + '</button>';
+    }).join('');
+    var rows = msgs.map(function (m) {
+      return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble' + (m.error ? ' gem-error' : '') + '">' + esc(m.text) + '</div></div>';
+    }).join('');
+    if (freeRuntime.sending) rows += '<div class="gem-row them"><div class="gem-bubble gem-wait">답을 기다리는 중…</div></div>';
+    return '<section class="gem-box" aria-label="무료 AI 채팅">'
+      + '<div class="gem-head"><strong>무료 AI 채팅</strong><span class="gem-left">키 없이 바로 입력</span>'
+      + (msgs.length ? '<button type="button" class="gem-btn quiet gem-clear" data-act="free-clear">대화 지우기</button>' : '') + '</div>'
+      + '<div class="free-chips">' + chips + '</div>'
+      + '<div class="gem-note">무료 GPT는 로그인도 키도 없이 바로 됩니다. GPT-4o 쪽은 처음 한 번 무료 Puter 로그인 창이 뜰 수 있어요.</div>'
+      + '<div class="gem-list">' + (rows || '<div class="gem-empty">아래에 바로 물어보세요.<br>예: 오늘 릴스 제목 10개 뽑아줘</div>') + '</div>'
+      + '<form class="gem-form" data-submit="free-send"><textarea id="freeText" rows="1" placeholder="무료 AI에게 바로 물어보기…" autocomplete="off"></textarea>'
+      + '<button type="submit" class="gem-btn"' + (freeRuntime.sending ? ' disabled' : '') + '>보내기</button></form></section>';
+  }
+  function loadPuter() {
+    if (window.puter && window.puter.ai) return Promise.resolve(window.puter);
+    return new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = 'https://js.puter.com/v2/';
+      sc.onload = function () { resolve(window.puter); };
+      sc.onerror = function () { reject(new Error('puter load failed')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function freeSend(text) {
+    if (freeRuntime.sending) return;
+    var model = freeModel();
+    var msgs = freeMsgs();
+    msgs.push({ role: 'user', text: text });
+    freeSaveMsgs(msgs);
+    freeRuntime.sending = true;
+    render();
+    var history = [{ role: 'system', content: '한국어로 친근하고 구체적으로 답하세요.' }]
+      .concat(msgs.slice(-10).map(function (m) { return { role: m.role, content: m.text }; }));
+    var work;
+    if (model === 'pollinations') {
+      work = fetch('https://text.pollinations.ai/openai', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'openai', messages: history })
+      }).then(function (r) { if (!r.ok) throw new Error('pollinations ' + r.status); return r.json(); })
+        .then(function (j) { return j.choices[0].message.content; })
+        .catch(function () {
+          return fetch('https://text.pollinations.ai/' + encodeURIComponent(text) + '?model=openai')
+            .then(function (r) { if (!r.ok) throw new Error('pollinations ' + r.status); return r.text(); });
+        });
+    } else {
+      work = loadPuter().then(function (puter) { return puter.ai.chat(history, { model: model }); })
+        .then(function (r) {
+          if (r && r.message && r.message.content) return r.message.content;
+          if (r && r.text) return r.text;
+          return String(r);
+        });
+    }
+    work.then(function (answer) {
+      var m2 = freeMsgs(); m2.push({ role: 'assistant', text: String(answer || '').trim() || '답이 비어 있어요. 다시 보내 주세요.' });
+      freeSaveMsgs(m2);
+    }).catch(function () {
+      var m3 = freeMsgs(); m3.push({ role: 'assistant', error: true, text: '답을 못 받았어요. 다른 모델 칩을 눌러 다시 보내 주세요.' });
+      freeSaveMsgs(m3);
+    }).then(function () { freeRuntime.sending = false; render(); });
+  }
   function macChatHTML() {
     var url = macChatUrl() || 'http://localhost:8080/';
-    return '<section class="gem-box mac-box" aria-label="Open WebUI 채팅">'
-      + '<div class="gem-head"><strong>Open WebUI 채팅</strong><span class="gem-left">맥북에서 열립니다</span></div>'
+    return freeHTML()
+      + '<details class="old-chat"><summary>Open WebUI (맥북 전용 · 문서·로컬 모델용)</summary>'
+      + '<div class="gem-note">Open WebUI는 맥북 안에서 도는 프로그램이라 맥북에서만 열립니다. 활용법: 맥북에 내려받은 로컬 모델을 한도 없이 돌리기, 문서·파일을 넣어 그 내용으로 질문하기, 여러 모델을 한 화면에서 바꿔 쓰기입니다. 평소 채팅은 위 무료 AI 채팅을 쓰세요.</div>'
       + '<div class="gem-keyrow"><input type="url" id="macChatUrlInput" value="' + esc(url) + '" autocomplete="off">'
-      + '<button type="button" class="gem-btn" data-act="mac-chat-save">저장</button></div>'
-      + '<iframe class="mac-frame" src="' + esc(url) + '" title="Open WebUI 채팅"></iframe></section>';
+      + '<button type="button" class="gem-btn" data-act="mac-chat-save">저장</button>'
+      + '<button type="button" class="gem-btn quiet" data-act="mac-open-frame">열기</button></div>'
+      + '<iframe class="mac-frame" id="macFrame" title="Open WebUI 채팅"></iframe></details>';
   }
   function geminiHTML() {
     var key = geminiKey();
@@ -4676,6 +4757,16 @@
       if (!mw) toast('팝업을 허용하고 다시 눌러주세요.');
       return;
     }
+    if (act === 'free-model') {
+      try { localStorage.setItem('aihub-free-model', el.dataset.val || 'pollinations'); } catch (e) {}
+      render(); return;
+    }
+    if (act === 'free-clear') { freeSaveMsgs([]); render(); return; }
+    if (act === 'mac-open-frame') {
+      var mf = document.getElementById('macFrame');
+      if (mf) mf.src = macChatUrl() || 'http://localhost:8080/';
+      return;
+    }
     if (act === 'mac-chat-save') {
       var mi = document.getElementById('macChatUrlInput');
       var mv = mi ? mi.value.trim() : '';
@@ -5191,6 +5282,12 @@
       var gtext = gt ? gt.value.trim() : '';
       if (!gtext) { toast('물어볼 말을 적어 주세요.'); return; }
       geminiSend(gtext);
+    }
+    if (act === 'free-send') {
+      var ft = document.getElementById('freeText');
+      var ftext = ft ? ft.value.trim() : '';
+      if (!ftext) { toast('물어볼 말을 적어 주세요.'); return; }
+      freeSend(ftext);
     }
   });
 
