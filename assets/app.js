@@ -26,7 +26,7 @@
   /* ── 멤버 11명 — 표시 이름 형식 통일: `[기기] 피클|뮤즈` · 가운데점(·) 없이 공백 구분 · 마침표 없음 ──
      기존 localStorage·시트에 남아 있는 가운데점/공백 변형(예: '아이폰14·레노버 P11 피클', '아이폰 14.')은
      aliases 와 nameKey() 정규화로 그대로 매칭하므로 roomId·sender 가 깨지지 않습니다. */
-  var TABS=[{key:'calendar',label:'달력',short:'달력',icon:'calendar'},{key:'feed',label:'지도',short:'지도',icon:'map'},{key:'chat',label:'AI 업무판',short:'AI 업무',icon:'chat'},{key:'settings',label:'설정',short:'설정',icon:'settings'},{key:'profile',label:'프로필',short:'프로필',icon:'profile'},{key:'platform',label:'플랫폼 피드',short:'피드',icon:'profile'},{key:'memo',label:'메모장',short:'메모장',icon:'chat'}]; var MEMBERS=[ var MEMBERS = [
+  var TABS=[{key:'calendar',label:'달력',short:'달력',icon:'calendar'},{key:'feed',label:'지도',short:'지도',icon:'map'},{key:'chat',label:'AI 업무판',short:'AI 업무',icon:'chat'},{key:'settings',label:'설정',short:'설정',icon:'settings'},{key:'profile',label:'프로필',short:'프로필',icon:'profile'},{key:'platform',label:'플랫폼 피드',short:'피드',icon:'profile'},{key:'memo',label:'메모장',short:'메모장',icon:'chat'}]; var MEMBERS=[
     { name: '예나님', kind: 'owner', role: '대표 · 최종 결재', device: '예나님', short: '예나님', ava: '예', color: 'linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF,#515BD4)' },
     { name: '폴드 레노버 노트북 피클', kind: 'pickle', role: '총괄 · 메일·협상·브리핑·Apps Script', device: '폴드 레노버 노트북 피클', short: '폴드노트북 피클', ava: '폴노', color: '#0095F6' },
     { name: '알도큐브 피클', kind: 'pickle', role: '까다로운 앱 플랫폼 · 검수', device: '알도큐브 피클', short: '알도큐브 피클', ava: '알피', color: '#00A8C6' },
