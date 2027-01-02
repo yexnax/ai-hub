@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 128;
+  var APP_VERSION = 129;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '128';
+  var APP_VERSION = '129';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -962,9 +962,8 @@
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
     var msgs = roomMessages(r);
-    var lastReply = 0;
-    msgs.forEach(function (m) { if (m.from === '예나님' && (m.ts || 0) > lastReply) lastReply = m.ts || 0; });
-    return msgs.filter(function (m) { return m.from !== '예나님' && !m.approvalId && m.status !== '결재 필요' && (m.ts || 0) > lastReply; }).length;
+    var seen = (state.ui.roomSeen && state.ui.roomSeen[r]) || 0;
+    return msgs.filter(function (m) { return m.from !== '예나님' && !m.approvalId && m.status !== '결재 필요' && (m.ts || 0) > seen; }).length;
   }
   function totalUnread() {
     /* 'approval'(결재 요청 방)은 수신함 목록에서 분리했고 ✅ 결재 탭 로그로만 보존하므로
@@ -1419,7 +1418,7 @@
       return '<button type="button" class="free-chip' + (m.id === cur ? ' active' : '') + '" data-act="free-model" data-val="' + m.id + '">' + m.label + '</button>';
     }).join('');
     var rows = msgs.map(function (m) {
-      return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble' + (m.error ? ' gem-error' : '') + '">' + esc(m.text) + '</div></div>';
+      return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble' + (m.error ? ' gem-error' : '') + '">' + esc(String(m.text).replace(/\*\*/g,'')) + '</div></div>';
     }).join('');
     if (freeRuntime.sending) rows += '<div class="gem-row them"><div class="gem-bubble gem-wait">답을 기다리는 중…</div></div>';
     return '<section class="gem-box" aria-label="무료 AI 채팅">'
@@ -2988,8 +2987,7 @@
 
   function syncHTML() {
     var s = state.sync;
-    return shortcutsHTML()
-      + '<section class="page-head">'
+    return '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">설정</h1><span class="ph-badge">' + (s.url && s.lastSync ? '동기화 중' : '설정 1단계') + '</span></div>'
       + '  <p class="ph-sub">Google Apps Script 웹앱 URL 1줄로 「예나 현황판」과 실시간 동기화</p>'
       + '</section>'
@@ -3017,8 +3015,9 @@
       + '  </div>'
       + '  <div id="syncStatusBox" class="status-box">' + syncStatusHTML() + '</div>'
       + '</section>'
+      + shortcutsHTML()
       + '<details class="acc">'
-      + '  <summary>📋 표준 JSON 프로토콜 (앱 ↔ Apps Script)</summary>'
+      + '  <summary>표준 JSON 프로토콜 (앱 ↔ Apps Script)</summary>'
       + '  <div class="acc-body">'
       + '    <table class="proto-table"><thead><tr><th>호출</th><th>요청</th><th>응답</th></tr></thead><tbody>'
       + '      <tr><td>GET <code>?action=ping&amp;key=…</code></td><td>—</td><td><code>{ok, app, time, spreadsheet, counts}</code></td></tr>'
@@ -4046,10 +4045,10 @@
     REGION_ZONES.forEach(function (z) { rgZoneItems(z.key).forEach(function (it) { if (geoExact(it)) geoExactN++; else geoApproxN++; }); });
     var geoNote = geoApproxN ? '실제 주소 위치 ' + geoExactN + '개 · 근사 위치(?) ' + geoApproxN + '개 — 주소 좌표를 찾는 중이거나 못 찾은 캠페인이에요' : '핀 ' + geoExactN + '개 모두 실제 주소 위치예요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
-      + '<div class="rg-head"><span class="rg-title">수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
+
       + '<div class="rg-toolbar">'      + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
-      +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
+      +  '<span class="rg-hint">' + sub + '</span>'
       + '</div>'
       + '<div class="rg-map-wrap"><div class="rg-naver" id="rgNaver" aria-label="수도권 캠페인 실제 지도"></div>'
       + (function(){ var selM = state.ui.routeSel || {}; var nM = Object.keys(selM).filter(function(k){ return selM[k]; }).length; return (state.ui.routeMode && nM) ? '<button type="button" class="rg-route-go" data-act="route-naver">네이버 지도에서 길찾기 · ' + nM + '개</button>' : ''; })()
@@ -4070,7 +4069,8 @@
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
         + order.map(function(k,i){ var itR = (state.cal.items || []).filter(function(x){ return x.title === k; })[0]; var rd = itR ? geoRoadOf(itR) : ''; return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + (rd ? ' · ' + esc(rd) : '') + '</strong></div>'; }).join('')
-        + (order.length ? '<button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 누르면 체크가 풀리고 처음 지도로 돌아가요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + '<div class="route-pick-list">' + (state.cal.items || []).filter(function(it){ return !/제출 완료|완료|취소/.test(it.status||''); }).map(function(it){ return '<label class="route-pick"><input type="checkbox" data-change="route-pick" data-route="' + esc(it.title) + '"' + (sel[it.title] ? ' checked' : '') + '> ' + esc(it.title) + '</label>'; }).join('') + '</div>'
+        + (order.length ? '<button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">지도 핀이나 아래 목록에서 캠페인을 고르세요</span>')
         + '</div>' : '';
     return plan;
   }
@@ -4655,7 +4655,7 @@
     var c = state.cal;
     var head = '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">캠페인 달력</h1>'
-      + (urlOk ? '<span class="ph-badge">' + (c.items ? c.items.length : 0) + '건</span>' : '') + '</div>'
+      + '</div>'
       + '  <p class="ph-sub">예나 현황판 <b>🔥 제작</b> · <b>🎬 상세</b>를 읽기 전용으로 불러와 마감일·상태·플랫폼·예상 보상을 보여줘요</p>'
       + '</section>';
 
