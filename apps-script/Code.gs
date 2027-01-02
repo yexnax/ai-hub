@@ -74,7 +74,7 @@ function doGet(e) {
     var action = p.action || 'ping';
 
     // 🔒 fail-closed — 키가 없거나 틀리면 ping 포함 모든 액션 거부
-    var denied = requireApiKey_(p.key);
+    var denied = requireReadKey_(p.key, action);
     if (denied) return json_(denied);
 
     if (action === 'ping') return json_(ping_());
@@ -110,7 +110,7 @@ function doPost(e) {
 
     if (action === 'sync') { lock.waitLock(25000); return json_(syncAll_(body)); }
     if (action === 'chat_post') { lock.waitLock(25000); return json_(chatPost_(body)); }
-    if (action === 'approval_upsert') { lock.waitLock(25000); return json_(approvalUpsert_(body)); }
+    if (action === 'invite_create' || action === 'invite_list' || action === 'invite_revoke') { lock.waitLock(25000); return json_(handleInvite_(action, body)); } if (action === 'approval_upsert') { lock.waitLock(25000); return json_(approvalUpsert_(body)); }
     return json_({ ok: false, error: 'unknown action: ' + action });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -125,7 +125,7 @@ function doPost(e) {
  * 실행 로그에 1회 표시합니다. (다시 보기: showApiKey() · 새 발급: rotateApiKey())
  * Apps Script 편집기에서 이 함수를 선택해 실행하세요.
  */
-function setupHubSync() {
+/* 초대 링크 (보기 전용) 토큰 원문은 저장하지 않고 SHA-256 해시만 Script Properties에 보관 */ var INVITES_PROP = 'AJIT_INVITES_V1'; function hashInvite_(t) { var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t), Utilities.Charset.UTF_8); return d.map(function (b) { var v = (b + 256) % 256; return ('0' + v.toString(16)).slice(-2); }).join(''); } function loadInvites_() { try { var a = JSON.parse(PropertiesService.getScriptProperties().getProperty(INVITES_PROP) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } } function saveInvites_(a) { PropertiesService.getScriptProperties().setProperty(INVITES_PROP, JSON.stringify(a)); } function authRole_(key) { if (!key) return ''; if (!requireApiKey_(key)) return 'owner'; var h = hashInvite_(key); var now = Date.now(); var list = loadInvites_(); for (var i = 0; i < list.length; i++) { var x = list[i]; if (x.hash === h && !x.revoked && (!x.expiresAt || new Date(x.expiresAt).getTime() > now)) { if (!x.lastUsedAt || now - new Date(x.lastUsedAt).getTime() > 3600000) { x.lastUsedAt = new Date(now).toISOString(); saveInvites_(list); } return 'guest'; } } return ''; } function requireReadKey_(key, action) { var role = authRole_(key); if (role === 'owner') return null; if (role === 'guest' && (action === 'ping' || action === 'pull' || action === 'calendar')) return null; if (role === 'guest') return { ok: false, error: 'forbidden: guest is read-only' }; return requireApiKey_(key); } function handleInvite_(action, body) { var list = loadInvites_(); if (action === 'invite_list') { return { ok: true, invites: list.map(function (x) { return { id: x.id, label: x.label, createdAt: x.createdAt, expiresAt: x.expiresAt, lastUsedAt: x.lastUsedAt || null, revoked: !!x.revoked }; }) }; } if (action === 'invite_revoke') { var found = false; list.forEach(function (x) { if (x.id === String(body.id || '')) { x.revoked = true; found = true; } }); saveInvites_(list); return { ok: found, error: found ? undefined : 'invite not found' }; } var days = Math.max(0, Math.min(365, Number(body.expiresDays == null ? 30 : body.expiresDays) || 0)); var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); var invite = { id: Utilities.getUuid().slice(0, 8), label: String(body.label || '').slice(0, 40), hash: hashInvite_(token), createdAt: new Date().toISOString(), expiresAt: days ? new Date(Date.now() + days * 86400000).toISOString() : null, lastUsedAt: null, revoked: false }; list.push(invite); saveInvites_(list); return { ok: true, token: token, invite: { id: invite.id, label: invite.label, expiresAt: invite.expiresAt } }; } function setupHubSync() {
   var ss = getSpreadsheet_();
   ensureSheet_(ss, CONFIG.CHAT_SHEET, CONFIG.CHAT_HEADERS, CONFIG.CHAT_WIDTHS);
   ensureSheet_(ss, CONFIG.AP_SHEET, CONFIG.AP_HEADERS, CONFIG.AP_WIDTHS);
