@@ -3429,7 +3429,7 @@
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
 
   /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
-  var GEO_CACHE_KEY = 'aihub-geo-cache-v1';
+  var GEO_CACHE_KEY = 'aihub-geo-cache-v2';
   var geoCache = null, geoQueue = [], geoRunning = false, geoQueued = {};
   function geoLoad() {
     if (geoCache) return geoCache;
@@ -3454,17 +3454,38 @@
       .then(function (a) { return a && a[0] ? { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon) } : null; })
       .catch(function () { return null; });
   }
+  /* 주소 뒤 가게 이름·건물·층수가 붙으면 Nominatim이 못 찾음 → 도로명 주소까지만 자른 후보들을 차례로 시도 */
+  function geoCandidates(q) {
+    var out = [], seen = {};
+    function add(x) { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !seen[x]) { seen[x] = true; out.push(x); } }
+    add(q);
+    var clean = q.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    var m = clean.match(/^.*?(?:대로|번길|로|길)\s+\d+(?:-\d+)?/) || clean.match(/^.*?(?:동|리|가)\s+\d+(?:-\d+)?/);
+    var road = m ? m[0] : clean.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').trim();
+    add(road);
+    add(road.replace(/\s+\S+(?:읍|면)\s+/, ' '));
+    add(road.replace(/\s+\S+구\s+/, ' '));
+    var city = road.match(/(\S+(?:시|군))\s+(.*)$/);
+    if (city) add(city[1] + ' ' + city[2].replace(/^(?:\S+(?:구|읍|면)\s+)+/, ''));
+    add(road.replace(/^\S+\s+/, ''));
+    return out;
+  }
+  function geoFetchCandidates(q) {
+    var cands = geoCandidates(q), i = 0;
+    function step() {
+      if (i >= cands.length) return Promise.resolve(null);
+      var cand = cands[i++];
+      var wait = i > 1 ? new Promise(function (res) { setTimeout(res, 1100); }) : Promise.resolve();
+      return wait.then(function () { return geoFetchOnce(cand); }).then(function (pt) { return pt || step(); });
+    }
+    return step();
+  }
   function geoFetch(q) {
     var cache = geoLoad();
     var c = cache[q];
     if (c && isFinite(c.lat)) return Promise.resolve({ lat: c.lat, lng: c.lng });
     if (c && c.fail && (Date.now() - c.fail < 7 * 86400000)) return Promise.resolve(null);
-    return geoFetchOnce(q).then(function (pt) {
-      if (pt) return pt;
-      var q2 = q.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').replace(/\s+\S+구\s+/, ' ').replace(/\s*\([^)]*\)/g, '').trim();
-      if (!q2 || q2 === q) return null;
-      return new Promise(function (res) { setTimeout(res, 1100); }).then(function () { return geoFetchOnce(q2); });
-    }).then(function (pt) {
+    return geoFetchCandidates(q).then(function (pt) {
       if (pt && isFinite(pt.lat) && isFinite(pt.lng)) cache[q] = pt; else cache[q] = { fail: Date.now() };
       geoSave();
       return pt;
