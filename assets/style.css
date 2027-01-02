@@ -2043,3 +2043,9 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .gem-list{max-height:none;min-height:120px}
 .old-chat{margin:14px 0;border:1px solid var(--hairline);border-radius:var(--radius);padding:10px 12px;background:var(--surface)}
 .old-chat summary{cursor:pointer;color:var(--quiet);font-size:13px;font-weight:600}
+.mac-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px;border:1px solid var(--hairline);border-radius:14px;background:var(--card)}
+.mac-note{color:var(--quiet);font-size:12px;line-height:1.5}
+.mac-open{font-size:14px}
+.mac-small{padding:5px 10px;font-size:12px;margin-left:auto}
+.mac-setup{flex-direction:column;align-items:stretch}
+.mac-setup .gem-keyrow{margin-top:2px}

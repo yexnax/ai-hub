@@ -1392,6 +1392,19 @@
     catch (e) { return []; }
   }
   function geminiSaveMsgs(m) { try { localStorage.setItem('aihub-gemini-msgs', JSON.stringify(m.slice(-50))); } catch (e) {} }
+  /* 맥북 Open WebUI 주소: 코드에 적지 않고 이 브라우저 localStorage에만 저장 */
+  function macChatUrl() { try { return localStorage.getItem('aihub-mac-chat-url') || ''; } catch (e) { return ''; } }
+  function macChatHTML() {
+    var url = macChatUrl();
+    if (url) {
+      return '<div class="mac-row"><button type="button" class="gem-btn mac-open" data-act="mac-chat-open">💻 맥북 채팅 열기</button>'
+        + '<span class="mac-note">맥북이 꺼져 있으면 안 열려요.</span>'
+        + '<button type="button" class="gem-btn quiet mac-small" data-act="mac-chat-clear">주소 지우기</button></div>';
+    }
+    return '<div class="mac-row mac-setup"><span class="mac-note">맥북 채팅(Open WebUI) 주소를 한 번 넣어두면 버튼으로 바로 열 수 있어요. 맥북이 꺼져 있으면 안 열려요. 주소는 이 브라우저에만 저장돼요.</span>'
+      + '<div class="gem-keyrow"><input type="url" id="macChatUrlInput" placeholder="맥북 채팅 주소 붙여넣기 (예: http://192.168.0.10:3000)" autocomplete="off">'
+      + '<button type="button" class="gem-btn" data-act="mac-chat-save">저장</button></div></div>';
+  }
   function geminiHTML() {
     var key = geminiKey();
     var c = geminiCount();
@@ -1417,7 +1430,7 @@
     var form = '<form class="gem-form" data-submit="gemini-send">'
       + '<textarea id="geminiText" rows="1" placeholder="' + (blocked ? '오늘 무료 한도를 다 썼어요. 내일 다시 쓸 수 있어요.' : 'AI에게 바로 물어보기…') + '" autocomplete="off"' + (blocked || !key ? ' disabled' : '') + '></textarea>'
       + '<button type="submit" class="gem-btn"' + (blocked || !key || geminiRuntime.sending ? ' disabled' : '') + '>보내기</button></form>';
-    return '<section class="gem-box" aria-label="AI 실시간 채팅">' + head + keyRow
+    return '<section class="gem-box" aria-label="AI 실시간 채팅">' + head + macChatHTML() + keyRow
       + '<div class="gem-list" id="geminiList">' + (rows || '<div class="gem-empty">아직 대화가 없어요. 아래에 물어보세요.<br>예: 릴스 첫 3초 후킹 10개 뽑아줘</div>') + '</div>'
       + form + '</section>';
   }
@@ -4620,6 +4633,25 @@
     }
     if (act === 'gemini-clear') {
       geminiSaveMsgs([]); render({ focusId: 'geminiText' }); toast('대화를 지웠어요.'); return;
+    }
+    if (act === 'mac-chat-open') {
+      var mu = macChatUrl();
+      if (!mu) { render(); return; }
+      var mw = window.open(mu, '_blank', 'noopener');
+      if (!mw) toast('팝업을 허용하고 다시 눌러주세요.');
+      return;
+    }
+    if (act === 'mac-chat-save') {
+      var mi = document.getElementById('macChatUrlInput');
+      var mv = mi ? mi.value.trim() : '';
+      if (!mv) { toast('맥북 채팅 주소를 붙여넣어 주세요.'); return; }
+      if (!/^https?:\/\//i.test(mv)) mv = 'http://' + mv;
+      try { localStorage.setItem('aihub-mac-chat-url', mv); } catch (e) {}
+      render(); toast('맥북 채팅 주소를 이 브라우저에만 저장했어요.'); return;
+    }
+    if (act === 'mac-chat-clear') {
+      try { localStorage.removeItem('aihub-mac-chat-url'); } catch (e) {}
+      render(); toast('맥북 채팅 주소를 지웠어요.'); return;
     }
     if (act === 'profile-edit') { state.ui.profileEditing = !state.ui.profileEditing; render(); return; }
     if (act === 'profile-save') {
