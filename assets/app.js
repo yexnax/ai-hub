@@ -1347,8 +1347,8 @@
     else if (tab === 'edit') html = feedHTML();
     else if (tab === 'calendar') html = calendarHTML();
     else if (tab === 'posted') html = postedHTML();
-    else if (tab === 'platform') html = platformFeedHTML();
-else if (tab === 'memo') html = memoHTML();
+    else if (tab === 'platform') { try { html = platformFeedHTML(); } catch (e) { html = '<h1>피드</h1><p>' + esc(e.message) + '</p>'; } }
+else if (tab === 'memo') { try { html = memoHTML(); } catch (e) { html = '<h1>메모장</h1><p>' + esc(e.message) + '</p>'; } }
 else if (tab === 'profile') html = profileHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
