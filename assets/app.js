@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 139;
+  var APP_VERSION = 140;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -3650,7 +3650,7 @@ function feedSheetHTML() {
       var mp = x.mapUrl || x.naverMapUrl || x.mapLink;
       if (mp != null && /^https?:\/\//i.test(String(mp).trim())) item.mapUrl = String(mp).trim();
       var addr = x.address || x.addr;
-      if (addr != null && String(addr).trim() !== '') item.address = String(addr).trim();
+      if (addr != null && String(addr).trim() !== '') item.address = String(addr).trim(); if (x.lat != null && x.lng != null && isFinite(x.lat) && isFinite(x.lng)) { item.lat = Number(x.lat); item.lng = Number(x.lng); item.geoExact = !!x.geoExact; }
       var reg = x.region || x.area;
       if (reg != null && String(reg).trim() !== '') item.region = String(reg).trim();
       var plc = x.place || x.placeName;
