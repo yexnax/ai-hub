@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 11명 (AI 10 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 142;
+  var APP_VERSION = 143;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -23,7 +23,7 @@
       }
     }).catch(function () {});
   } catch (e) {}
-  /* ── 멤버 10명 — 표시 이름 형식 통일: `[기기] 피클|뮤즈` · 가운데점(·) 없이 공백 구분 · 마침표 없음 ──
+  /* ── 멤버 11명 — 표시 이름 형식 통일: `[기기] 피클|뮤즈` · 가운데점(·) 없이 공백 구분 · 마침표 없음 ──
      기존 localStorage·시트에 남아 있는 가운데점/공백 변형(예: '아이폰14·레노버 P11 피클', '아이폰 14.')은
      aliases 와 nameKey() 정규화로 그대로 매칭하므로 roomId·sender 가 깨지지 않습니다. */
   var MEMBERS = [
@@ -1581,7 +1581,7 @@
   }
 
   function chatHTML() {
-    if (state.ui.chatView === 'room') return '<button class="btn ghost sm" data-act="room-back">‹ AI 업무판</button>' + chatRoomHTML(); return chatInboxHTML();
+    if (state.ui.chatView === 'room' && chatRuntime.roomOpened) return '<button class="btn ghost sm" data-act="room-back">‹ AI 업무판</button>' + chatRoomHTML(); return chatInboxHTML();
   }
 
   /* ── 💭 인스타 DM 메모(Notes) 트레이 (v1.5.3) ──
@@ -2017,7 +2017,7 @@
     chatRuntime.opinionId = null; chatRuntime.opinionText = '';
     state.ui.tab = 'chat';
     state.ui.chatView = 'room';
-    state.ui.roomId = r;
+    chatRuntime.roomOpened = true; state.ui.roomId = r;
     state.ui.chatFilter = 'all';
     state.ui.chatQuery = '';
     markRoomSeen(r);
