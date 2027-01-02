@@ -314,11 +314,9 @@
      카오모지(moji)는 채팅 입력창 안의 작은 버튼 토글로 유지합니다. (approvals[] 데이터·동기화는 그대로 보존) */
   var TABS = [
     { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
-    { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
-    { key: 'approvals', label: '결재함', short: '결재함', icon: 'check' },
+    { key: 'chat', label: '제미나이 실시간 채팅', short: '제미나이 채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
-    { key: 'moji', label: '카오모지', short: '카오모지', icon: 'smile' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
     { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
@@ -953,7 +951,7 @@
       return { id: r, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
     if (isAiRoomId(r)) return aiRoomMeta(r);
-    return { id: 'all', name: '전체 채팅방', short: '전체 채팅방', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
+    return { id: 'all', name: '제미나이 실시간 채팅', short: '제미나이 실시간 채팅', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
   }
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
@@ -1563,7 +1561,7 @@
 
     return ''
       + notesTray
-      + '<div class="inbox-sec">전체 채팅방</div>'
+      + '<div class="inbox-sec">제미나이 실시간 채팅</div>'
       + commonRows;
   }
 
