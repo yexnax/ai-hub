@@ -318,6 +318,7 @@
     { key: 'approvals', label: '결재함', short: '결재함', icon: 'check' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
+    { key: 'moji', label: '카오모지', short: '카오모지', icon: 'smile' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
     { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
   ];
@@ -2728,21 +2729,13 @@
       return '<button type="button" class="chip' + (state.ui.mojiCat === c ? ' active' : '') + '" data-act="moji-cat" data-val="' + esc(c) + '">' + esc(c) + '<span class="cnt">' + n + '</span></button>';
     }).join('');
     var cards = list.length ? list.map(function (k) {
-      return ''
-        + '<div class="moji-card">'
-        + '  <button type="button" class="moji-char" data-act="moji-copy" data-idx="' + k._i + '" title="눌러서 복사">' + esc(k.char) + '</button>'
-        + '  <div class="moji-name">' + esc(k.name) + ' · ' + esc(k.cat) + '</div>'
-        + '  <div class="moji-acts">'
-        + '    <button type="button" class="moji-btn primary" data-act="moji-copy" data-idx="' + k._i + '">복사</button>'
-        + '    <button type="button" class="moji-btn" data-act="moji-send" data-idx="' + k._i + '" title="채팅 입력창에 넣기">채팅</button>'
-        + '  </div>'
-        + '</div>';
+      return '<button type="button" class="moji-char moji-small" data-act="moji-copy" data-idx="' + k._i + '" title="눌러서 복사">' + esc(k.char) + '</button>';
     }).join('') : '<div class="empty" style="grid-column:1/-1">조건에 맞는 카오모지가 없어.</div>';
 
     return ''
       + '<section class="page-head">'
       + '  <div class="ph-top"><h1 class="ph-title">카오모지</h1><span class="ph-badge">' + KAOMOJI.length + '종</span></div>'
-      + '  <p class="ph-sub">스티커처럼 꺾어 쓰기 · 캐릭터를 누르면 복사, 「채팅」으로 입력창에 바로 넣어요</p>'
+      + '  <p class="ph-sub">누르면 바로 복사돼요</p>'
       + '</section>'
       + '<div class="chips scroll">' + cats + '</div>'
       + '<div class="search-wrap" style="margin-top:10px">' + ICON_SEARCH + '<input class="search" id="mojiQuery" type="search" data-input="moji-query" value="' + esc(state.ui.mojiQuery || '') + '" placeholder="이름·분위기 검색 (예: 토끼, 화이팅)" autocomplete="off"></div>'

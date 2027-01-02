@@ -1993,3 +1993,7 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 .ap-dm-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:#0095F6}
 .ap-dm-detail{padding:4px 4px 14px 64px;border-bottom:1px solid var(--hairline)}
 @media(max-width:520px){.ap-dm-detail{padding-left:4px}}
+
+/* 카오모지 작게 한눈에 */
+.moji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.moji-small{min-height:40px;padding:6px 4px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface);font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden}
