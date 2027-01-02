@@ -1,4 +1,4 @@
-/* 아지트 초대 링크 (보기 전용) — v145
+/* 아지트 초대 링크 (보기 전용) — v146
    초대 링크: #invite=<토큰>&api=<Apps Script URL> (해시는 서버로 전송되지 않음)
    토큰 원문은 서버에 저장하지 않고 SHA-256 해시만 저장 (Code.gs 참고)
    친구는 보기 전용: 쓰기 액션은 서버에서도, 이 파일에서도 차단
@@ -48,7 +48,7 @@
       return origFetch(input, init).then(function (res) {
         if (url.indexOf('script.google.com') >= 0) {
           res.clone().json().then(function (j) {
-            if (j && j.ok === false && /unauthorized|forbidden/i.test(String(j.error || ''))) inviteExpired();
+            if (j && j.ok === false && /unauthorized/i.test(String(j.error || ''))) inviteExpired();
           }).catch(function () {});
         }
         return res;
@@ -57,7 +57,7 @@
   }
 
   function inviteExpired() {
-    lsDel(GUEST_KEY); lsDel(OWNER_KEY); lsDel(STORE_KEY);
+    lsDel(GUEST_KEY); lsDel(STORE_KEY); var bak = lsGet(OWNER_BACKUP); if (bak) { lsSet(OWNER_KEY, bak); lsDel(OWNER_BACKUP); } else lsDel(OWNER_KEY);
     showLock('초대가 만료됐거나 취소됐어요', '예나님께 새 초대 링크를 받아 다시 열어 주세요.');
   }
   function exitGuest() {
@@ -131,7 +131,7 @@
     return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function inviteLink(token) {
-    return location.origin + location.pathname + '?v=145#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
+    return location.origin + location.pathname + '?v=146#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
   }
   function fmtDate(s) { if (!s) return '무기한'; var d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('ko-KR') + '까지'; }
   function createInvite(panel, label, days) {
