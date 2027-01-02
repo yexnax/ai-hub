@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 136;
+  var APP_VERSION = 137;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '136';
+  var APP_VERSION = '137';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -5152,7 +5152,7 @@ function feedSheetHTML() {
       var pr2 = state.ui.profile || {};
       state.ui.profile = Object.assign({}, pr2, { name: document.getElementById('profName').value, bio: document.getElementById('profBio').value });
       touchProfile(); state.ui.profileEditing = false; markDirty(); render(); toast('프로필을 저장했어요. 다른 기기에도 동기화돼요.'); return;
-  }
+  
     }
     if (act === 'route-mode') { state.ui.routeMode = !state.ui.routeMode; render(); return; }
     if (act === 'route-clear') { state.ui.routeSel = {}; state.ui.routeOrder = []; state.ui.routePlanApplied = false; saveSoon(); render(); return; }
