@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 122;
+  var APP_VERSION = 123;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -1523,13 +1523,12 @@
     var cur = aiTab();
     var tabs = [{ id: 'gemini', label: '제미나이' }, { id: 'pollinations', label: '챗GPT 무료' },
       { id: 'gpt-4o-mini', label: 'GPT-4o mini' }, { id: 'gpt-4o', label: 'GPT-4o' },
-      { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }, { id: 'openwebui', label: 'Open WebUI' }];
+      { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }];
     var bar = '<div class="ai-tabs" role="tablist">' + tabs.map(function (t) {
       return '<button type="button" class="ai-tab' + (t.id === cur ? ' active' : '') + '" data-act="ai-tab" data-val="' + t.id + '">' + t.label + '</button>';
     }).join('') + '</div>';
     var body;
     if (cur === 'gemini') body = geminiHTML();
-    else if (cur === 'openwebui') body = macChatHTML();
     else { try { localStorage.setItem('aihub-free-model', cur); } catch (e) {} body = freeHTML(); }
     return bar + body;
   }
