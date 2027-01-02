@@ -22,8 +22,8 @@ if(plat==='instagram')h+='<div style="margin:8px 0">'+[['all','전체'],['reels'
 var cols=plat==='instagram'?'repeat(3,1fr)':plat==='youtube'?'1fr':'repeat(2,1fr)';var ratio=plat==='youtube'?'16/9':plat==='instagram'?'1/1':'9/16';
 h+='<div style="display:grid;grid-template-columns:'+cols+';gap:10px;margin-top:12px">'+(items.length?items.map(function(it){var u=it.postUrl||it.submitUrl||it.link||'#';var th=it.thumb||it.thumbnail||it.image||'';var ti=String(it.title||it.brand||it.caption||'게시물');var src=it.sourceUrl||it.folderUrl||'';return '<article style="background:#fff;border:1px solid #eee;border-radius:14px;overflow:hidden"><a href="'+esc(u)+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+(th?'<img src="'+esc(th)+'" style="width:100%;aspect-ratio:'+ratio+';object-fit:cover;display:block">':'<div style="aspect-ratio:'+ratio+';background:#f3f0ff;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center">'+esc(ti)+'</div>')+'<div style="padding:10px"><small>'+esc(it.category||'')+' '+esc(it.postDate||it.date||'')+'</small><p><b>'+esc(ti)+'</b></p></div></a><div style="padding:0 10px 10px">'+(src?'<a href="'+esc(src)+'" target="_blank" rel="noopener">원본</a>':'<small>원본 미연결</small>')+'</div></article>';}).join(''):'<p>이 플랫폼 게시물이 아직 없습니다.</p>')+'</div>';
 document.getElementById('app').innerHTML=h;}
-document.addEventListener('click',function(ev){
-var b=ev.target.closest&&ev.target.closest('button');if(!b)return;
+function work(){ var groups=[ ['화면 필요 · 상시',[ ['폴드 레노버 노트북 피클','총괄 · 메일 · 협상 · 브리핑 · Apps Script'], ['폴드 알도큐브 뮤즈','영상 업로드 · 캡션 · 링크 기록'], ['레노버 노트북 뮤즈','스프레드시트 관리자 · 시트 확인 · 아지트 관리 · 이메일 폴더링']]], ['화면 필요 · 요청 시',[ ['알도큐브 피클','까다로운 앱 · 플랫폼 검수'], ['아이폰14 레노버 P11 피클','영상 최종 편집 · 품질 검수'], ['레노버 P11 뮤즈','체험단 신청 · 블로그 이벤트'], ['아이폰14 맥북 크롬 뮤즈','해외 협찬 웹 신청']]], ['화면 불필요 · 상시',[ ['맥북 피클','수익 분석 · Drive · 외장하드']]], ['화면 불필요 · 요청 시',[ ['맥북 앱 뮤즈','맥북 로컬 정리 · 클린본 체크'], ['아이폰 SE 2 뮤즈','담당 미정']]]]; var h='<h1>AI 업무판</h1>'; groups.forEach(function(g){ h+='<h2 style="margin:22px 0 10px">'+esc(g[0])+'</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">'; h+=g[1].map(function(m){return '<article style="background:#fff;border:1px solid #eee;border-radius:18px;padding:18px"><h3 style="margin:0 0 8px;font-size:18px">'+esc(m[0])+'</h3><p style="margin:0;color:#444;line-height:1.5">'+esc(m[1])+'</p></article>';}).join(''); h+='</div>';}); document.getElementById('app').innerHTML=h;} document.addEventListener('click',function(ev){
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('button');if(!b)return;
 var mf=b.getAttribute('data-mf');
 if(mf==='room'){room=b.getAttribute('data-id');memo();return;}
 if(mf==='back'){room='';memo();return;}
@@ -31,9 +31,9 @@ if(mf==='plat'){plat=b.getAttribute('data-id');feed();return;}
 if(mf==='filt'){filt=b.getAttribute('data-id');feed();return;}
 if(mf==='add'){var t=document.getElementById('mf-text'),au=document.getElementById('mf-author');if(!t||!t.value.trim())return;var s=st();var p=s.ui.profile;p.memoData=p.memoData||{rooms:{}};var r=p.memoData.rooms=p.memoData.rooms||{};r[room]=r[room]||[];r[room].push({author:au?au.value:'예나님',text:t.value.trim(),time:new Date().toLocaleString('ko-KR')});try{localStorage.setItem('yexna_ai_hub_v1',JSON.stringify(s));}catch(e){}memo();return;}
 var label=(b.getAttribute('aria-label')||'')+' '+b.textContent;
-if(label.indexOf('메모장')>=0){memo();setTimeout(memo,300);setTimeout(memo,1000);}
+if(label.indexOf('AI 업무')>=0){work();setTimeout(work,300);setTimeout(work,1000);}else if(label.indexOf('메모장')>=0){memo();setTimeout(memo,300);setTimeout(memo,1000);}
 else if(label.indexOf('플랫폼 피드')>=0||label.trim().endsWith('피드'))setTimeout(feed,50);
 });
-if(location.hash==='#memo')setTimeout(memo,300);
+if(location.hash==='#chat'){setTimeout(work,300);setTimeout(work,1000);setTimeout(work,2000);} if(location.hash==='#memo')setTimeout(memo,300);
 if(location.hash==='#platform'){setTimeout(feed,300);setTimeout(feed,1000);setTimeout(feed,2000);}
 })();
