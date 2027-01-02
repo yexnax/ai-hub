@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 119;
+  var APP_VERSION = 120;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -2502,7 +2502,7 @@
     else media = '<div class="fd-cal-media fd-cal-poster" style="background:' + calPosterBg(it) + '"><span>' + esc(calShortDate(it.date)) + '</span><strong>' + esc(it.title) + '</strong></div>';
     var key = feedKeyOfCampaign(it);
     var folder = it.folderUrl ? '<a class="fd-act" href="' + esc(it.folderUrl) + '" target="_blank" rel="noopener noreferrer">📁 폴더</a>' : '';
-    var narr = it.narration ? '<button type="button" class="fd-act" data-act="feed-open" data-key="' + esc(key) + '">🎙 내레이션</button>' : '';
+    var narr = '';
     var mapU = calMapUrl(it);
     var mapL = mapU ? '<a class="fd-act" href="' + esc(mapU) + '" target="_blank" rel="noopener noreferrer">🗺 지도</a>' : '';
     var diff = calDayDiff(it.date);
@@ -2669,7 +2669,6 @@
       + '</section>';
     var views = '';
     var tools = '<div class="fd-tools">'
-      + '<button type="button" class="btn btn-accent" data-act="feed-compose-toggle">➕ 새 결과물</button>'
       + '<button type="button" class="btn" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 캠페인 새로고침</button>'
       + (region ? '<button type="button" class="btn" data-act="cal-region" data-region="">✕ ' + esc(region) + ' 필터 해제</button>' : '')
       + '</div>';
@@ -3013,8 +3012,6 @@
       + '  <div class="btn-row">'
       + '    <button type="button" class="btn btn-accent" data-act="sync-ping">연결 테스트</button>'
       + '    <button type="button" class="btn btn-green" data-act="sync-now">지금 동기화</button>'
-      + '    <button type="button" class="btn" data-act="sync-pull">시트에서 불러오기</button>'
-      + '    <button type="button" class="btn" data-act="global-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button>'
       + '    <button type="button" class="btn btn-blue" data-act="sync-backup">JSON 백업</button>'
       + '    <button type="button" class="btn btn-blue" data-act="sync-restore">JSON 복원</button>'
       + '    <input id="restoreFile" type="file" accept="application/json,.json" data-change="restore-file" hidden>'
@@ -3591,7 +3588,6 @@
     if (rgRuntime.cy < 0) rgRuntime.cy = 0; else if (rgRuntime.cy > RG_H) rgRuntime.cy = RG_H;
   }
   function rgApply() {
-    var vp = $('rgViewport'), cv = $('rgCanvas'), lb = $('rgZoomLabel');
     if (!vp || !cv) return;
     var vw = vp.clientWidth || 720;
     var vh = vp.clientHeight || Math.round(vw * RG_H / RG_W);
@@ -4001,9 +3997,9 @@
   function homeBarHTML() {
     var home = homeLoad();
     if (home && home.address) {
-      return '<div class="rg-home-bar"><span class="rg-home-label">집 위치 표시 중</span>'
+      return '<details class="rg-home-bar"><summary class="rg-home-label">집 위치 표시 중</summary>'
         + '<button type="button" data-act="home-change">주소 바꾸기</button>'
-        + '<button type="button" data-act="home-clear">지우기</button></div>';
+        + '<button type="button" data-act="home-clear">지우기</button></details>';
     }
     return '<div class="rg-home-bar"><input type="text" id="homeAddrInput" class="rg-home-input" placeholder="집 주소 입력 (이 기기에만 저장돼요)" autocomplete="off">'
       + '<button type="button" data-act="home-save">집 표시</button></div>';
@@ -4052,11 +4048,7 @@
     var geoNote = geoApproxN ? '실제 주소 위치 ' + geoExactN + '개 · 근사 위치(?) ' + geoApproxN + '개 — 주소 좌표를 찾는 중이거나 못 찾은 캠페인이에요' : '핀 ' + geoExactN + '개 모두 실제 주소 위치예요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
       + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
-      + '<div class="rg-toolbar">'
-      + '<div class="rg-zoom"><button type="button" class="rg-zb" data-act="rg-zoom-out" aria-label="축소" title="축소">−</button>'
-      + '<span class="rg-zl" id="rgZoomLabel">' + Math.round(rgRuntime.zoom * 100) + '%</span>'
-      + '<button type="button" class="rg-zb" data-act="rg-zoom-in" aria-label="확대" title="확대">+</button></div>'
-      + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
+      + '<div class="rg-toolbar">'      + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
       + '</div>'
