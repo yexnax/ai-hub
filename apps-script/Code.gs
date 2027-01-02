@@ -692,8 +692,8 @@ function addCalItem_(items, seen, it) {
   seen[key] = true;
   var out = { date: it.date, title: String(it.title), status: it.status || '', platform: it.platform || '' };
   if (it.reward != null && String(it.reward).trim() !== '') out.reward = String(it.reward).trim();
-  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline','submitUrl','category','postedDate','postUrl'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
-  items.push(out);
+  ['region','place','address','folderUrl','narration','caption','provision','thumb','guideline','submitUrl','category','postedDate','postUrl','visitTime','visitReserve','sameDay','visitMemo','contact'].forEach(function(k){ if (it[k] != null && String(it[k]).trim() !== '') out[k] = String(it[k]).trim(); });
+  if (it.lat != null) out.lat = Number(it.lat); if (it.lng != null) out.lng = Number(it.lng); out.geoExact = !!it.geoExact; items.push(out);
 }
 
 function extractUrl_(v) { var m = /https?:\/\/[^\s"'<>]+/.exec(String(v || '')); return m ? m[0] : ''; }
