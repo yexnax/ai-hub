@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 11명 (AI 10 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 144;
+  var APP_VERSION = 145;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
