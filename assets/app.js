@@ -315,7 +315,7 @@
   var TABS = [
     { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
     { key: 'chat', label: '💬 AI 공용 채팅방', short: '채팅', icon: 'chat' },
-    { key: 'approvals', label: '결재 대기', short: '결재', icon: 'check' },
+    { key: 'approvals', label: '결재함', short: '결재함', icon: 'check' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
@@ -2563,7 +2563,7 @@
 
     return ''
       + '<section class="page-head">'
-      + '  <div class="ph-top"><h1 class="ph-title">결재 대기</h1><span class="ph-badge">' + items.length + '건</span></div>'
+      + '  <div class="ph-top"><h1 class="ph-title">결재함</h1><span class="ph-badge">' + items.length + '건</span></div>'
       + '  <p class="ph-sub">헤니 집처럼 편하게, 누가·무엇을·왜·얼마·언제까지 보고 눌러요</p>'
       + '  <div class="ap-dm-search-note">결재 요청을 누르면 상세와 버튼이 열려요</div>'
       + '</section>'
