@@ -1,4 +1,4 @@
-/* 아지트 초대 링크 (보기 전용) — v146
+/* 아지트 초대 링크 (보기 전용) — v147
    초대 링크: #invite=<토큰>&api=<Apps Script URL> (해시는 서버로 전송되지 않음)
    토큰 원문은 서버에 저장하지 않고 SHA-256 해시만 저장 (Code.gs 참고)
    친구는 보기 전용: 쓰기 액션은 서버에서도, 이 파일에서도 차단
@@ -131,7 +131,7 @@
     return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
   function inviteLink(token) {
-    return location.origin + location.pathname + '?v=146#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
+    return location.origin + location.pathname + '?v=147#invite=' + encodeURIComponent(token) + '&api=' + encodeURIComponent(apiUrl());
   }
   function fmtDate(s) { if (!s) return '무기한'; var d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('ko-KR') + '까지'; }
   function createInvite(panel, label, days) {
@@ -212,7 +212,7 @@
     else if (!lsGet(OWNER_KEY)) showLock();
     mountInvitePanel();
     disableGuestInputs();
-    new MutationObserver(function () { mountInvitePanel(); disableGuestInputs(); if (IS_GUEST) applyGuestUi(); })
+    new MutationObserver(function () { mountInvitePanel(); disableGuestInputs(); if (IS_GUEST) { applyGuestUi(); var h = document.querySelector('main h1'); if (h && h.textContent.trim() === '설정') { var nb = document.querySelectorAll('nav button'); for (var i = 0; i < nb.length; i++) if (/달력/.test(nb[i].textContent)) { nb[i].click(); break; } } } })
       .observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
