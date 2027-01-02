@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 134;
+  var APP_VERSION = 135;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '134';
+  var APP_VERSION = '135';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -2588,10 +2588,10 @@
     var c = contactOf(it);
     if (!c) return '<span class="' + (cls || 'ct-none') + '">담당자 연락처 없음 — 상세에서 입력할 수 있어요</span>';
     var ph = phoneOf(c);
-    var label = esc(c);
+    var label = esc(ph ? c.slice(c.search(/(?:\+?82[-\s]?)?0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4}/)) : c.replace(/^담당자\s*/, ''));
     return ph
-      ? '<a class="' + (cls || 'ct-link') + '" href="tel:' + esc(ph) + '">담당자 ' + label + ' · 전화 걸기</a>'
-      : '<span class="' + (cls || 'ct-link') + '">담당자 ' + label + '</span>';
+      ? '<a class="' + (cls || 'ct-link') + '" href="tel:' + esc(ph) + '">' + label + '</a>'
+      : '<span class="' + (cls || 'ct-link') + '">' + label + '</span>';
   }
   function parseClockText(text) {
     var out = [], s = String(text || '');
@@ -3936,7 +3936,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=cachedPt || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+(contactOf(it)?'<span class="rg-phone-badge" title="담당자 연락처 있음">전화</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(geoRoadOf(it)?' · '+geoRoadOf(it):'')+(contactOf(it)?' · 담당자 '+contactOf(it):'')+' · '+visitSummaryText(it)+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+((calDayDiff(it.date)<0&&!calIsDone(it))?'<span class="rg-overdue-badge" title="마감일이 지났어요">마감일 지남</span>':'')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
