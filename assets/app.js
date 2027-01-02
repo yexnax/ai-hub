@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 123;
+  var APP_VERSION = 124;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -1523,14 +1523,37 @@
     var cur = aiTab();
     var tabs = [{ id: 'gemini', label: '제미나이' }, { id: 'pollinations', label: '챗GPT 무료' },
       { id: 'gpt-4o-mini', label: 'GPT-4o mini' }, { id: 'gpt-4o', label: 'GPT-4o' },
-      { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }];
+      { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }, { id: 'addr', label: '주소 변환' }];
     var bar = '<div class="ai-tabs" role="tablist">' + tabs.map(function (t) {
       return '<button type="button" class="ai-tab' + (t.id === cur ? ' active' : '') + '" data-act="ai-tab" data-val="' + t.id + '">' + t.label + '</button>';
     }).join('') + '</div>';
     var body;
-    if (cur === 'gemini') body = geminiHTML();
+    if (cur === 'addr') body = addrHTML();
+    else if (cur === 'gemini') body = geminiHTML();
     else { try { localStorage.setItem('aihub-free-model', cur); } catch (e) {} body = freeHTML(); }
     return bar + body;
+  }
+
+  var addrRuntime = { result: '' };
+  function addrHTML() {
+    return '<section class="gem-box" aria-label="주소 변환">'
+      + '<div class="gem-note">지번 주소를 넣으면 네이버 지도 주소 찾기로 도로명 주소로 바꿔 드립니다. AI가 지어내는 게 아니라 네이버 공식 주소 데이터입니다.</div>'
+      + '<form class="gem-form" data-submit="addr-convert"><textarea id="addrText" rows="1" placeholder="지번 주소 붙여넣기 (예: 인천 계양구 효성동 549-2)" autocomplete="off"></textarea>'
+      + '<button type="submit" class="gem-btn">변환</button></form>'
+      + (addrRuntime.result ? '<div class="gem-list"><div class="gem-row them"><div class="gem-bubble">' + esc(addrRuntime.result) + '</div></div></div>' : '')
+      + '</section>';
+  }
+  function addrConvert(q) {
+    addrRuntime.result = '찾는 중…'; render();
+    var done = function (txt) { addrRuntime.result = txt; render(); };
+    if (!(window.naver && naver.maps && naver.maps.Service && naver.maps.Service.geocode)) { done('네이버 지도가 아직 안 불러와졌어요. 지도 탭을 한 번 열었다가 다시 해 주세요.'); return; }
+    naver.maps.Service.geocode({ query: q }, function (status, response) {
+      var addrs = response && response.v2 && response.v2.addresses;
+      if (status === naver.maps.Service.Status.OK && addrs && addrs.length) {
+        var a = addrs[0];
+        done('도로명: ' + (a.roadAddress || '없음') + '\n지번: ' + (a.jibunAddress || q));
+      } else done('주소를 못 찾았어요. 동 이름과 번지를 정확히 넣어 주세요.');
+    });
   }
   function geminiSend(text) {
     var key = geminiKey();
@@ -5311,6 +5334,12 @@
       var ftext = ft ? ft.value.trim() : '';
       if (!ftext) { toast('물어볼 말을 적어 주세요.'); return; }
       freeSend(ftext);
+    }
+    if (act === 'addr-convert') {
+      var at = document.getElementById('addrText');
+      var atext = at ? at.value.trim() : '';
+      if (!atext) { toast('주소를 넣어 주세요.'); return; }
+      addrConvert(atext);
     }
   });
 
