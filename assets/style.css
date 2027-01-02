@@ -2034,3 +2034,11 @@ html[data-theme="dark"] .cal-sheet-sec{--ig-text:#f5f5f5;--ig-sub:#a8a8a8;--ig-l
 /* 달력 요일 줄: grid-auto-rows(150px)가 요일 줄에도 적용돼 여백이 컸음 → 첫 줄만 auto */
 .mc-grid{grid-template-rows:auto}
 .mc-wd{font-size:11px;padding:4px 0 4px;line-height:1.2}
+
+.gem-empty{color:var(--quiet);font-size:13px;line-height:1.6;text-align:center;padding:18px 8px}
+.gem-error{background:#fdecec!important;color:#8a1f1f!important}
+.gem-clear{padding:5px 10px;font-size:12px}
+.gem-form{position:sticky;bottom:calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom));background:var(--surface);padding:8px 0;z-index:5}
+.gem-list{max-height:none;min-height:120px}
+.old-chat{margin:14px 0;border:1px solid var(--hairline);border-radius:var(--radius);padding:10px 12px;background:var(--surface)}
+.old-chat summary{cursor:pointer;color:var(--quiet);font-size:13px;font-weight:600}

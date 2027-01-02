@@ -314,7 +314,7 @@
      카오모지(moji)는 채팅 입력창 안의 작은 버튼 토글로 유지합니다. (approvals[] 데이터·동기화는 그대로 보존) */
   var TABS = [
     { key: 'feed', label: '지도', short: '지도', icon: 'feed' },
-    { key: 'chat', label: '제미나이 실시간 채팅', short: '제미나이 채팅', icon: 'chat' },
+    { key: 'chat', label: 'AI 실시간 채팅', short: 'AI 채팅', icon: 'chat' },
     { key: 'calendar', label: '📅 캠페인 달력', short: '달력', icon: 'calendar' },
     { key: 'edit', label: '🎬 편집 견본판', short: '견본판', icon: 'film' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
@@ -951,7 +951,7 @@
       return { id: r, name: m.name, short: m.short || m.name, avatar: esc(m.ava || m.name.slice(0, 1)), color: m.color, sub: m.role };
     }
     if (isAiRoomId(r)) return aiRoomMeta(r);
-    return { id: 'all', name: '제미나이 실시간 채팅', short: '제미나이 실시간 채팅', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '예나님 + AI 9명 · 단체톡' };
+    return { id: 'all', name: 'AI 실시간 채팅', short: 'AI 실시간 채팅', avatar: ICON_GRID, color: 'linear-gradient(135deg,#3797F0,#6A4CF5 55%,#C13584)', sub: '바로 물어보고 바로 답 받아요' };
   }
   function unreadCount(roomId) {
     var r = canonRoomId(roomId);
@@ -1371,7 +1371,7 @@
      11. 탭 1 — 💬 채팅 (인스타 DM 2단계: 수신함 목록 → 대화방)
         roomId: "all"(전체 공용) | "approval"(결재 요청) | "dm:<멤버명>"(1:1 DM)
      ══════════════════════════════════════════════════════════════ */
-  /* ── ✨ 제미나이 실시간 채팅 ──
+  /* ── ✨ AI 실시간 채팅 (모델: 제미나이) ──
      키는 이 브라우저 localStorage에만 저장합니다. 코드·저장소·시트에 적지 않습니다.
      무료 한도 이중 차단: 하루 400회 카운터 + 429 응답 시 그날 차단. */
   var GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -1398,11 +1398,12 @@
     var left = Math.max(0, GEMINI_DAILY_LIMIT - c.count);
     var msgs = geminiMsgs();
     var rows = msgs.map(function (m) {
-      return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble">' + esc(m.text) + '</div></div>';
+      return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble' + (m.error ? ' gem-error' : '') + '">' + esc(m.text) + '</div></div>';
     }).join('');
     if (geminiRuntime.sending) rows += '<div class="gem-row them"><div class="gem-bubble gem-wait">답을 기다리는 중…</div></div>';
-    var head = '<div class="gem-head"><strong>✨ 제미나이 실시간 채팅</strong>'
-      + '<span class="gem-left">오늘 남은 무료 횟수 ' + left + '회</span></div>';
+    var head = '<div class="gem-head"><strong>✨ AI 실시간 채팅</strong>'
+      + '<span class="gem-left">오늘 남은 무료 횟수 ' + left + '회</span>'
+      + (msgs.length ? '<button type="button" class="gem-btn quiet gem-clear" data-act="gemini-clear">대화 지우기</button>' : '') + '</div>';
     var keyRow;
     if (!key) {
       keyRow = '<div class="gem-note">제미나이 키를 넣어주세요. 키는 Google AI Studio(aistudio.google.com)에서 무료로 발급해요. 넣은 키는 이 브라우저에만 저장돼요.</div>'
@@ -1414,15 +1415,15 @@
     }
     var blocked = c.blocked || left <= 0;
     var form = '<form class="gem-form" data-submit="gemini-send">'
-      + '<textarea id="geminiText" rows="1" placeholder="' + (blocked ? '오늘 무료 한도를 다 썼어요. 내일 다시 쓸 수 있어요.' : '제미나이에게 바로 물어보기…') + '" autocomplete="off"' + (blocked || !key ? ' disabled' : '') + '></textarea>'
+      + '<textarea id="geminiText" rows="1" placeholder="' + (blocked ? '오늘 무료 한도를 다 썼어요. 내일 다시 쓸 수 있어요.' : 'AI에게 바로 물어보기…') + '" autocomplete="off"' + (blocked || !key ? ' disabled' : '') + '></textarea>'
       + '<button type="submit" class="gem-btn"' + (blocked || !key || geminiRuntime.sending ? ' disabled' : '') + '>보내기</button></form>';
-    return '<section class="gem-box" aria-label="제미나이 실시간 채팅">' + head + keyRow
-      + (rows ? '<div class="gem-list" id="geminiList">' + rows + '</div>' : '')
+    return '<section class="gem-box" aria-label="AI 실시간 채팅">' + head + keyRow
+      + '<div class="gem-list" id="geminiList">' + (rows || '<div class="gem-empty">아직 대화가 없어요. 아래에 물어보세요.<br>예: 릴스 첫 3초 후킹 10개 뽑아줘</div>') + '</div>'
       + form + '</section>';
   }
   function geminiSend(text) {
     var key = geminiKey();
-    if (!key) { toast('제미나이 키를 먼저 넣어주세요.'); return; }
+    if (!key) { toast('키를 먼저 넣어주세요.'); return; }
     var c = geminiCount();
     if (c.blocked || c.count >= GEMINI_DAILY_LIMIT) { toast('오늘 무료 한도를 다 썼어요. 내일 다시 쓸 수 있어요.'); render(); return; }
     if (geminiRuntime.sending) return;
@@ -1458,8 +1459,8 @@
       var m2 = geminiMsgs();
       var msg = err && err.message === 'quota'
         ? '오늘 무료 한도를 다 썼어요. 내일 다시 쓸 수 있어요.'
-        : '제미나이 답을 못 받았어요. 키가 맞는지, 인터넷이 되는지 확인해 주세요.';
-      m2.push({ role: 'model', text: msg, ts: Date.now() });
+        : '답을 못 받았어요. 키가 맞는지, 인터넷이 되는지 확인해 주세요.';
+      m2.push({ role: 'model', text: msg, ts: Date.now(), error: true });
       geminiSaveMsgs(m2);
     }).then(function () {
       geminiRuntime.sending = false;
@@ -1561,7 +1562,7 @@
 
     return ''
       + notesTray
-      + '<div class="inbox-sec">제미나이 실시간 채팅</div>'
+      + '<div class="inbox-sec">AI 실시간 채팅</div>'
       + commonRows;
   }
 
@@ -1658,10 +1659,14 @@
       + '  <div class="room-info"><div class="room-name">' + esc(meta.name) + '</div><div class="room-sub">' + esc(meta.sub) + '</div></div>'
       + (side ? '<div class="room-side">' + side + '</div>' : '')
       + '</div>'
-      + geminiHTML()
-      + roomLedgerHTML(roomId, all)
-      + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
-      + composerDock(roomId);
+      + (roomId === 'all'
+        ? geminiHTML()
+          + '<details class="old-chat"><summary>옛 전체 채팅방 기록 보기 (' + total + '개)</summary>'
+          + roomLedgerHTML(roomId, all)
+          + '<div class="dm-list" id="dmList">' + listHTML + '</div></details>'
+        : roomLedgerHTML(roomId, all)
+          + '<div class="dm-list" id="dmList">' + listHTML + '</div>'
+          + composerDock(roomId));
   }
 
   function composerDock(roomId) {
@@ -4612,6 +4617,9 @@
       try { localStorage.removeItem('aihub-gemini-key'); } catch (e) {}
       render(); toast('키를 지웠어요.'); return;
     }
+    if (act === 'gemini-clear') {
+      geminiSaveMsgs([]); render({ focusId: 'geminiText' }); toast('대화를 지웠어요.'); return;
+    }
     if (act === 'profile-edit') { state.ui.profileEditing = !state.ui.profileEditing; render(); return; }
     if (act === 'profile-save') {
       var pr2 = state.ui.profile || {};
@@ -5065,6 +5073,13 @@
     if (key === 'feed-author') { state.feed.draft.author = el.value; saveSoon(); return; }
     if (key === 'feed-tag') { state.feed.draft.tag = el.value; saveSoon(); return; }
     if (key === 'sync-auto') { state.sync.auto = el.checked; saveSoon(); render(); if (el.checked && state.sync.url) scheduleAutoSync(); return; }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'geminiText' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      var f = e.target.closest('form'); if (f) f.requestSubmit();
+    }
   });
 
   /* submit 이벤트 */
