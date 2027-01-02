@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 120;
+  var APP_VERSION = 121;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -1427,10 +1427,7 @@
     }).join('');
     if (freeRuntime.sending) rows += '<div class="gem-row them"><div class="gem-bubble gem-wait">답을 기다리는 중…</div></div>';
     return '<section class="gem-box" aria-label="무료 AI 채팅">'
-      + '<div class="gem-head"><strong>무료 AI 채팅</strong><span class="gem-left">키 없이 바로 입력</span>'
-      + (msgs.length ? '<button type="button" class="gem-btn quiet gem-clear" data-act="free-clear">대화 지우기</button>' : '') + '</div>'
-      + '<div class="free-chips">' + chips + '</div>'
-      + '<div class="gem-note">무료 GPT는 로그인도 키도 없이 바로 됩니다. GPT-4o 쪽은 처음 한 번 무료 Puter 로그인 창이 뜰 수 있어요.</div>'
+      + (msgs.length ? '<div class="gem-head"><span></span><button type="button" class="gem-btn quiet gem-clear" data-act="free-clear">대화 지우기</button></div>' : '')
       + '<div class="gem-list">' + (rows || '<div class="gem-empty">아래에 바로 물어보세요.<br>예: 오늘 릴스 제목 10개 뽑아줘</div>') + '</div>'
       + '<form class="gem-form" data-submit="free-send"><textarea id="freeText" rows="1" placeholder="무료 AI에게 바로 물어보기…" autocomplete="off"></textarea>'
       + '<button type="submit" class="gem-btn"' + (freeRuntime.sending ? ' disabled' : '') + '>보내기</button></form></section>';
@@ -1484,8 +1481,7 @@
   }
   function macChatHTML() {
     var url = macChatUrl() || 'http://localhost:8080/';
-    return freeHTML()
-      + '<details class="old-chat"><summary>Open WebUI (맥북 전용 · 문서·로컬 모델용)</summary>'
+    return '<details class="old-chat" open><summary>Open WebUI (맥북 전용 · 문서·로컬 모델용)</summary>'
       + '<div class="gem-note">Open WebUI는 맥북 안에서 도는 프로그램이라 맥북에서만 열립니다. 활용법: 맥북에 내려받은 로컬 모델을 한도 없이 돌리기, 문서·파일을 넣어 그 내용으로 질문하기, 여러 모델을 한 화면에서 바꿔 쓰기입니다. 평소 채팅은 위 무료 AI 채팅을 쓰세요.</div>'
       + '<div class="gem-keyrow"><input type="url" id="macChatUrlInput" value="' + esc(url) + '" autocomplete="off">'
       + '<button type="button" class="gem-btn" data-act="mac-chat-save">저장</button>'
@@ -1501,7 +1497,7 @@
       return '<div class="gem-row ' + (m.role === 'user' ? 'me' : 'them') + '"><div class="gem-bubble' + (m.error ? ' gem-error' : '') + '">' + esc(m.text) + '</div></div>';
     }).join('');
     if (geminiRuntime.sending) rows += '<div class="gem-row them"><div class="gem-bubble gem-wait">답을 기다리는 중…</div></div>';
-    var head = '<div class="gem-head"><strong>✨ AI 실시간 채팅</strong>'
+    var head = '<div class="gem-head"><span></span>'
       + '<span class="gem-left">오늘 남은 무료 횟수 ' + left + '회</span>'
       + (msgs.length ? '<button type="button" class="gem-btn quiet gem-clear" data-act="gemini-clear">대화 지우기</button>' : '') + '</div>';
     var keyRow;
@@ -1519,7 +1515,23 @@
       + '<button type="submit" class="gem-btn"' + (blocked || !key || geminiRuntime.sending ? ' disabled' : '') + '>보내기</button></form>';
     return '<section class="gem-box" aria-label="AI 실시간 채팅">' + head + keyRow
       + '<div class="gem-list" id="geminiList">' + (rows || '<div class="gem-empty">아직 대화가 없어요. 아래에 물어보세요.<br>예: 릴스 첫 3초 후킹 10개 뽑아줘</div>') + '</div>'
-      + form + '</section>' + macChatHTML();
+      + form + '</section>';
+  }
+
+  function aiTab() { try { return localStorage.getItem('aihub-ai-tab') || 'pollinations'; } catch (e) { return 'pollinations'; } }
+  function aiChatHTML() {
+    var cur = aiTab();
+    var tabs = [{ id: 'gemini', label: '제미나이' }, { id: 'pollinations', label: '챗GPT 무료' },
+      { id: 'gpt-4o-mini', label: 'GPT-4o mini' }, { id: 'gpt-4o', label: 'GPT-4o' },
+      { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }, { id: 'openwebui', label: 'Open WebUI' }];
+    var bar = '<div class="ai-tabs" role="tablist">' + tabs.map(function (t) {
+      return '<button type="button" class="ai-tab' + (t.id === cur ? ' active' : '') + '" data-act="ai-tab" data-val="' + t.id + '">' + t.label + '</button>';
+    }).join('') + '</div>';
+    var body;
+    if (cur === 'gemini') body = geminiHTML();
+    else if (cur === 'openwebui') body = macChatHTML();
+    else { try { localStorage.setItem('aihub-free-model', cur); } catch (e) {} body = freeHTML(); }
+    return bar + body;
   }
   function geminiSend(text) {
     var key = geminiKey();
@@ -1759,7 +1771,7 @@
       + (side ? '<div class="room-side">' + side + '</div>' : '')
       + '</div>'
       + (roomId === 'all'
-        ? geminiHTML()
+        ? aiChatHTML()
           + '<details class="old-chat"><summary>옛 전체 채팅방 기록 보기 (' + total + '개)</summary>'
           + roomLedgerHTML(roomId, all)
           + '<div class="dm-list" id="dmList">' + listHTML + '</div></details>'
@@ -4773,6 +4785,10 @@
       var mw = window.open(mu, '_blank', 'noopener');
       if (!mw) toast('팝업을 허용하고 다시 눌러주세요.');
       return;
+    }
+    if (act === 'ai-tab') {
+      try { localStorage.setItem('aihub-ai-tab', el.dataset.val || 'pollinations'); } catch (e) {}
+      render(); return;
     }
     if (act === 'free-model') {
       try { localStorage.setItem('aihub-free-model', el.dataset.val || 'pollinations'); } catch (e) {}
