@@ -327,13 +327,15 @@
     { key: 'feed', label: '지도', short: '지도', icon: 'map' },
     { key: 'chat', label: 'AI 업무판', short: 'AI 업무', icon: 'chat' },
     { key: 'sync', label: '설정', short: '설정', icon: 'gear' },
-    { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' }
+    { key: 'profile', label: '프로필', short: '프로필', icon: 'profile' },
+{ key: 'platform', label: '플랫폼 피드', short: '피드', icon: 'profile' },
+{ key: 'memo', label: '메모장', short: '메모장', icon: 'chat' }
   ];
 
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '137';
+  var APP_VERSION = '149';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
@@ -1345,7 +1347,9 @@
     else if (tab === 'edit') html = feedHTML();
     else if (tab === 'calendar') html = calendarHTML();
     else if (tab === 'posted') html = postedHTML();
-    else if (tab === 'profile') html = profileHTML();
+    else if (tab === 'platform') html = platformFeedHTML();
+else if (tab === 'memo') html = memoHTML();
+else if (tab === 'profile') html = profileHTML();
     app.innerHTML = html;
     if (storyRuntime.open) renderStoryViewer();
     if (noteRuntime.open) renderNoteSheet();
