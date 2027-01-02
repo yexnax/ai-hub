@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 131;
+  var APP_VERSION = 132;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,7 +333,7 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '131';
+  var APP_VERSION = '132';
   var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
