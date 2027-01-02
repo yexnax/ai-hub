@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 11명 (AI 10 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 141;
+  var APP_VERSION = 142;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -512,7 +512,7 @@
       merged.sync = Object.assign(base.sync, s.sync || {});
       merged.edit = Object.assign(base.edit, s.edit || {});
       merged.ui = Object.assign(base.ui, s.ui || {});
-      merged.cal = Object.assign(base.cal, s.cal || {});
+      merged.ui.chatView = 'list'; merged.cal = Object.assign(base.cal, s.cal || {});
       if (!Array.isArray(merged.cal.items)) merged.cal.items = [];
       /* v1.5.2 — 기본 보기 시트형 달력. 예전 저장값(month·timeline)은 새 기본(sheet)으로 옮기고, 명시적 list만 유지 */
       if (merged.cal.view !== 'list') merged.cal.view = 'sheet';
