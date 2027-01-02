@@ -1397,12 +1397,12 @@
   function macChatHTML() {
     var url = macChatUrl();
     if (url) {
-      return '<div class="mac-row"><button type="button" class="gem-btn mac-open" data-act="mac-chat-open">💻 맥북 채팅 열기</button>'
+      return '<div class="mac-row"><button type="button" class="gem-btn mac-open" data-act="mac-chat-open">💻 Open WebUI 열기</button>'
         + '<span class="mac-note">맥북이 꺼져 있으면 안 열려요.</span>'
         + '<button type="button" class="gem-btn quiet mac-small" data-act="mac-chat-clear">주소 지우기</button></div>';
     }
-    return '<div class="mac-row mac-setup"><span class="mac-note">맥북 채팅(Open WebUI) 주소를 한 번 넣어두면 버튼으로 바로 열 수 있어요. 맥북이 꺼져 있으면 안 열려요. 주소는 이 브라우저에만 저장돼요.</span>'
-      + '<div class="gem-keyrow"><input type="url" id="macChatUrlInput" placeholder="맥북 채팅 주소 붙여넣기 (예: http://192.168.0.10:3000)" autocomplete="off">'
+    return '<div class="mac-row mac-setup"><span class="mac-note">Open WebUI 주소를 한 번 넣어두면 버튼으로 바로 열 수 있어요. 맥북이 꺼져 있으면 안 열려요. 주소는 이 브라우저에만 저장돼요.</span>'
+      + '<div class="gem-keyrow"><input type="url" id="macChatUrlInput" placeholder="Open WebUI 주소 붙여넣기 (예: http://192.168.0.10:3000)" autocomplete="off">'
       + '<button type="button" class="gem-btn" data-act="mac-chat-save">저장</button></div></div>';
   }
   function geminiHTML() {
@@ -4644,14 +4644,14 @@
     if (act === 'mac-chat-save') {
       var mi = document.getElementById('macChatUrlInput');
       var mv = mi ? mi.value.trim() : '';
-      if (!mv) { toast('맥북 채팅 주소를 붙여넣어 주세요.'); return; }
+      if (!mv) { toast('Open WebUI 주소를 붙여넣어 주세요.'); return; }
       if (!/^https?:\/\//i.test(mv)) mv = 'http://' + mv;
       try { localStorage.setItem('aihub-mac-chat-url', mv); } catch (e) {}
-      render(); toast('맥북 채팅 주소를 이 브라우저에만 저장했어요.'); return;
+      render(); toast('Open WebUI 주소를 이 브라우저에만 저장했어요.'); return;
     }
     if (act === 'mac-chat-clear') {
       try { localStorage.removeItem('aihub-mac-chat-url'); } catch (e) {}
-      render(); toast('맥북 채팅 주소를 지웠어요.'); return;
+      render(); toast('Open WebUI 주소를 지웠어요.'); return;
     }
     if (act === 'profile-edit') { state.ui.profileEditing = !state.ui.profileEditing; render(); return; }
     if (act === 'profile-save') {
