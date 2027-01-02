@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 125;
+  var APP_VERSION = 128;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -333,8 +333,8 @@
   var STORE_KEY = 'yexna_ai_hub_v1';
   var THEME_KEY = 'yexna_ajit_theme'; /* 별도 키: 'light'(기본) | 'dark' — 상태 데이터와 분리 */
   var API_KEY_STORE = 'yexna_ajit_api_key'; /* 🔒 비밀 키 전용 별도 키 — yexna_ai_hub_v1 상태와 완전 분리(백업 JSON에도 안 들어감) */
-  var APP_VERSION = '1.5.3';
-  var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 연동 탭에서 확인해 주세요.';
+  var APP_VERSION = '128';
+  var UNAUTHORIZED_MSG = '비밀 키가 맞지 않아요. 설정 탭에서 확인해 주세요.';
 
   /* ══════════════════════════════════════════════════════════════
      5. 유틸
@@ -488,7 +488,7 @@
         sticker: '', stage: 'c', titleText: '', subText: ''
       },
       ui: {
-        tab: 'chat', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
+        tab: 'calendar', chatFilter: 'all', chatQuery: '', chatView: 'list', roomId: 'all',
         roomSeen: {}, roomSeenInit: false, apFilter: 'all', apQuery: '',
         apOpen: {}, opEditing: null, mojiCat: '전체', mojiQuery: '', chatMojiOpen: false,
         fontQuery: '', fontLang: '전체', layoutTab: 'intro', colorTab: 'basic', apLogOpen: false,
@@ -583,7 +583,7 @@
       return e;
     }
     var msg = String((data && data.error) || '응답 오류');
-    if (/api key required/i.test(msg)) msg = '연동 비밀 키가 필요해요. 연동 탭에서 비밀 키를 넣어 주세요.';
+    if (/api key required/i.test(msg)) msg = '연동 비밀 키가 필요해요. 설정 탭에서 비밀 키를 넣어 주세요.';
     return new Error(msg);
   }
   function isUnauthorized(err) { return !!(err && (err.code === 'unauthorized' || err.message === UNAUTHORIZED_MSG)); }
@@ -673,7 +673,7 @@
 
   function doSync(manual) {
     var url = syncUrl();
-    if (!url) { if (manual) toast('시트 연결 전이에요 — 연동 탭에서 웹앱 URL을 먼저 넣어 주세요.'); return Promise.resolve(false); }
+    if (!url) { if (manual) toast('시트 연결 전이에요 — 설정 탭에서 웹앱 URL을 먼저 넣어 주세요.'); return Promise.resolve(false); }
     if (!isSyncUrl(url)) {
       if (manual) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
       return Promise.resolve(false);
@@ -1272,14 +1272,13 @@
      10. 렌더 — 공통
      ══════════════════════════════════════════════════════════════ */
   function renderTabs() {
-    var pendingAp = apPendingCount();
     var unread = totalUnread();
     var html = TABS.map(function (t) {
       var active = state.ui.tab === t.key ? ' active' : '';
       var badge = '';
       /* 결재 탭이 없어졌으니 미처리 결재 건수는 채팅 탭 배지로 계속 보이게 유지 */
-      if (t.key === 'chat' && (unread + pendingAp) > 0) badge = '<span class="tb-badge tb-dot" aria-label="안 읽음"></span>';
-      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '">'
+      if (t.key === 'chat' && unread > 0) badge = '<span class="tb-badge tb-dot" aria-label="안 읽음"></span>';
+      return '<button type="button" class="tab' + active + '" data-act="tab" data-key="' + t.key + '" aria-label="' + esc(t.label) + '" aria-current="' + (active ? 'page' : 'false') + '">'
         + '<span class="tb-ic">' + tabIcon(t.icon) + badge + '</span>'
         + '<span class="tb-lb">' + esc(t.short) + '</span></button>';
     }).join('');
@@ -1409,10 +1408,10 @@
   ];
   function freeModel() { try { return localStorage.getItem('aihub-free-model') || 'pollinations'; } catch (e) { return 'pollinations'; } }
   function freeMsgs() {
-    try { var m = JSON.parse(localStorage.getItem('aihub-free-msgs') || '[]'); return Array.isArray(m) ? m : []; }
+    try { var m = JSON.parse(localStorage.getItem('aihub-free-msgs-' + freeModel()) || '[]'); return Array.isArray(m) ? m : []; }
     catch (e) { return []; }
   }
-  function freeSaveMsgs(m) { try { localStorage.setItem('aihub-free-msgs', JSON.stringify(m.slice(-50))); } catch (e) {} }
+  function freeSaveMsgs(m) { try { localStorage.setItem('aihub-free-msgs-' + freeModel(), JSON.stringify(m.slice(-50))); } catch (e) {} }
   function freeHTML() {
     var cur = freeModel();
     var msgs = freeMsgs();
@@ -1472,7 +1471,7 @@
       var m2 = freeMsgs(); m2.push({ role: 'assistant', text: String(answer || '').trim() || '답이 비어 있어요. 다시 보내 주세요.' });
       freeSaveMsgs(m2);
     }).catch(function () {
-      var m3 = freeMsgs(); m3.push({ role: 'assistant', error: true, text: '답을 못 받았어요. 다른 모델 칩을 눌러 다시 보내 주세요.' });
+      var m3 = freeMsgs(); m3.push({ role: 'assistant', error: true, text: '답을 못 받았어요. 위쪽 AI 탭에서 다른 AI를 골라 다시 보내 주세요.' });
       freeSaveMsgs(m3);
     }).then(function () { freeRuntime.sending = false; render(); });
   }
@@ -1515,7 +1514,7 @@
       + form + '</section>';
   }
 
-  function aiTab() { try { return localStorage.getItem('aihub-ai-tab') || 'pollinations'; } catch (e) { return 'pollinations'; } }
+  function aiTab() { var ok=['gemini','pollinations','openai/gpt-5.5','anthropic/claude-sonnet-4-6','google/gemini-3.1-pro-preview','deepseek/deepseek-v4-pro']; try { var v=localStorage.getItem('aihub-ai-tab')||'pollinations'; return ok.indexOf(v)>=0?v:'pollinations'; } catch (e) { return 'pollinations'; } }
   function aiChatHTML() {
     var cur = aiTab();
     var tabs = [{ id: 'gemini', label: '제미나이' }, { id: 'pollinations', label: '챗GPT 무료' },
@@ -2642,21 +2641,21 @@
         + roadHTML
         + (it.desc ? '<div class="fd-sheet-text">' + esc(it.desc) + '</div>' : '')
         + '<div class="fd-chips">'
-        + '<span class="fd-chip">' + esc(parsePlatform(it.platform).platform || '') + '</span>'
-        + '<span class="fd-chip">' + (/릴스/.test(it.platform||'') ? '▶ 릴스' : /피드/.test(it.platform||'') ? '▦ 피드' : /블로그/.test(it.platform||'') ? '✎ 블로그' : /쇼츠/.test(it.platform||'') ? '▶ 쇼츠' : '') + ' ' + esc(it.channel || parsePlatform(it.platform).channel || '') + '</span>'
+        + (parsePlatform(it.platform).platform ? '<span class="fd-chip">' + esc(parsePlatform(it.platform).platform) + '</span>' : '')
+        + ((it.channel || parsePlatform(it.platform).channel) ? '<span class="fd-chip">' + esc(it.channel || parsePlatform(it.platform).channel) + '</span>' : '')
         + (it.provision ? '<span class="fd-chip">' + esc(it.provision) + '</span>' : '')
         + '</div>'
         + '<div class="fd-sheet-acts">' + folderHTML + narrHTML + capHTML + mapHTML + '</div>'
         + (narr && state.ui.feedNarrOpen
-          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>🎙 내레이션 · 스크립트</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
+          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>내레이션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-narr" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(narr) + '</pre></div>'
           : '')
         + (cap && state.ui.feedCapOpen
-          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>✍️ 캡션</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
+          ? '<div class="fd-narr"><div class="fd-narr-head"><strong>캡션·블로그 글</strong><button type="button" class="fd-narr-copy" data-act="feed-copy-cap" data-key="' + esc(c.key) + '">복사</button></div><pre>' + esc(cap) + '</pre></div>'
           : '')
         + (it.link ? '<a class="fd-sheet-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">게시물 열기 ↗</a>' : '')
         + '</div>';
     }
-    return '<div class="fd-sheet-wrap"><div class="fd-sheet-ov" data-act="feed-close" aria-hidden="true"></div><div class="fd-sheet" role="dialog" aria-modal="true" aria-label="피드 상세">' + inner + '</div></div>';
+    return '<div class="fd-sheet-wrap"><div class="fd-sheet-ov" data-act="feed-close" aria-hidden="true"></div><div class="fd-sheet" role="dialog" aria-modal="true" aria-label="캠페인 상세">' + inner + '</div></div>';
   }
   function feedHTML() {
     var cards = feedCards();
@@ -2673,13 +2672,13 @@
       + (region ? '<button type="button" class="btn" data-act="cal-region" data-region="">✕ ' + esc(region) + ' 필터 해제</button>' : '')
       + '</div>';
     var notice = '';
-    if (!urlOk) notice = '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>연동 탭에서 Apps Script URL을 연결하면 <b>예나 현황판 캠페인</b>이 이 그리드에 실시간으로 채워져요.</p><button type="button" class="btn btn-accent" data-act="goto-sync">연동 설정 바로가기</button></section>';
+    if (!urlOk) notice = '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>설정 탭에서 Apps Script URL을 연결하면 <b>예나 현황판 캠페인</b>이 이 그리드에 실시간으로 채워져요.</p><button type="button" class="btn btn-accent" data-act="goto-sync">설정 바로가기</button></section>';
     else if (!state.cal.items || !state.cal.items.length) notice = calFailed
       ? '<section class="fd-hint"><div class="fd-hint-ic">⚠️</div><p>캠페인을 불러오지 못했어요.<br><span class="tiny muted">' + esc(state.cal.lastMsg || '') + '</span></p><button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button></section>'
       : '<section class="fd-hint"><div class="fd-hint-ic">📅</div><p>캠페인을 불러오는 중…</p></section>';
     else if (region && !cards.length) notice = '<div class="empty">「' + esc(region) + '」 지역 캠페인이 없어요. 다른 핀을 눌러 보세요 ˙ᵕ˙</div>';
     var body = '';
-    if (!cards.length && !notice) body = '<div class="empty">아직 피드에 보여줄 내용이 없어요. 「새 결과물」로 첫 카드를 올려 보세요 ˙ᵕ˙</div>';
+    if (!cards.length && !notice) body = '<div class="empty">지도에 보여줄 캠페인이 없어요.</div>';
     return head + views + regionMapHTML() + routePlannerHTML() + tools + (state.feed.open ? feedComposeHTML() : '') + notice + body + feedSheetHTML();
   }
   function submitFeedPost() {
@@ -2947,7 +2946,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     14. 탭 4 — ⚙️ 연동·관리 (전체 바로가기 + 구글 시트 동기화)
+     14. 탭 4 — ⚙️ 설정 (전체 바로가기 + 구글 시트 동기화)
      ══════════════════════════════════════════════════════════════ */
   function shortcutsHTML() {
     var cats = SHORTCUTS.map(function (c) {
@@ -2991,7 +2990,7 @@
     var s = state.sync;
     return shortcutsHTML()
       + '<section class="page-head">'
-      + '  <div class="ph-top"><h1 class="ph-title">연동·관리</h1><span class="ph-badge">' + (s.url && s.lastSync ? '동기화 중' : '설정 1단계') + '</span></div>'
+      + '  <div class="ph-top"><h1 class="ph-title">설정</h1><span class="ph-badge">' + (s.url && s.lastSync ? '동기화 중' : '설정 1단계') + '</span></div>'
       + '  <p class="ph-sub">Google Apps Script 웹앱 URL 1줄로 「예나 현황판」과 실시간 동기화</p>'
       + '</section>'
       + '<section class="card set-card">'
@@ -3438,7 +3437,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════════
-     15-B. 📅 캠페인 달력 (예나 현황판 🔥 제작 · 🎬 상세 읽기 전용)
+     15-B. 캠페인 달력 (예나 현황판 🔥 제작 · 🎬 상세 읽기 전용)
      ══════════════════════════════════════════════════════════════ */
   var calRuntime = { busy: false, busySince: 0, waiter: null, unauthorized: false };
 
@@ -3497,7 +3496,7 @@
     });
     return out;
   }
-  /* ── 🗺 수도권 캠페인 지도 — `예나 현황판 › 🎬 캠페인 상세` A44:U109 (20×22 픽셀 격자 · 13개 존) ──
+  /* ── 수도권 캠페인 지도 — `예나 현황판 › 🎬 캠페인 상세` A44:U109 (20×22 픽셀 격자 · 13개 존) ──
      시트 색 지도(인천 하늘 #BFE2F6 · 서울 핑크 #F8C8DB · 경기 노랑 #FFE29A)를 그대로 옮기고
      줌/팬(− 100% + 전체 보기 · 휠 · 핀치 · 드래그)으로 확대하면 각 존 안 캠페인명 + 상태 배지가 글자로 보입니다.
      존/칩을 누르면 기존처럼 피드·달력 지역 필터와 연계됩니다. */
@@ -4047,7 +4046,7 @@
     REGION_ZONES.forEach(function (z) { rgZoneItems(z.key).forEach(function (it) { if (geoExact(it)) geoExactN++; else geoApproxN++; }); });
     var geoNote = geoApproxN ? '실제 주소 위치 ' + geoExactN + '개 · 근사 위치(?) ' + geoApproxN + '개 — 주소 좌표를 찾는 중이거나 못 찾은 캠페인이에요' : '핀 ' + geoExactN + '개 모두 실제 주소 위치예요';
     return '<section class="rg-board' + (active ? ' has-filter' : '') + '" aria-label="수도권 캠페인 지도">'
-      + '<div class="rg-head"><span class="rg-title">🗺 수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
+      + '<div class="rg-head"><span class="rg-title">수도권 캠페인 지도</span><span class="rg-sub">' + sub + '</span></div>'
       + '<div class="rg-toolbar">'      + '<button type="button" class="rg-fit" data-act="rg-fit">전체 보기</button>'
       + (active ? '<button type="button" class="rg-clear" data-act="cal-region" data-region="">✕ 필터 해제</button>' : '')
       +  '<span class="rg-hint">핀을 누르면 캠페인 상세가 열려요</span>'
@@ -4170,7 +4169,7 @@
   }
   function loadCalendar(manual, quiet) {
     var url = syncUrl();
-    if (!url) { if (manual && !quiet) toast('연동 탭에서 Apps Script URL을 먼저 연결해 주세요.'); return Promise.resolve(false); }
+    if (!url) { if (manual && !quiet) toast('설정 탭에서 Apps Script URL을 먼저 연결해 주세요.'); return Promise.resolve(false); }
     if (!isSyncUrl(url)) {
       if (manual && !quiet) toast('URL 형식이 아니에요. https://script.google.com/macros/s/…/exec');
       return Promise.resolve(false);
@@ -4192,7 +4191,7 @@
         state.cal.lastMsg = '달력 ' + items.length + '건 불러옴 ✅';
         saveState();
         if (state.ui.tab === 'calendar' || state.ui.tab === 'feed') render();
-        if (manual && !quiet) toast('📅 캠페인 달력 ' + items.length + '건 불러오기 완료');
+        if (manual && !quiet) toast('캠페인 달력 ' + items.length + '건 불러오기 완료');
         return true;
       })
       .catch(function (err) {
@@ -4362,7 +4361,7 @@
 
     if (!online) {
       localRefresh();
-      finish(!url ? '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙' : 'URL 형식이 아니에요 — 연동 탭에서 확인해 주세요');
+      finish(!url ? '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙' : 'URL 형식이 아니에요 — 설정 탭에서 확인해 주세요');
       return Promise.resolve(false);
     }
 
@@ -4373,7 +4372,7 @@
       if (pulled && cal) msg = '새로고침 완료 ˙ᵕ˙';
       else if (cal) msg = '달력은 새로고침됐어요 ˙ᵕ˙ (시트 동기화는 잠시 실패)';
       else if (pulled) msg = '시트는 새로받았어요 ˙ᵕ˙ (달력만 실패)';
-      else msg = (pullRuntime.unauthorized || calRuntime.unauthorized) ? UNAUTHORIZED_MSG : '새로고침 실패 — 연동 탭에서 URL·배포 권한을 확인해 주세요';
+      else msg = (pullRuntime.unauthorized || calRuntime.unauthorized) ? UNAUTHORIZED_MSG : '새로고침 실패 — 설정 탭에서 URL·배포 권한을 확인해 주세요';
       finish(msg);
       return pulled;
     });
@@ -4625,7 +4624,7 @@
     var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || ''); })
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     if (!items.length) return '<div class="empty">아직 게시된 콘텐츠가 없어요.</div>';
-    return '<div class="posted-cal-head"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div><section class="posted-grid">' + items.map(function (it) {
+    return '<section class="posted-grid">' + items.map(function (it) {
       var yt = (it.submitUrl||'').match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/); var pthumb = it.thumb || (yt ? 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg' : '');
       var fmt = /릴스/.test(it.platform||'') ? '릴스' : /쇼츠/.test(it.platform||'') ? '쇼츠' : /틱톡/.test(it.platform||'') ? '틱톡' : /샤오홍슈/.test(it.platform||'') ? '샤오홍슈' : /블로그/.test(it.platform||'') ? '블로그' : /스레드/.test(it.platform||'') ? '스레드' : /피드/.test(it.platform||'') ? '피드' : '';
       var inner = (fmt ? '<span class="posted-fmt">' + fmt + '</span>' : '') + (pthumb ? '<img src="' + esc(pthumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();">' : '')
@@ -4642,10 +4641,10 @@
     var active = items.filter(function (it) { return !/제출 완료|완료|취소/.test(it.status || ''); }).length;
     var prof = state.ui.profile || {};
     return '<section class="profile-head"><label class="profile-ava" title="프로필 사진 바꾸기">' + (prof.photo ? '<img src="' + prof.photo + '" alt="">' : '예') + '<input type="file" accept="image/*" data-profile-photo hidden></label><div class="profile-stats">'
-      + '<button type="button" data-act="profile-posted"><strong>' + done + '</strong><span>게시</span></button><button type="button" data-act="profile-active"><strong>' + active + '</strong><span>진행 중</span></button><div><strong>' + items.length + '</strong><span>캠페인</span></div></div></section>'
+      + '<button type="button" data-act="profile-posted"><strong>' + done + '</strong><span>게시</span></button><button type="button" data-act="profile-active"><strong>' + active + '</strong><span>진행 중</span></button></div></section>'
       + '<div class="profile-bio"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna').replace(/\n/g, '<br>') + '</p>'
       + '<button type="button" class="fd-sheet-btn" data-act="profile-edit">프로필 편집</button>' + (state.ui.profileEditing ? '<div class="profile-form"><label>사진<input type="file" accept="image/*" data-profile-photo></label><label>이름<input id="profName" value="' + esc(prof.name || '한예나') + '"></label><label>소개<textarea id="profBio" rows="4">' + esc(prof.bio || 'Instagram @yetable · @yexna\n네이버 블로그·클립 @yexnax\nYouTube @Yexna') + '</textarea></label><button type="button" class="fd-sheet-btn" data-act="profile-save">저장</button></div>' : '') + '</div>'
-      + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">게시</button>'
+      + '<section class="memo-box"><h2>메모</h2><textarea id="memoText" rows="3" placeholder="메모를 적어 보세요"></textarea><button type="button" class="fd-sheet-btn" data-act="memo-add">메모 남기기</button>'
       + (state.ui.memos || []).map(function (m) { return '<article class="memo-post"><strong>' + esc(prof.name || '한예나') + '</strong><p>' + esc(m.text) + '</p><button type="button" data-act="memo-edit" data-ts="' + m.ts + '">수정</button> <button type="button" data-act="memo-del" data-ts="' + m.ts + '">삭제</button></article>'; }).join('')
       + '</section>'
       + '<section class="posted-history"><h2 class="posted-history-title">게시 이력</h2>' + postedHTML() + '</section>';
@@ -4655,7 +4654,7 @@
     var urlOk = isSyncUrl(url);
     var c = state.cal;
     var head = '<section class="page-head">'
-      + '  <div class="ph-top"><h1 class="ph-title">📅 캠페인 달력</h1>'
+      + '  <div class="ph-top"><h1 class="ph-title">캠페인 달력</h1>'
       + (urlOk ? '<span class="ph-badge">' + (c.items ? c.items.length : 0) + '건</span>' : '') + '</div>'
       + '  <p class="ph-sub">예나 현황판 <b>🔥 제작</b> · <b>🎬 상세</b>를 읽기 전용으로 불러와 마감일·상태·플랫폼·예상 보상을 보여줘요</p>'
       + '</section>';
@@ -4664,9 +4663,9 @@
       return head
         + '<section class="cal-empty">'
         + '  <div class="cal-empty-ic">📅</div>'
-        + '  <p class="cal-empty-msg">연동 탭에서 Apps Script URL을 연결하면 예나 현황판 캠페인 달력이 실시간으로 표시돼요</p>'
+        + '  <p class="cal-empty-msg">설정 탭에서 Apps Script URL을 연결하면 예나 현황판 캠페인 달력이 실시간으로 표시돼요</p>'
         + '  <div class="cal-empty-acts">'
-        + '    <button type="button" class="btn btn-accent" data-act="goto-sync">연동 설정 바로가기</button>'
+        + '    <button type="button" class="btn btn-accent" data-act="goto-sync">설정 바로가기</button>'
         + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
         + '    <button type="button" class="btn" data-act="cal-refresh" aria-label="새로고침"><span class="rf-ic" aria-hidden="true">↻</span> 새로고침</button>'
         + '  </div>'
@@ -4683,7 +4682,7 @@
           + '  <p class="cal-empty-msg">캠페인 달력을 불러오지 못했어요.<br><span class="tiny muted">' + esc(c.lastMsg || '') + '</span></p>'
           + '  <div class="cal-empty-acts">'
           + '    <button type="button" class="btn btn-accent" data-act="cal-refresh"><span class="rf-ic" aria-hidden="true">↻</span> 다시 불러오기</button>'
-          + '    <button type="button" class="btn" data-act="goto-sync">연동 설정</button>'
+          + '    <button type="button" class="btn" data-act="goto-sync">설정</button>'
           + '    <a class="btn" href="' + esc(sheetUrl()) + '" target="_blank" rel="noopener noreferrer">예나 현황판 열기 ↗</a>'
           + '  </div>'
           + '</section>';
@@ -5054,9 +5053,9 @@
       return;
     }
 
-    /* 연동·관리 */
+    /* 설정 */
     if (act === 'sync-ping') {
-      if (!syncUrl()) { toast('시트 연결 전이에요 — 연동 탭에서 웹앱 URL을 먼저 넣어 주세요.'); focusSyncUrl(); return; }
+      if (!syncUrl()) { toast('시트 연결 전이에요 — 설정 탭에서 웹앱 URL을 먼저 넣어 주세요.'); focusSyncUrl(); return; }
       doPing(); return;
     }
     if (act === 'sync-now') {
@@ -5068,7 +5067,7 @@
       var u = syncUrl();
       if (!isSyncUrl(u)) {
         localRefresh(); focusSyncUrl();
-        toast(u ? 'URL 형식이 아니에요 — 연동 탭에서 확인해 주세요' : '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙');
+        toast(u ? 'URL 형식이 아니에요 — 설정 탭에서 확인해 주세요' : '시트 연결 전이라 화면만 새로고침했어요 ˙ᵕ˙');
         return;
       }
       if (refreshRuntime.busy) { toast('새로고침 중이에요… 잠깐만 ˙ᵕ˙'); return; }
@@ -5140,7 +5139,7 @@
       return;
     }
 
-    /* 📅 캠페인 달력 */
+    /* 캠페인 달력 */
     if (act === 'cal-refresh') { refreshAll(); return; }
     if (act === 'cal-move') {
       var dir = Number(el.getAttribute('data-dir')) || 1;
@@ -5363,7 +5362,7 @@
   function init() {
     applyTheme(readTheme(), false);
     var validTab = TABS.some(function (t) { return t.key === state.ui.tab; }) || state.ui.tab === 'calendar';
-    if (!state.ui.tab || !validTab) state.ui.tab = 'chat';
+    if (!state.ui.tab || !validTab) state.ui.tab = 'calendar';
     if (state.ui.tab === 'chat') state.ui.chatView = 'list';
     normalizeUiNames();
     syncEditDefaults();
