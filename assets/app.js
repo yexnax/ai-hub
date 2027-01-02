@@ -3917,10 +3917,10 @@
     var plan = state.ui.routeMode
       ? '<div class="route-plan-box naver-route">'
         + order.map(function(k,i){ return '<div class="nr-row"><span class="nr-dot via"></span><span class="nr-lb">경유지 ' + (i+1) + '</span><strong>' + esc(k) + '</strong></div>'; }).join('')
-        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
+        + (order.length ? '<button type="button" class="nr-go" data-act="route-naver">네이버 지도에서 길찾기</button><button type="button" class="route-clear-btn" data-act="route-clear">전부 해제하고 새 동선 짜기</button><span class="nr-note">가장 짧은 순서로 자동 정렬했어요 · 길찾기를 눌러도 체크는 그대로 남아요</span>' : '<span class="nr-note">썸네일을 체크하면 경유지가 늘어나요</span>')
         + '</div>' : '';
     return '<div class="route-bar"><button type="button" class="fd-sheet-btn' + (state.ui.routeMode ? ' on' : '') + '" data-act="route-mode">' + (state.ui.routeMode ? '동선 짜는 중 · 완료' : '동선 짜기 시작') + '</button>'
-      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" data-act="route-clear">지우기</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
+      + (chosen.length ? '<span>' + chosen.length + '개 선택됨</span><button type="button" class="route-clear-btn small" data-act="route-clear">전부 해제</button>' : (state.ui.routeMode ? '<span>썸네일을 눌러 체크하세요</span>' : '<span>지도를 볼 때는 핀을 누르면 캠페인 상세가 열려요</span>'))
       + '</div>' + plan;
   }
   function calItemsOn(dateKey) {
