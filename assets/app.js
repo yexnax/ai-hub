@@ -3525,6 +3525,7 @@
   var naverMap = null;
   var naverView = { center: [37.52, 126.98], zoom: 9 };
   var rgOverlays = [];
+  var rgDragCleanups = [];
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
 
   /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
@@ -3557,7 +3558,6 @@
   function geoCandidates(q) {
     var out = [], seen = {};
     function add(x) { x = String(x || '').replace(/\s+/g, ' ').trim(); if (x && !seen[x]) { seen[x] = true; out.push(x); } }
-    add(q);
     var clean = q.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     var m = clean.match(/^.*?(?:대로|번길|로|길)\s+\d+(?:-\d+)?/) || clean.match(/^.*?(?:동|리|가)\s+\d+(?:-\d+)?/);
     var road = m ? m[0] : clean.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').trim();
@@ -3567,6 +3567,7 @@
     var city = road.match(/(\S+(?:시|군))\s+(.*)$/);
     if (city) add(city[1] + ' ' + city[2].replace(/^(?:\S+(?:구|읍|면)\s+)+/, ''));
     add(road.replace(/^\S+\s+/, ''));
+    add(q);
     return out;
   }
   function geoFetchCandidates(q) {
@@ -3599,6 +3600,7 @@
     });
     if (!added || geoRunning) return;
     geoRunning = true;
+    var doneN = 0;
     (function step() {
       if (!geoQueue.length) {
         geoRunning = false;
@@ -3606,7 +3608,12 @@
         return;
       }
       var q = geoQueue.shift();
-      geoFetch(q).then(function () { setTimeout(step, 1100); });
+      geoFetch(q).then(function () {
+        delete geoQueued[q];
+        doneN++;
+        if (doneN % 5 === 0 && geoQueue.length && state.ui.tab === 'feed') render();
+        setTimeout(step, 1100);
+      });
     })();
   }
   function rgBind() {
@@ -3615,9 +3622,11 @@
       el.innerHTML = '<div class="rg-map-fallback">네이버 지도를 불러오지 못했어요. 새로고침해 주세요.</div>';
     }
     if (el && window.naver && window.naver.maps) {
+      rgDragCleanups.forEach(function(fn){ try{ fn(); }catch(e){} }); rgDragCleanups = [];
       if (naverMap) { try { var c0 = naverMap.getCenter(); naverView = { center: [c0.lat(), c0.lng()], zoom: naverMap.getZoom() }; } catch(e){} rgClearOverlays(); naverMap = null; }
       naverMap = new naver.maps.Map(el, { center: new naver.maps.LatLng(naverView.center[0], naverView.center[1]), zoom: naverView.zoom, scrollWheel: true, zoomControl: false, mapDataControl: false });
-      function syncView(){ try { var c = naverMap.getCenter(); naverView = { center: [c.lat(), c.lng()], zoom: naverMap.getZoom() }; el.classList.toggle('zoom-high', naverMap.getZoom()>=11); } catch(e){} }
+      var thisMap = naverMap;
+      function syncView(){ if (naverMap !== thisMap) return; try { var c = thisMap.getCenter(); naverView = { center: [c.lat(), c.lng()], zoom: thisMap.getZoom() }; el.classList.toggle('zoom-high', thisMap.getZoom()>=11); } catch(e){} }
       naver.maps.Event.addListener(naverMap, 'idle', syncView);
       naver.maps.Event.addListener(naverMap, 'zoom_changed', syncView);
       el.classList.toggle('zoom-high', naverView.zoom>=11); el.classList.toggle('route-on', !!state.ui.routeMode);
@@ -3643,7 +3652,7 @@
           var ang=i*2.399, r=0.012+0.004*Math.floor(i/6);
           var latlng=exact || [z.lat+Math.sin(ang)*r,z.lng+Math.cos(ang)*r];
           pinPts[it.title]=latlng;
-          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
+          var checked=state.ui.routeMode && state.ui.routeSel && state.ui.routeSel[it.title]; var pin={content:'<div class="rg-pin-wrap'+(checked?' checked':'')+(exact?'':' approx')+'"><button type="button" class="rg-pin'+(checked?' checked':'')+(exact?'':' approx')+'" style="border-color:'+(CAT_COLORS[catOf(it)]||'#111')+'" data-key="'+esc(feedKeyOfCampaign(it))+'" title="'+esc(it.title+(exact?'':' (근사 위치)'))+'">'+(it.thumb?'<img src="'+esc(it.thumb)+'" alt="" onerror="this.outerHTML=&quot;<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>&quot;">':'<span>'+esc(catOf(it)||it.title.slice(0,1))+'</span>')+(state.ui.routeMode?'<span class="rg-check">'+(checked?'✓':'')+'</span>':'')+(exact?'':'<span class="rg-approx-badge" title="근사 위치">?</span>')+'</button>'+(catOf(it)?'<span class="rg-pin-cat" style="background:'+(CAT_COLORS[catOf(it)]||'#111')+'">'+esc(catOf(it))+'</span>':'')+'</div>',size:new naver.maps.Size(44,44),anchor:new naver.maps.Point(22,22)};
           (function(it,latlng){
             var marker=new naver.maps.Marker({position:new naver.maps.LatLng(latlng[0],latlng[1]),map:naverMap,icon:pin,title:it.title}); rgOverlays.push(marker);
             var pressTimer=null, dragLine=null, dragging=false, suppress=false;
@@ -3691,6 +3700,12 @@
               window.addEventListener('pointermove',onMove);
               window.addEventListener('pointerup',finish);
               window.addEventListener('pointercancel',finish);
+              rgDragCleanups.push(function(){
+                window.removeEventListener('pointermove',onMove);
+                window.removeEventListener('pointerup',finish);
+                window.removeEventListener('pointercancel',finish);
+                if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}
+              });
             })(0);
           })(it,latlng);
         });
@@ -3721,7 +3736,7 @@
         var pts = eff.map(function(t){ return pinPts[t]; });
         rgOverlays.push(new naver.maps.Polyline({ map: naverMap, path: pts.map(function(p){ return new naver.maps.LatLng(p[0],p[1]); }), strokeColor: '#111', strokeWeight: 3 }));
       }
-      setTimeout(function(){ if(naverMap && window.naver) { naver.maps.Event.trigger(naverMap,'resize'); naverMap.setCenter(new naver.maps.LatLng(naverView.center[0],naverView.center[1])); } },50);
+      setTimeout(function(){ if(naverMap === thisMap && window.naver) { naver.maps.Event.trigger(thisMap,'resize'); } },50);
       return;
     }
     var vp = $('rgViewport');
