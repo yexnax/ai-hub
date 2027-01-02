@@ -13,7 +13,7 @@
   /* ══════════════════════════════════════════════════════════════
      1. 상수 — 멤버 10명 (AI 9 + 예나님)
      ══════════════════════════════════════════════════════════════ */
-  var APP_VERSION = 137;
+  var APP_VERSION = 138;
   try {
     fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/app\.js\?v=(\d+)/);
@@ -2662,7 +2662,7 @@
     if (v.sameDay) parts.push('당일예약 ' + v.sameDay);
     return parts.join(' · ') || '방문 시간 미입력';
   }
-  function visitEditHTML(it) {
+  function visitEditHTML(it) { return ''; /* 방문 요일·시간 입력 탭 제거 (v138) — 정한 방문 날짜의 달력 표시는 reserveHTML로 유지 */
     var loc = visitLocal(it) || {}, v = visitInfoOf(it);
     var days = ['월','화','수','목','금','토','일'];
     var cur = (loc.days && loc.days.length) ? loc.days : (v.days || []);
@@ -3802,7 +3802,7 @@ function feedSheetHTML() {
   function rgClearOverlays(){ rgOverlays.forEach(function(o){ try{ o.setMap(null); }catch(e){} }); rgOverlays = []; }
 
   /* ── 📍 주소 지오코딩 캐시 — 실제 주소 좌표로 핀 찍기 (Nominatim, 초당 1건 이하, localStorage 캐시) ── */
-  var GEO_CACHE_KEY = 'aihub-geo-cache-v4';
+  var GEO_CACHE_KEY = 'aihub-geo-cache-v5';
   var geoCache = null, geoQueue = [], geoRunning = false, geoQueued = {};
   function geoLoad() {
     if (geoCache) return geoCache;
@@ -3824,7 +3824,7 @@ function feedSheetHTML() {
   function geoRoadOf(it) {
     var q = geoQueryOf(it); if (!q) return '';
     var c = geoLoad()[q];
-    return (c && c.road) ? String(c.road) : '';
+    return (c && c.road && /\d/.test(c.road)) ? String(c.road) : '';
   }
   function geoKnownFail(it) {
     var q = geoQueryOf(it); if (!q) return true;
@@ -3832,9 +3832,9 @@ function feedSheetHTML() {
     return !!(c && c.fail && (Date.now() - c.fail < 7 * 86400000));
   }
   function geoFetchOnce(qq) {
-    return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=' + encodeURIComponent(qq))
+    return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&countrycodes=kr&q=' + encodeURIComponent(qq))
       .then(function (r) { return r.json(); })
-      .then(function (a) { if (!a || !a[0]) return null; var coarse = /^(quarter|suburb|neighbourhood|city|town|village|county|state|country)$/.test(String(a[0].addresstype || a[0].type || '')); return { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon), approx: coarse || undefined }; })
+      .then(function (a) { if (!a || !a[0]) return null; var coarse = /^(quarter|suburb|neighbourhood|city|town|village|county|state|country)$/.test(String(a[0].addresstype || a[0].type || '')); return { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon), approx: (coarse || !(a[0].address && a[0].address.house_number)) || undefined }; })
       .catch(function () { return null; });
   }
   /* 주소 뒤 가게 이름·건물·층수가 붙으면 Nominatim이 못 찾음 → 도로명 주소까지만 자른 후보들을 차례로 시도 */
@@ -3846,13 +3846,13 @@ function feedSheetHTML() {
     var road = m ? m[0] : clean.replace(/\s*\d+층.*$/, '').replace(/\s*,.*$/, '').trim();
     add(road);
     add(road.replace(/\s+\S+(?:읍|면)\s+/, ' '));
-    add(road.replace(/\s+\S+구\s+/, ' '));
+    /* 구를 떼면 같은 도로명 다른 구로 떨어질 수 있어 후보에서 제외 */
     var city = road.match(/(\S+(?:시|군))\s+(.*)$/);
-    if (city) add(city[1] + ' ' + city[2].replace(/^(?:\S+(?:구|읍|면)\s+)+/, ''));
-    add(road.replace(/^\S+\s+/, ''));
+    /* 시·군만 남기고 구를 떼는 후보도 제외 */
+    /* 첫 토큰(시·도)을 떼는 후보도 제외 */
     var expanded = road.replace(/^인천\s+/, '인천광역시 ').replace(/^서울\s+/, '서울특별시 ').replace(/^경기\s+/, '경기도 ');
     add(expanded);
-    add(expanded.replace(/\s+\S+구\s+/, ' '));
+    /* 확장 주소에서도 구를 떼지 않음 */
     add(q);
     return out;
   }
@@ -3864,7 +3864,7 @@ function feedSheetHTML() {
         if (i >= cands.length) { resolve(null); return; }
         naver.maps.Service.geocode({ query: cands[i++] }, function (status, response) {
           var addrs = response && response.v2 && response.v2.addresses;
-          if (status === naver.maps.Service.Status.OK && addrs && addrs.length) {
+          var _num = (String(cands[i-1] || '').match(/\d+(?:-\d+)?\s*$/) || [])[0]; if (status === naver.maps.Service.Status.OK && addrs && addrs.length && (!_num || String(addrs[0].roadAddress || '').indexOf(_num.trim()) >= 0)) {
             resolve({ lat: parseFloat(addrs[0].y), lng: parseFloat(addrs[0].x), road: addrs[0].roadAddress || undefined });
           } else step();
         });
@@ -3880,7 +3880,7 @@ function feedSheetHTML() {
       if (i >= cands.length) return Promise.resolve(null);
       var cand = cands[i++];
       var wait = i > 1 ? new Promise(function (res) { setTimeout(res, 1100); }) : Promise.resolve();
-      return wait.then(function () { return geoFetchOnce(cand); }).then(function (pt) { return pt || step(); });
+      return wait.then(function () { return geoFetchOnce(cand); }).then(function (pt) { if (pt && !pt.approx) return pt; if (pt && i < cands.length) return step().then(function (n) { return n || pt; }); return pt || step(); });
     }
     return step();
   }
@@ -4954,7 +4954,7 @@ function feedSheetHTML() {
     /* 게시 달력은 캠페인 마감일(it.date)이 아니라 실제 업로드일(postedDate) 기준. 게시일 데이터가 없으면 표시하지 않음. */
   var items = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && calParseYmd(it.postedDate || ''); })
     .map(function (it) { var c = Object.assign({}, it); c.date = calParseYmd(it.postedDate).key; c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; });
-    if (!items.length) return '<div class="empty">실제 게시일 데이터가 있는 콘텐츠가 아직 없어요. 게시 달력은 캠페인 마감일이 아니라 실제 업로드한 날짜로만 표시해요.</div>';
+    var undated = (state.cal.items || []).filter(function (it) { return /제출 완료|완료/.test(it.status || '') && !calParseYmd(it.postedDate || '') && (it.postUrl || it.submitUrl || it.link); }).map(function (it) { var c = Object.assign({}, it); c.submitUrl = it.postUrl || it.submitUrl || it.link || ''; return c; }); if (!items.length) { var _now = new Date(), _y = _now.getFullYear(), _mo = _now.getMonth() + 1, _fd = (new Date(_y, _mo - 1, 1).getDay() + 6) % 7, _days = new Date(_y, _mo, 0).getDate(), _cells = ['월','화','수','목','금','토','일'].map(function (w) { return '<div class="posted-wd">' + w + '</div>'; }).join(''); for (var _b = 0; _b < _fd; _b++) _cells += '<div class="posted-day blank"></div>'; for (var _d = 1; _d <= _days; _d++) _cells += '<div class="posted-day"><span class="posted-dnum">' + _d + '</span></div>'; return '<section class="posted-month"><h3 class="posted-month-title">' + _y + '년 ' + _mo + '월</h3><div class="posted-cal">' + _cells + '</div></section>' + (undated.length ? '<section class="posted-month"><h3 class="posted-month-title">게시일 미기록 · 게시 링크 있음 ' + undated.length + '개</h3><p class="cs-hint">실제 업로드일이 시트에 없어 달력 날짜에는 올리지 않았어요. 누르면 게시 링크로 가요.</p><div class="posted-reels">' + undated.map(reel).join('') + '</div></section>' : '<div class="empty">실제 게시일 데이터가 있는 콘텐츠가 아직 없어요. 게시 달력은 캠페인 마감일이 아니라 실제 업로드한 날짜로만 표시해요.</div>'); }
     function reel(it) {
       var yt = (it.submitUrl||'').match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([\w-]{6,})/);
       var ig = (it.submitUrl||'').match(/instagram\.com\/(?:reel|p)\/([\w-]+)/);
@@ -5104,7 +5104,7 @@ function feedSheetHTML() {
       var gk = document.getElementById('geminiKeyInput');
       var gv = gk ? gk.value.trim() : '';
       if (!gv) { toast('키를 붙여넣어 주세요.'); return; }
-      try { localStorage.setItem('aihub-gemini-key', gv); } catch (e) {}
+      var _saved = false; try { localStorage.setItem('aihub-gemini-key', gv); _saved = localStorage.getItem('aihub-gemini-key') === gv; if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} if (!_saved) { toast('키 저장이 이 브라우저에서 막혔어요. 시크릿 모드인지 확인해 주세요.'); return; }
       render({ focusId: 'geminiText' }); toast('키를 이 브라우저에만 저장했어요.'); return;
     }
     if (act === 'gemini-key-clear') {
